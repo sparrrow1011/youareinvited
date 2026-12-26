@@ -24,7 +24,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: youareinvited-backend
-    environment:
+    environment: &backend_env
       DEBUG: ${DEBUG:-False}
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
       DATABASE_URL: postgresql://youareinvited:${DB_PASSWORD:-change-me-in-production}@postgres:5432/youareinvited
@@ -51,6 +51,21 @@ services:
       sh -c "python manage.py migrate &&
              python manage.py collectstatic --noinput &&
              gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4"
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: youareinvited-worker
+    environment: *backend_env
+    depends_on:
+      backend:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - media_files:/app/media
+    command: python manage.py db_worker --reload
     restart: unless-stopped
 
   frontend:

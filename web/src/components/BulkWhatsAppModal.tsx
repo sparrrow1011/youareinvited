@@ -7,7 +7,7 @@ import Dialog from '@/components/Dialog';
 export interface BulkWhatsAppModalProps {
   isOpen: boolean;
   selectedInvitations: Invitation[];
-  onConfirm: () => Promise<{ invitation_count: number; link_preview: string }>;
+  onConfirm: () => Promise<{ invitation_count: number; link_preview: string; queued?: boolean }>;
   onCancel: () => void;
 }
 
@@ -18,7 +18,7 @@ export default function BulkWhatsAppModal({
   onCancel,
 }: BulkWhatsAppModalProps) {
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{ invitation_count: number; link_preview: string } | null>(null);
+  const [result, setResult] = useState<{ invitation_count: number; link_preview: string; queued?: boolean } | null>(null);
   const [error, setError] = useState('');
   const titleId = useId();
   const descriptionId = useId();
@@ -73,12 +73,20 @@ export default function BulkWhatsAppModal({
         <div className="p-6" aria-describedby={modalProps.describedBy || undefined}>
         {result ? (
           <>
-            <h2 id={titleId} className="mb-2 text-xl font-bold text-green-600">✓ WhatsApp Links Sent</h2>
+            <h2 id={titleId} className="mb-2 text-xl font-bold text-green-600">
+              {result.queued ? '✓ Sending Started' : '✓ WhatsApp Links Sent'}
+            </h2>
             <p id={descriptionId} className="mb-4 text-gray-700" role="status" aria-live="polite">
-              Successfully sent WhatsApp links to <strong>{result.invitation_count}</strong> guest{result.invitation_count !== 1 ? 's' : ''}.
+              {result.queued ? (
+                <>Sending WhatsApp invitations to <strong>{result.invitation_count}</strong> guest{result.invitation_count !== 1 ? 's' : ''} in the background.</>
+              ) : (
+                <>Successfully sent WhatsApp links to <strong>{result.invitation_count}</strong> guest{result.invitation_count !== 1 ? 's' : ''}.</>
+              )}
             </p>
             <p className="mb-6 text-sm text-gray-600">
-              Guests will receive personalized WhatsApp messages with their invitation links.
+              {result.queued
+                ? 'You can close this window. Large guest lists can take a few minutes to finish.'
+                : 'Guests will receive personalized WhatsApp messages with their invitation links.'}
             </p>
             <button
               ref={doneButtonRef}

@@ -671,7 +671,15 @@ export const invitationService = {
   bulkSendWhatsApp: async (
     eventId: string,
     invitationIds: string[]
-  ): Promise<{ invitation_count: number; link_preview: string; timestamp: string }> => {
+  ): Promise<{
+    invitation_count: number;
+    failed_count: number;
+    link_preview: string;
+    timestamp: string;
+    sent_via: 'twilio' | 'wa_me';
+    /** True when messages are being sent by a background job. */
+    queued?: boolean;
+  }> => {
     const response = await api.post('/invitations/bulk_send_whatsapp/', {
       event: eventId,
       invitation_ids: invitationIds,

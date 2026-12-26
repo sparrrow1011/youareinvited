@@ -16,3 +16,7 @@ pytest==8.1.1
 pytest-django==4.8.0
 google-auth==2.29.0
 twilio>=9.0.0
+# Background jobs. 0.11 is the last release that bundles the database backend
+# and supports Django 5.0. After upgrading to Django 5.2+, switch to
+# django-tasks-db (or Django 6's built-in django.tasks).
+django-tasks==0.11.0

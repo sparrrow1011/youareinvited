@@ -529,10 +529,10 @@ def test_bulk_import_returns_row_error_when_invitation_creation_fails(auth_clien
     """Unexpected per-row create failures should be reported without a 500."""
     event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
 
-    def fail_create(*args, **kwargs):
-        raise RuntimeError("image generation failed")
+    def fail_save(*args, **kwargs):
+        raise RuntimeError("database write failed")
 
-    monkeypatch.setattr(Invitation.objects, 'create', fail_create)
+    monkeypatch.setattr(Invitation, 'save', fail_save)
     csv_content = "name,seat_number,tag,phone_number\nBrother Musa,,Orange,8060681740\n"
     csv_file = io.BytesIO(csv_content.encode())
     csv_file.name = "guests.csv"
@@ -573,10 +573,18 @@ def test_bulk_import_falls_back_when_event_template_file_is_missing(auth_client,
             {"event": str(event.id), "file": csv_file},
             format="multipart",
         )
+        # Import only creates guests; cards are made afterwards (here inline,
+        # through the progress endpoint the page polls).
+        progress = auth_client.post(
+            "/api/invitations/generate_pending_images/",
+            {"event": str(event.id)},
+            format="json",
+        )
 
     assert response.status_code == 201
     assert response.data["created"] == 1
     assert response.data["errors"] == []
+    assert progress.data["remaining"] == 0
     invitation = Invitation.objects.get(event=event, name="Brother Musa")
     assert invitation.e_invite_image.name
 
