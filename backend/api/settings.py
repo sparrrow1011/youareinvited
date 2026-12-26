@@ -5,6 +5,7 @@ import dj_database_url
 from decouple import config
 from datetime import timedelta
 from corsheaders.defaults import default_headers
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -63,6 +64,8 @@ INSTALLED_APPS = [
     'storages',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
+    'django_tasks',
+    'django_tasks.backends.database',
 ]
 
 MIDDLEWARE = [
@@ -260,5 +263,29 @@ STORAGES = {
     },
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
+
+
+# ── Background jobs ───────────────────────────────────────────
+# Jobs are stored in the main database and run by a separate worker process:
+#   python manage.py db_worker
+# Set TASKS_BACKEND=immediate to run jobs inline (no worker), e.g. on hosts
+# that cannot run a long-lived worker such as Vercel.
+_TASK_BACKENDS = {
+    'database': 'django_tasks.backends.database.DatabaseBackend',
+    'immediate': 'django_tasks.backends.immediate.ImmediateBackend',
+}
+_task_backend_name = config(
+    'TASKS_BACKEND',
+    default='immediate' if IS_VERCEL else 'database',
+).strip().lower()
+if _task_backend_name not in _TASK_BACKENDS:
+    raise ImproperlyConfigured(
+        f"TASKS_BACKEND must be one of {', '.join(_TASK_BACKENDS)}; got {_task_backend_name!r}."
+    )
+TASKS = {
+    'default': {
+        'BACKEND': _TASK_BACKENDS[_task_backend_name],
     },
 }

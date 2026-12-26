@@ -1,0 +1,193 @@
+"""
+Background jobs.
+
+Jobs are stored in the database and executed by a separate worker process
+(`python manage.py db_worker`). See TASKS in api/settings.py.
+
+Job arguments must be JSON-serialisable, so model instances are passed by id.
+Event-scoped jobs take `event_id` as a keyword argument so that
+`event_jobs()` can find them.
+"""
+
+import logging
+from datetime import timedelta
+
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django_tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
+
+from .models import Event, Invitation
+from .twilio_service import TwilioWhatsAppSender
+
+logger = logging.getLogger(__name__)
+
+IMAGE_BATCH_SIZE = 25
+DEFAULT_WHATSAPP_TEMPLATE = "{name} invited you! 🎉\nView your invitation: {link}"
+
+
+def uses_job_queue() -> bool:
+    """True when jobs are stored and run by a worker, False when they run inline."""
+    from django_tasks.backends.database import DatabaseBackend
+
+    return isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend)
+
+
+def event_jobs(job, event_id):
+    """Database rows for `job` enqueued for one event. Only valid with the job queue."""
+    from django_tasks.backends.database.models import DBTaskResult
+
+    return DBTaskResult.objects.filter(
+        task_path=job.module_path,
+        args_kwargs__kwargs__event_id=str(event_id),
+    )
+
+
+def has_active_job(job, event_id) -> bool:
+    if not uses_job_queue():
+        return False
+    return (event_jobs(job, event_id).ready() | event_jobs(job, event_id).running()).exists()
+
+
+def has_queued_job(job, event_id) -> bool:
+    """True if a job for this event is waiting to start (it will see all current rows)."""
+    if not uses_job_queue():
+        return False
+    return event_jobs(job, event_id).ready().exists()
+
+
+def finished_recently(job, event_id, within=timedelta(seconds=60)) -> bool:
+    if not uses_job_queue():
+        return False
+    return event_jobs(job, event_id).finished().filter(
+        finished_at__gte=timezone.now() - within,
+    ).exists()
+
+
+def _shows_watermark(event) -> bool:
+    try:
+        profile = event.owner.profile
+    except Exception:
+        return True
+    return not profile.watermark_override and profile.plan == 'free'
+
+
+def _generate_images(invitation, show_watermark: bool) -> bool:
+    """Create any missing QR / e-invite image. Returns True when both exist."""
+    if not invitation.qr_code:
+        invitation.generate_qr_code()
+    if not invitation.e_invite_image:
+        invitation.generate_e_invite(show_watermark=show_watermark)
+
+    if not (invitation.qr_code and invitation.e_invite_image):
+        logger.warning(
+            'Invitation %s missing images after generation: qr=%s, e_invite=%s',
+            invitation.id, bool(invitation.qr_code), bool(invitation.e_invite_image),
+        )
+        return False
+
+    invitation.save(update_fields=['qr_code', 'e_invite_image'])
+    Invitation.objects.filter(pk=invitation.pk).update(images_generated=True)
+    return True
+
+
+@task()
+def generate_event_images(*, event_id: str, limit: int | None = None) -> dict:
+    """
+    Generate QR codes and e-invite images for an event's invitations that
+    don't have them yet. Safe to run more than once: finished invitations
+    are skipped.
+
+    `limit` caps how many invitations one run handles. It is only used when
+    jobs run inline (no worker) so a single request stays short.
+    """
+    try:
+        event = Event.objects.select_related('owner__profile').get(pk=event_id)
+    except Event.DoesNotExist:
+        logger.info('Skipping image generation: event %s no longer exists.', event_id)
+        return {'processed': 0, 'failed': 0}
+
+    show_watermark = _shows_watermark(event)
+    processed = failed = 0
+    attempted: set = set()
+
+    # Re-query in small batches until nothing is left, so guests imported
+    # while this job is running are picked up too. Each invitation is tried
+    # once per run, so a broken one can't loop forever.
+    while limit is None or len(attempted) < limit:
+        batch_size = IMAGE_BATCH_SIZE if limit is None else min(IMAGE_BATCH_SIZE, limit - len(attempted))
+        batch = list(
+            Invitation.objects
+            .filter(event=event, images_generated=False)
+            .exclude(pk__in=attempted)
+            .order_by('created_at')[:batch_size]
+        )
+        if not batch:
+            break
+        for invitation in batch:
+            attempted.add(invitation.pk)
+            try:
+                if _generate_images(invitation, show_watermark):
+                    processed += 1
+                else:
+                    failed += 1
+            except Exception:
+                logger.exception('Failed to generate images for invitation %s.', invitation.id)
+                failed += 1
+
+    return {'processed': processed, 'failed': failed}
+
+
+def build_whatsapp_message(template: str, invitation) -> str:
+    message = (template or '').strip() or DEFAULT_WHATSAPP_TEMPLATE
+    return (
+        message
+        .replace('{name}', invitation.name)
+        .replace('{link}', invitation.get_invitation_url())
+    )
+
+
+@task()
+def send_whatsapp_invitations(
+    *,
+    event_id: str,
+    invitation_ids: list[str],
+    message_template: str,
+    batch_started_at: str,
+) -> dict:
+    """
+    Send invitation links over WhatsApp (Twilio), one message per guest.
+
+    Each successful send is saved straight away, so a crash part-way through
+    keeps the record of messages that already went out. If the job is run
+    again, guests already sent to in this batch (whatsapp_sent_at on or after
+    `batch_started_at`) are skipped, so nobody gets the same message twice.
+    """
+    started_at = parse_datetime(batch_started_at)
+    sender = TwilioWhatsAppSender()
+
+    invitations = Invitation.objects.filter(
+        event_id=event_id,
+        id__in=invitation_ids,
+    ).select_related('event').order_by('created_at')
+
+    sent = failed = skipped = 0
+    for invitation in invitations.iterator():
+        if not invitation.phone_number:
+            failed += 1
+            continue
+        if invitation.whatsapp_sent_at and started_at and invitation.whatsapp_sent_at >= started_at:
+            skipped += 1
+            continue
+
+        ok, response = sender.send_whatsapp_message(
+            invitation.phone_number,
+            build_whatsapp_message(message_template, invitation),
+        )
+        if ok:
+            Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
+            sent += 1
+        else:
+            failed += 1
+            logger.error('WhatsApp send failed for invitation %s: %s', invitation.id, response.get('error'))
+
+    return {'sent': sent, 'failed': failed, 'skipped': skipped}

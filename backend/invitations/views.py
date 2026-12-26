@@ -35,6 +35,7 @@ from .serializers import (
     SetSecurityPinSerializer,
 )
 from invitations.twilio_service import TwilioWhatsAppSender
+from . import tasks as jobs
 
 logger = logging.getLogger(__name__)
 
@@ -500,13 +501,20 @@ class InvitationViewSet(viewsets.ModelViewSet):
     def generate_pending_images(self, request):
         """
         POST /api/invitations/generate_pending_images/
-        Generates pending QR codes and e-invite images asynchronously.
+        Reports progress of invite image generation for an event and makes
+        sure a background job is working on it.
+
         Accepts:
           - event: event UUID (required)
-          - batch_size: number of invitations to process (default 10, max 20, optional)
+          - batch_size: invitations per call when jobs run inline without a
+            worker (default 10, max 20, optional)
         Returns:
-          - processed: number of invitations processed in this call
-          - remaining: number of invitations still pending
+          - processed: invitations finished during this call (inline mode only;
+            always 0 when a worker does the work)
+          - remaining: invitations still without images
+          - in_progress: True while a job is queued or running. When it is
+            False and remaining > 0, generation failed for the rest and the
+            client should stop polling.
         """
         event_id = request.data.get('event')
         batch_size = request.data.get('batch_size', 10)
@@ -514,10 +522,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         if not event_id:
             return Response({'detail': 'Event is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Validate batch_size
         try:
-            batch_size = int(batch_size)
-            batch_size = max(1, min(batch_size, 20))  # clamp between 1 and 20
+            batch_size = max(1, min(int(batch_size), 20))
         except (TypeError, ValueError):
             batch_size = 10
 
@@ -526,61 +532,33 @@ class InvitationViewSet(viewsets.ModelViewSet):
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Fetch pending invitations
-        pending = Invitation.objects.filter(
-            event=event,
-            images_generated=False
-        ).order_by('created_at')[:batch_size]
+        def pending_count():
+            return Invitation.objects.filter(event=event, images_generated=False).count()
 
         processed = 0
-        for invitation in pending:
-            try:
-                # Generate QR code if missing
-                if not invitation.qr_code:
-                    invitation.generate_qr_code()
+        remaining = pending_count()
 
-                # Generate e-invite if missing
-                if not invitation.e_invite_image:
-                    show_watermark = True
-                    try:
-                        owner = invitation.event.owner
-                        profile = owner.profile
-                        show_watermark = not profile.watermark_override and profile.plan == 'free'
-                    except Exception:
-                        pass
-                    invitation.generate_e_invite(show_watermark=show_watermark)
-
-                # Save both fields if either was updated
-                if not invitation.qr_code or not invitation.e_invite_image:
-                    # If still missing after generation, skip this one
-                    logger.warning(f'Invitation {invitation.id} missing images after generation: qr={bool(invitation.qr_code)}, e_invite={bool(invitation.e_invite_image)}')
-                    continue
-
-                # Save with both fields
-                invitation.save(update_fields=['qr_code', 'e_invite_image'])
-
-                # Refresh from DB to confirm save worked
-                invitation.refresh_from_db()
-
-                # Mark as generated only if both images are present
-                if invitation.qr_code and invitation.e_invite_image:
-                    Invitation.objects.filter(pk=invitation.pk).update(images_generated=True)
-                    processed += 1
-                else:
-                    logger.warning(f'Failed to persist images for {invitation.id}')
-            except Exception as e:
-                logger.exception('Failed to generate images for invitation %s: %s', invitation.id, e)
-                continue
-
-        # Count remaining pending
-        remaining = Invitation.objects.filter(
-            event=event,
-            images_generated=False
-        ).count()
+        if remaining and jobs.uses_job_queue():
+            job = jobs.generate_event_images
+            in_progress = jobs.has_active_job(job, event.id)
+            # Start a job if none is running, unless one just finished: then
+            # whatever is still pending failed, and retrying in a loop won't help.
+            if not in_progress and not jobs.finished_recently(job, event.id):
+                job.enqueue(event_id=str(event.id))
+                in_progress = True
+        elif remaining:
+            # No worker: generate one batch inside this request.
+            result = jobs.generate_event_images.enqueue(event_id=str(event.id), limit=batch_size)
+            processed = (result.return_value or {}).get('processed', 0)
+            remaining = pending_count()
+            in_progress = remaining > 0 and processed > 0
+        else:
+            in_progress = False
 
         return Response({
             'processed': processed,
             'remaining': remaining,
+            'in_progress': in_progress,
         }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'])
@@ -688,6 +666,14 @@ class InvitationViewSet(viewsets.ModelViewSet):
         total_pending = Invitation.objects.filter(
             event=event, images_generated=False
         ).count()
+
+        # With a worker, images are generated in the background straight away,
+        # even if the organizer closes the page. Without one (inline mode), the
+        # page's generate_pending_images polling does the work in batches.
+        if total_pending and jobs.uses_job_queue() and not jobs.has_queued_job(jobs.generate_event_images, event.id):
+            transaction.on_commit(
+                lambda: jobs.generate_event_images.enqueue(event_id=str(event.id))
+            )
 
         return Response({
             'created': created,
@@ -875,45 +861,41 @@ class InvitationViewSet(viewsets.ModelViewSet):
         sent_via = 'wa_me'  # default
 
         if send_via_twilio:
-            # Pro account: Send via Twilio
+            # Pro account: send through Twilio in a background job. Sending
+            # hundreds of messages one by one takes far longer than a web
+            # request is allowed to run.
             sent_via = 'twilio'
             try:
-                twilio_sender = TwilioWhatsAppSender()
+                TwilioWhatsAppSender()
             except ValueError as e:
                 return Response(
                     {'detail': f'Twilio not configured: {str(e)}'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-            with transaction.atomic():
-                for invitation in invitations:
-                    # Validate phone number exists
-                    if not invitation.phone_number:
-                        logger.warning(f"Skipping invitation {invitation.id}: no phone number provided")
-                        failed_count += 1
-                        continue
+            invitation_list = list(invitations.only('id', 'phone_number'))
+            sendable_ids = [str(inv.id) for inv in invitation_list if inv.phone_number]
+            failed_count = len(invitation_list) - len(sendable_ids)
 
-                    # Prepare personalized message
-                    personalized_message = message_template.replace('{name}', invitation.name)
-                    personalized_message = personalized_message.replace('{link}', invitation.get_invitation_url())
+            job_id = None
+            if sendable_ids:
+                result = jobs.send_whatsapp_invitations.enqueue(
+                    event_id=str(event.id),
+                    invitation_ids=sendable_ids,
+                    message_template=message_template,
+                    batch_started_at=now.isoformat(),
+                )
+                job_id = str(result.id)
 
-                    # Send via Twilio
-                    success, response = twilio_sender.send_whatsapp_message(
-                        invitation.phone_number,
-                        personalized_message
-                    )
-
-                    if success:
-                        invitation.whatsapp_sent_at = now
-                        invitation.save(update_fields=['whatsapp_sent_at'])
-                        updated_count += 1
-
-                        # Use first successful send as preview
-                        if not preview_link:
-                            preview_link = f"Twilio SID: {response.get('sid', 'unknown')}"
-                    else:
-                        failed_count += 1
-                        logger.error(f"Failed to send to {invitation.id}: {response.get('error')}")
+            return Response({
+                'invitation_count': len(sendable_ids),
+                'failed_count': failed_count,
+                'link_preview': '',
+                'timestamp': now.isoformat(),
+                'sent_via': sent_via,
+                'queued': True,
+                'job_id': job_id,
+            }, status=status.HTTP_202_ACCEPTED)
 
         else:
             # Free account: Generate wa.me/ links

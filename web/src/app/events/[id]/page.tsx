@@ -95,6 +95,7 @@ export default function EventPage() {
   const [csvResult, setCsvResult] = useState<{ created: number; errors: string[] } | null>(null);
   const [generatingImages, setGeneratingImages] = useState(false);
   const [imageProgress, setImageProgress] = useState({ done: 0, total: 0 });
+  const [imageFailures, setImageFailures] = useState(0);
 
   const [showZoneEditor, setShowZoneEditor] = useState(false);
   const [templateFile, setTemplateFile] = useState<File | null>(null);
@@ -329,16 +330,24 @@ export default function EventPage() {
           event: event.id,
           batch_size: 10,
         });
-        const { processed, remaining } = response.data;
+        const { remaining, in_progress: inProgress } = response.data as {
+          remaining: number;
+          in_progress?: boolean;
+        };
+        // Progress comes from what's left, so it's right whether a background
+        // worker or this polling loop is doing the work.
         setImageProgress((prev) => ({
-          // Cap done at total so counter never overflows (e.g. 430/314)
-          done: Math.min(prev.done + processed, prev.total),
+          done: Math.max(0, Math.min(prev.total - remaining, prev.total)),
           total: prev.total,
         }));
 
         if (remaining === 0) {
-          // Force progress to 100% then finish
           setImageProgress((prev) => ({ done: prev.total, total: prev.total }));
+          setGeneratingImages(false);
+          await loadData();
+        } else if (inProgress === false) {
+          // Nothing is working on the rest any more: generation failed for them.
+          setImageFailures(remaining);
           setGeneratingImages(false);
           await loadData();
         }
@@ -439,6 +448,7 @@ export default function EventPage() {
       return {
         invitation_count: result.invitation_count,
         link_preview: result.link_preview,
+        queued: result.queued,
       };
     } catch (err) {
       throw err;
@@ -494,6 +504,7 @@ export default function EventPage() {
 
       // If pending images, start polling for generation
       if (result.pending_images && result.pending_images > 0) {
+        setImageFailures(0);
         setGeneratingImages(true);
         setImageProgress({ done: 0, total: result.pending_images });
       } else {
@@ -1147,6 +1158,12 @@ export default function EventPage() {
                     style={{ width: `${imageProgress.total > 0 ? (imageProgress.done / imageProgress.total) * 100 : 0}%` }}
                   />
                 </div>
+              </div>
+            )}
+
+            {imageFailures > 0 && (
+              <div className="p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container" role="alert">
+                {imageFailures} invitation card{imageFailures === 1 ? '' : 's'} couldn&apos;t be generated. Open those guests and regenerate their cards, or try the import again.
               </div>
             )}
 

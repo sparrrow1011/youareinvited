@@ -22,7 +22,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: youareinvited-backend
-    environment:
+    environment: &backend_env
       DIGITALOCEAN: "True"
       DEBUG: "False"
       SECRET_KEY: ${SECRET_KEY}
@@ -55,8 +55,26 @@ services:
              gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4 --timeout 60"
     restart: unless-stopped
 
+  # Runs background jobs (invite images, bulk WhatsApp sends).
+  # Same image and settings as the backend; needs the media volume because
+  # it writes invite images to disk when S3 isn't configured.
+  # The job table must exist first: run `python manage.py migrate` on deploy.
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: youareinvited-worker
+    environment: *backend_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - media_files:/app/media
+    command: python manage.py db_worker
+    restart: unless-stopped
+
   # Frontend runs on Vercel — not deployed to this Droplet.
-  # Only postgres + backend run here.
+  # Only postgres, backend and worker run here.
 
 volumes:
   postgres_data:
