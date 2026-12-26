@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
 from django.db.utils import OperationalError, ProgrammingError
-from .models import Invitation, Event, EventPhoto, Reminder
+from .models import Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
 from .serializers import (
     InvitationSerializer,
     InvitationCreateSerializer,
@@ -40,13 +40,13 @@ from . import billing
 from . import messaging
 from . import members
 from . import reminders as reminder_logic
+from . import gate as gate_logic
 from .plans import check_guest_limit, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
 
 logger = logging.getLogger(__name__)
 
-SECURITY_TOKEN_MAX_AGE = 43200  # 12 hours in seconds
 
 
 class PhotoUploadThrottle(AnonRateThrottle):
@@ -425,6 +425,12 @@ class InvitationViewSet(viewsets.ModelViewSet):
         )
         serializer = RSVPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if serializer.validated_data['attending'] and serializer.validated_data['guest_count'] > invitation.party_size:
+            admits = invitation.party_size
+            return Response(
+                {'guest_count': [f'This invitation admits {admits} {"person" if admits == 1 else "people"}.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         invitation.record_rsvp(
             attending=serializer.validated_data['attending'],
             guest_count=serializer.validated_data['guest_count'],
@@ -439,43 +445,27 @@ class InvitationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'], permission_classes=[])
     def check_in(self, request, pk=None):
         """
-        Check in a guest. Requires either a valid X-Security-Token header
-        (scoped to the invitation's event) or a signed-in user with any role
-        on the event (owner, co-host, planner or usher). Once checked in, cannot be undone by the guest.
-        Only admin can undo via the admin panel.
+        Check in a whole party in one go (the older, online-only gate flow).
+        Needs a gate token (X-Security-Token) or a signed-in user with any
+        role on the event. The offline gate page uses
+        POST /api/events/{id}/gate/check-ins/ instead, which counts arrivals.
         """
         invitation = get_object_or_404(Invitation, pk=pk)
-        token = request.headers.get('X-Security-Token')
-
-        if token:
-            try:
-                payload = signing.loads(token, salt='security-checkin', max_age=SECURITY_TOKEN_MAX_AGE)
-            except signing.SignatureExpired:
-                return Response({'detail': 'Security session expired. Please re-enter PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
-            except signing.BadSignature:
-                return Response({'detail': 'Invalid security token.'}, status=status.HTTP_401_UNAUTHORIZED)
-            if str(payload['event_id']) != str(invitation.event_id):
-                return Response({'detail': 'Token scoped to wrong event.'}, status=status.HTTP_403_FORBIDDEN)
-            # organizer_id is included in the token payload for audit purposes
-            # but is not enforced here — event_id scope is the security boundary
-        elif request.user and request.user.is_authenticated:
-            if not access.can_check_in(invitation.event, request.user):
-                return Response({'detail': 'Not your event.'}, status=status.HTTP_403_FORBIDDEN)
-        else:
-            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
-
+        actor = gate_logic.authenticate_gate(request, invitation.event_id)
+        if isinstance(actor, Response):
+            return actor
         if invitation.checked_in:
-            return Response(
-                {'detail': 'Already checked in'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({'detail': 'Already checked in'}, status=status.HTTP_400_BAD_REQUEST)
 
-        invitation.checked_in = True
-        invitation.checked_in_at = timezone.now()
-        invitation.save()
-
-        serializer = InvitationSerializer(invitation)
-        return Response(serializer.data)
+        import uuid as uuid_module
+        gate_logic.record_check_ins(actor.event, actor, [{
+            'client_id': str(uuid_module.uuid4()),
+            'invitation_id': str(invitation.id),
+            'count': invitation.party_size,
+            'usher_name': request.data.get('usher_name', ''),
+        }])
+        invitation.refresh_from_db()
+        return Response(InvitationSerializer(invitation).data)
 
     @action(detail=True, methods=['post'])
     def admin_undo_check_in(self, request, pk=None):
@@ -484,10 +474,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         Requires Django staff/superuser status.
         """
         invitation = self.get_object()
-
-        invitation.checked_in = False
-        invitation.checked_in_at = None
-        invitation.save()
+        gate_logic.reset_arrivals(invitation)
+        invitation.refresh_from_db()
 
         serializer = InvitationSerializer(invitation)
         return Response(serializer.data)
@@ -654,6 +642,9 @@ class InvitationViewSet(viewsets.ModelViewSet):
             seat = row.get('seat_number', '')
             tag = row.get('tag', '')
             raw_phone = row.get('phone_number', '')
+            raw_party = next(
+                (row[key] for key in ('party_size', 'admits', 'party size') if row.get(key)), '',
+            )
             if not name:
                 errors.append(f'Row {i}: name is required.')
                 continue
@@ -662,6 +653,15 @@ class InvitationViewSet(viewsets.ModelViewSet):
             if phone_number is None:
                 warnings.append(f'Row {i}: "{raw_phone}" is not a valid phone number, so {name} was added without one.')
                 phone_number = ''
+            party_size = 1
+            if raw_party:
+                try:
+                    party_size = int(raw_party)
+                except ValueError:
+                    party_size = 0
+                if not 1 <= party_size <= MAX_PARTY_SIZE:
+                    warnings.append(f'Row {i}: "{raw_party}" is not a party size from 1 to {MAX_PARTY_SIZE}, so {name} admits 1.')
+                    party_size = 1
             try:
                 with transaction.atomic():
                     inv = Invitation(
@@ -670,6 +670,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
                         seat_number=seat,
                         tag=tag,
                         phone_number=phone_number,
+                        party_size=party_size,
                     )
                     inv._skip_image_generation = True
                     inv.save()
@@ -994,7 +995,10 @@ class EventViewSet(viewsets.ModelViewSet):
         serializer.save(owner=self.request.user)
 
     def get_permissions(self):
-        if self.action in ('public_info', 'verify_security_pin', 'photos', 'security_guests'):
+        if self.action in (
+            'public_info', 'verify_security_pin', 'photos', 'security_guests',
+            'gate_snapshot', 'gate_check_ins', 'gate_undo',
+        ):
             return []
         return [EventRolePermission()]
 
@@ -1055,44 +1059,22 @@ class EventViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'pin is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if not check_password(pin, event.security_pin):
             return Response({'detail': 'Invalid PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
-        token = signing.dumps(
-            {'event_id': str(event.id), 'organizer_id': event.owner_id},
-            salt='security-checkin'
-        )
-        return Response({'token': token})
+        return Response({'token': gate_logic.make_gate_token(event)})
 
     @action(detail=True, methods=['post'])
     def gate_token(self, request, pk=None):
         """POST /api/events/{id}/gate_token/ — the gate token the PIN would give,
         for anyone signed in with a role on the event (ushers need no PIN)."""
         event = self.get_object()  # EventRolePermission: any role
-        token = signing.dumps(
-            {'event_id': str(event.id), 'organizer_id': event.owner_id, 'user_id': request.user.id},
-            salt='security-checkin',
-        )
-        return Response({'token': token})
+        return Response({'token': gate_logic.make_gate_token(event, request.user)})
 
     @action(detail=True, methods=['get'], url_path='security-guests', permission_classes=[])
     def security_guests(self, request, pk=None):
-        """Gate guest list. Open to the shared PIN link (X-Security-Token) and to
-        anyone signed in with a role on the event, ushers included."""
-        token = request.headers.get('X-Security-Token')
-        if token:
-            try:
-                payload = signing.loads(token, salt='security-checkin', max_age=SECURITY_TOKEN_MAX_AGE)
-            except signing.SignatureExpired:
-                return Response({'detail': 'Security session expired. Please re-enter PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
-            except signing.BadSignature:
-                return Response({'detail': 'Invalid security token.'}, status=status.HTTP_401_UNAUTHORIZED)
-
-            if str(payload['event_id']) != str(pk):
-                return Response({'detail': 'Token scoped to wrong event.'}, status=status.HTTP_403_FORBIDDEN)
-        elif request.user and request.user.is_authenticated:
-            event = get_object_or_404(Event, pk=pk)
-            if not access.can_check_in(event, request.user):
-                return Response({'detail': 'Not your event.'}, status=status.HTTP_403_FORBIDDEN)
-        else:
-            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
+        """Gate guest list (online search). Open to the shared PIN link
+        (X-Security-Token) and to anyone signed in with a role on the event."""
+        actor = gate_logic.authenticate_gate(request, pk)
+        if isinstance(actor, Response):
+            return actor
 
         queryset = Invitation.objects.filter(event_id=pk).order_by('name')
         search = request.query_params.get('search', '').strip()
@@ -1133,6 +1115,8 @@ class EventViewSet(viewsets.ModelViewSet):
                 'phone_number': invitation.phone_number,
                 'checked_in': invitation.checked_in,
                 'checked_in_at': invitation.checked_in_at,
+                'party_size': invitation.party_size,
+                'arrived_count': invitation.arrived_count,
                 'rsvp_attending': invitation.rsvp_attending,
                 'rsvp_responded_at': invitation.rsvp_responded_at,
             }
@@ -1310,6 +1294,72 @@ class EventViewSet(viewsets.ModelViewSet):
         img.save(buf, format='PNG')
         buf.seek(0)
         return HttpResponse(buf.read(), content_type='image/png')
+
+    # ── Gate (ushers' phones) ──────────────────────────────────
+
+    @action(detail=True, methods=['get'], url_path='gate')
+    def gate_snapshot(self, request, pk=None):
+        """GET /api/events/{id}/gate/ — guest list, gates and counts for a gate
+        phone to keep offline. Gate token or any role on the event."""
+        actor = gate_logic.authenticate_gate(request, pk)
+        if isinstance(actor, Response):
+            return actor
+        data = gate_logic.snapshot(actor.event)
+        data['usher_name'] = actor.usher_name() if actor.user else None
+        return Response(data)
+
+    @action(detail=True, methods=['post'], url_path='gate/check-ins')
+    def gate_check_ins(self, request, pk=None):
+        """POST /api/events/{id}/gate/check-ins/ {check_ins: [{client_id,
+        invitation_id, count, gate_id, usher_name, scanned_at}]} — record
+        check-ins made at the gate, online or synced later. Safe to resend."""
+        actor = gate_logic.authenticate_gate(request, pk)
+        if isinstance(actor, Response):
+            return actor
+        try:
+            results = gate_logic.record_check_ins(actor.event, actor, request.data.get('check_ins'))
+        except gate_logic.CheckInError as error:
+            return Response({'detail': str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'results': results, 'totals': gate_logic.totals(actor.event)})
+
+    @action(detail=True, methods=['post'], url_path=r'gate/check-ins/(?P<client_id>[0-9a-fA-F-]{36})/undo')
+    def gate_undo(self, request, pk=None, client_id=None):
+        """POST /api/events/{id}/gate/check-ins/{client_id}/undo/ — take back a check-in (a mis-tap)."""
+        actor = gate_logic.authenticate_gate(request, pk)
+        if isinstance(actor, Response):
+            return actor
+        invitation = gate_logic.undo_check_in(actor.event, client_id)
+        if invitation is None:
+            return Response({'detail': 'Check-in not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'guest': gate_logic.guest_state(invitation), 'totals': gate_logic.totals(actor.event)})
+
+    # ── Gates (host) ───────────────────────────────────────────
+
+    @action(detail=True, methods=['get', 'post'])
+    def gates(self, request, pk=None):
+        """GET lists the event's gates and arrival counts; POST {name} adds a gate."""
+        event = self.get_object()
+        if request.method == 'POST':
+            try:
+                gate_logic.create_gate(event, request.data.get('name'))
+            except gate_logic.GateError as error:
+                return Response({'detail': str(error), 'code': error.code}, status=error.http_status)
+            return Response(gate_logic.gates_payload(event), status=status.HTTP_201_CREATED)
+        return Response(gate_logic.gates_payload(event))
+
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'gates/(?P<gate_id>\d+)')
+    def gate_detail(self, request, pk=None, gate_id=None):
+        """PATCH {name} renames a gate; DELETE removes it (its arrivals are kept)."""
+        event = self.get_object()
+        gate = get_object_or_404(Gate, pk=gate_id, event=event)
+        if request.method == 'DELETE':
+            gate.delete()
+            return Response(gate_logic.gates_payload(event))
+        try:
+            gate_logic.rename_gate(gate, request.data.get('name'))
+        except gate_logic.GateError as error:
+            return Response({'detail': str(error), 'code': error.code}, status=error.http_status)
+        return Response(gate_logic.gates_payload(event))
 
     @action(detail=True, methods=['get', 'post'])
     def reminders(self, request, pk=None):

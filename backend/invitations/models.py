@@ -211,6 +211,12 @@ class Invitation(models.Model):
     rsvp_attending = models.BooleanField(default=False)
     rsvp_responded_at = models.DateTimeField(null=True, blank=True)
     rsvp_guest_count = models.PositiveSmallIntegerField(default=1)
+    # How many people this invitation admits (host sets it). RSVPs and gate
+    # arrivals are counted against it.
+    party_size = models.PositiveSmallIntegerField(default=1)
+    # People who have come through the gate so far: the sum of this
+    # invitation's CheckIns. Can go above party_size (offline gates); that is flagged.
+    arrived_count = models.PositiveSmallIntegerField(default=0)
     meal_preference = models.CharField(max_length=120, blank=True, default='')
     allergies = models.CharField(max_length=500, blank=True, default='')
     needs_parking = models.BooleanField(default=False)
@@ -831,6 +837,9 @@ class MessageLog(models.Model):
         return f"{self.get_channel_display()} to {self.to}: {self.status}"
 
 
+MAX_PARTY_SIZE = 50
+MAX_GATES_PER_EVENT = 10
+
 REMINDER_TIMEZONE = 'Africa/Lagos'
 MAX_REMINDERS_PER_EVENT = 4
 # (days before the event, local time) for the reminders every paid event starts with.
@@ -886,3 +895,47 @@ class Reminder(models.Model):
             event_date = date.fromisoformat(event_date)
         day = event_date - timedelta(days=self.days_before)
         return datetime.combine(day, self.send_time, tzinfo=ZoneInfo(REMINDER_TIMEZONE))
+
+
+class Gate(models.Model):
+    """An entrance at the venue (Main gate, VIP, Back gate). Events with no
+    gates have one unnamed gate. More than one needs a paid plan."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='gates')
+    name = models.CharField(max_length=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [
+            models.UniqueConstraint(fields=['event', 'name'], name='unique_gate_name'),
+        ]
+
+    def __str__(self):
+        return f"{self.event.name}: {self.name}"
+
+
+class CheckIn(models.Model):
+    """People from one invitation coming through a gate. Ushers' devices
+    create these offline and sync them later; client_id makes syncing the
+    same one twice harmless."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='check_ins')
+    invitation = models.ForeignKey(Invitation, on_delete=models.CASCADE, related_name='check_ins')
+    gate = models.ForeignKey(Gate, on_delete=models.SET_NULL, null=True, blank=True, related_name='check_ins')
+    # Kept so history still reads right after a gate is renamed or deleted.
+    gate_name = models.CharField(max_length=60, blank=True, default='')
+    count = models.PositiveSmallIntegerField(default=1)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    usher_name = models.CharField(max_length=80, blank=True, default='')
+    client_id = models.UUIDField(unique=True, default=uuid.uuid4)
+    # When the usher tapped check in (the device's clock), and when it reached us.
+    scanned_at = models.DateTimeField()
+    synced_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-scanned_at']
+        indexes = [models.Index(fields=['event', 'gate'])]
+
+    def __str__(self):
+        return f"{self.invitation.name}: {self.count} at {self.gate_name or 'the gate'}"

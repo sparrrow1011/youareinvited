@@ -1,6 +1,7 @@
 import json
 from rest_framework import serializers
 from .models import Invitation, EventScheduleItem, EventGiftLink
+from .models import MAX_PARTY_SIZE
 
 
 def _public_brand_payload(profile):
@@ -99,6 +100,8 @@ class InvitationSerializer(serializers.ModelSerializer):
             'rsvp_attending',
             'rsvp_responded_at',
             'rsvp_guest_count',
+            'party_size',
+            'arrived_count',
             'meal_preference',
             'allergies',
             'needs_parking',
@@ -119,7 +122,9 @@ class InvitationSerializer(serializers.ModelSerializer):
             'view_count', 'first_viewed_at', 'last_viewed_at',
             'checked_in_at', 'created_at', 'updated_at',
             'whatsapp_sent_at', 'rsvp_responded_at',
+            'checked_in', 'arrived_count',
         ]
+        extra_kwargs = {'party_size': {'min_value': 1, 'max_value': MAX_PARTY_SIZE}}
 
     def get_event_has_template(self, obj):
         return obj.event.has_template() if obj.event_id else False
@@ -204,9 +209,10 @@ class InvitationSerializer(serializers.ModelSerializer):
 class InvitationCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Invitation
-        fields = ['name', 'seat_number', 'tag', 'event', 'phone_number', 'whatsapp_sent_at']
+        fields = ['name', 'seat_number', 'tag', 'event', 'phone_number', 'party_size', 'whatsapp_sent_at']
         read_only_fields = ['whatsapp_sent_at']
         extra_kwargs = {
+            'party_size': {'required': False, 'min_value': 1, 'max_value': MAX_PARTY_SIZE},
             'name': {'required': True, 'allow_blank': False},
             'seat_number': {'required': False, 'allow_blank': True},
             'tag': {'required': False, 'allow_blank': True},
@@ -233,7 +239,7 @@ class CheckInSerializer(serializers.Serializer):
 
 class RSVPSerializer(serializers.Serializer):
     attending = serializers.BooleanField()
-    guest_count = serializers.IntegerField(min_value=1, max_value=20, required=False, default=1)
+    guest_count = serializers.IntegerField(min_value=1, max_value=MAX_PARTY_SIZE, required=False, default=1)
     meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
     allergies = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
     needs_parking = serializers.BooleanField(required=False, default=False)
