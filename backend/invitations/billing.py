@@ -1,0 +1,271 @@
+"""
+Event upgrades paid through Paystack.
+
+Flow:
+  1. POST /api/events/{id}/checkout/ {tier}  → creates a pending Payment and
+     returns Paystack's checkout URL. The amount is the difference between
+     the chosen tier and the event's current tier.
+  2. The organizer pays on Paystack and is sent back to the event page with
+     ?reference=…; the page calls POST /api/payments/verify/ {reference}.
+  3. Paystack also calls POST /api/payments/paystack/webhook/ (signed).
+
+Steps 2 and 3 both end in `fulfill_payment`, which is idempotent: whichever
+arrives first upgrades the event, the other is a no-op.
+"""
+
+import json
+import logging
+import uuid
+
+from django.conf import settings
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from rest_framework import serializers, status
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+
+from . import paystack
+from . import tasks as jobs
+from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
+from .plans import SOURCE_ACCOUNT_PRO, event_plan, plan_summary, upgrade_price_kobo
+
+logger = logging.getLogger(__name__)
+
+
+# ── Serializers ───────────────────────────────────────────────
+
+
+class PlanTierSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanTier
+        fields = ['code', 'name', 'price_kobo', 'guest_limit', 'removes_watermark', 'auto_send', 'gallery']
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    event = serializers.UUIDField(source='event_id', read_only=True)
+    tier = serializers.CharField(source='tier.code', read_only=True)
+    tier_name = serializers.CharField(source='tier.name', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = [
+            'id', 'reference', 'event', 'event_name', 'tier', 'tier_name',
+            'amount_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
+        ]
+
+
+# ── Fulfilment ────────────────────────────────────────────────
+
+
+def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
+    """
+    Apply a Paystack transaction to its Payment and upgrade the event.
+
+    Safe to call any number of times for the same reference. Returns None if
+    the reference isn't one of ours.
+    """
+    with transaction.atomic():
+        payment = (
+            Payment.objects.select_for_update()
+            .select_related('tier')
+            .filter(reference=reference)
+            .first()
+        )
+        if payment is None:
+            return None
+        if payment.status == Payment.Status.SUCCESS:
+            return payment
+
+        paystack_status = transaction_data.get('status')
+        if paystack_status != 'success':
+            if paystack_status == 'failed':
+                payment.status = Payment.Status.FAILED
+                payment.failure_reason = (transaction_data.get('gateway_response') or 'Payment failed')[:255]
+                payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
+            # abandoned / ongoing / pending: leave pending; the customer may still pay.
+            return payment
+
+        amount = transaction_data.get('amount')
+        currency = (transaction_data.get('currency') or '').upper()
+        if amount != payment.amount_kobo or currency != payment.currency:
+            logger.error(
+                'Paystack amount mismatch for %s: expected %s %s, got %s %s.',
+                reference, payment.amount_kobo, payment.currency, amount, currency,
+            )
+            payment.status = Payment.Status.FAILED
+            payment.failure_reason = 'Amount or currency did not match the checkout.'
+            payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
+            return payment
+
+        paid_at = parse_datetime(transaction_data.get('paid_at') or '') or timezone.now()
+        payment.status = Payment.Status.SUCCESS
+        payment.paid_at = paid_at
+        payment.channel = (transaction_data.get('channel') or '')[:32]
+        payment.paystack_transaction_id = str(transaction_data.get('id') or '')[:32]
+        payment.failure_reason = ''
+        payment.save()
+
+        if payment.event_id:
+            event = Event.objects.select_for_update().select_related('plan_tier').get(pk=payment.event_id)
+            # Never downgrade: if another payment already moved the event higher, keep it.
+            if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
+                event.plan_tier = payment.tier
+                event.save(update_fields=['plan_tier'])
+            event_id = str(event.id)
+            transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
+
+    logger.info('Payment %s fulfilled: event %s → %s.', reference, payment.event_id, payment.tier.code)
+    return payment
+
+
+# ── Endpoints ─────────────────────────────────────────────────
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_plans(request):
+    """
+    GET /api/plans/[?event=<uuid>]
+    Paid tiers. With ?event, each tier includes `upgrade_price_kobo` (what
+    this event would pay) and the response includes the event's plan.
+    """
+    tiers = PlanTier.objects.filter(is_active=True)
+    data = {
+        'free_guest_limit': FREE_GUEST_LIMIT,
+        'payments_enabled': paystack.is_configured(),
+        'tiers': PlanTierSerializer(tiers, many=True).data,
+    }
+
+    event_id = request.query_params.get('event')
+    if event_id:
+        event = get_object_or_404(Event.objects.select_related('plan_tier', 'owner__profile'), pk=event_id, owner=request.user)
+        data['event_plan'] = plan_summary(event)
+        for tier_data, tier in zip(data['tiers'], tiers):
+            tier_data['upgrade_price_kobo'] = upgrade_price_kobo(event, tier)
+    return Response(data)
+
+
+def start_checkout(request, event: Event) -> Response:
+    """POST /api/events/{id}/checkout/ {tier}. Called from EventViewSet.checkout."""
+    if not paystack.is_configured():
+        return Response({'detail': 'Payments are not available right now.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+    if event_plan(event).source == SOURCE_ACCOUNT_PRO:
+        return Response(
+            {'detail': 'Your account already includes every paid feature.', 'code': 'already_unlocked'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    tier = PlanTier.objects.filter(code=request.data.get('tier'), is_active=True).first()
+    if tier is None:
+        return Response({'detail': 'Choose a valid plan.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    amount = upgrade_price_kobo(event, tier)
+    if amount <= 0:
+        return Response(
+            {'detail': 'This event is already on this plan or a bigger one.', 'code': 'already_on_tier'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not request.user.email:
+        return Response({'detail': 'Add an email address to your account before paying.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    payment = Payment.objects.create(
+        user=request.user,
+        event=event,
+        event_name=event.name,
+        tier=tier,
+        previous_tier=event.plan_tier,
+        amount_kobo=amount,
+        reference=f'bid_{uuid.uuid4().hex}',
+    )
+
+    try:
+        data = paystack.initialize_transaction(
+            email=request.user.email,
+            amount_kobo=amount,
+            reference=payment.reference,
+            # Paystack appends ?trxref=…&reference=… when sending the customer back.
+            callback_url=f'{settings.FRONTEND_URL}/events/{event.id}',
+            metadata={
+                'payment_id': str(payment.id),
+                'event_id': str(event.id),
+                'tier': tier.code,
+                'cancel_action': f'{settings.FRONTEND_URL}/events/{event.id}?payment=cancelled',
+            },
+        )
+    except paystack.PaystackError as exc:
+        payment.status = Payment.Status.FAILED
+        payment.failure_reason = str(exc)[:255]
+        payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
+        return Response({'detail': f'Could not start checkout: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
+
+    return Response({
+        'authorization_url': data.get('authorization_url'),
+        'reference': payment.reference,
+        'amount_kobo': amount,
+        'tier': tier.code,
+    }, status=status.HTTP_201_CREATED)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def verify_payment(request):
+    """
+    POST /api/payments/verify/ {reference}
+    Called when the organizer returns from Paystack. Confirms the payment
+    with Paystack (if not already confirmed by the webhook).
+    """
+    reference = (request.data.get('reference') or '').strip()
+    payment = get_object_or_404(Payment.objects.select_related('tier', 'event'), reference=reference, user=request.user)
+
+    if payment.status == Payment.Status.PENDING:
+        try:
+            payment = fulfill_payment(reference, paystack.verify_transaction(reference)) or payment
+        except paystack.PaystackError as exc:
+            return Response({'detail': f'Could not confirm payment yet: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
+
+    response = {'payment': PaymentSerializer(payment).data}
+    if payment.event_id:
+        event = Event.objects.select_related('plan_tier', 'owner__profile').get(pk=payment.event_id)
+        response['event_plan'] = plan_summary(event)
+    return Response(response)
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def list_payments(request):
+    """GET /api/payments/ — the organizer's purchase history."""
+    payments = Payment.objects.filter(user=request.user).select_related('tier')
+    return Response(PaymentSerializer(payments, many=True).data)
+
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def paystack_webhook(request):
+    """
+    POST /api/payments/paystack/webhook/
+    Paystack server-to-server notification, signed with our secret key.
+    Always answers 200 for valid signatures so Paystack doesn't retry events
+    we don't handle.
+    """
+    raw_body = request.body
+    if not paystack.is_valid_webhook_signature(raw_body, request.headers.get('X-Paystack-Signature')):
+        return Response({'detail': 'Invalid signature.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+    try:
+        payload = json.loads(raw_body)
+    except ValueError:
+        return Response({'detail': 'Invalid JSON.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if payload.get('event') == 'charge.success':
+        data = payload.get('data') or {}
+        reference = data.get('reference')
+        if reference and fulfill_payment(reference, data) is None:
+            logger.info('Ignoring Paystack webhook for unknown reference %s.', reference)
+
+    return Response({'received': True})

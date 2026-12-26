@@ -270,6 +270,8 @@ export interface Event {
   gift_links: EventGiftLink[];
   created_at: string;
   features: Record<string, boolean>;
+  /** What this event's plan allows. Set by the backend from payments. */
+  plan?: EventPlan;
 }
 
 export interface EventScheduleItem {
@@ -684,6 +686,97 @@ export const invitationService = {
       event: eventId,
       invitation_ids: invitationIds,
     });
+    return response.data;
+  },
+};
+
+// ── Plans & payments (Paystack) ───────────────────────────────
+
+export interface EventPlan {
+  source: 'free' | 'paid' | 'account_pro';
+  is_paid: boolean;
+  tier: string | null;
+  tier_name: string;
+  /** null = unlimited */
+  guest_limit: number | null;
+  guest_count: number;
+  watermark: boolean;
+  auto_send: boolean;
+  gallery: boolean;
+}
+
+export interface PlanTier {
+  code: string;
+  name: string;
+  price_kobo: number;
+  guest_limit: number | null;
+  removes_watermark: boolean;
+  auto_send: boolean;
+  gallery: boolean;
+  /** Present when plans are fetched for an event: what upgrading would cost. 0 = already included. */
+  upgrade_price_kobo?: number;
+}
+
+export interface PlansResponse {
+  free_guest_limit: number;
+  payments_enabled: boolean;
+  tiers: PlanTier[];
+  event_plan?: EventPlan;
+}
+
+export interface PaymentRecord {
+  id: string;
+  reference: string;
+  event: string | null;
+  event_name: string;
+  tier: string;
+  tier_name: string;
+  amount_kobo: number;
+  currency: string;
+  status: 'pending' | 'success' | 'failed';
+  channel: string;
+  paid_at: string | null;
+  created_at: string;
+}
+
+/** Error body when an event is at its guest limit (HTTP 402). */
+export interface GuestLimitError {
+  detail: string;
+  code: 'guest_limit_reached';
+  guest_limit: number;
+  guest_count: number;
+  requested: number;
+}
+
+export const isGuestLimitError = (data: unknown): data is GuestLimitError =>
+  typeof data === 'object' && data !== null && (data as { code?: string }).code === 'guest_limit_reached';
+
+const NAIRA = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
+
+export const formatNaira = (kobo: number): string => NAIRA.format(kobo / 100);
+
+export const billingService = {
+  getPlans: async (eventId?: string): Promise<PlansResponse> => {
+    const response = await api.get('/plans/', { params: eventId ? { event: eventId } : undefined });
+    return response.data;
+  },
+
+  /** Starts a Paystack checkout; send the browser to `authorization_url`. */
+  checkout: async (
+    eventId: string,
+    tier: string,
+  ): Promise<{ authorization_url: string; reference: string; amount_kobo: number; tier: string }> => {
+    const response = await api.post(`/events/${eventId}/checkout/`, { tier });
+    return response.data;
+  },
+
+  verify: async (reference: string): Promise<{ payment: PaymentRecord; event_plan?: EventPlan }> => {
+    const response = await api.post('/payments/verify/', { reference });
+    return response.data;
+  },
+
+  listPayments: async (): Promise<PaymentRecord[]> => {
+    const response = await api.get('/payments/');
     return response.data;
   },
 };

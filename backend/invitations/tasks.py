@@ -17,6 +17,7 @@ from django.utils.dateparse import parse_datetime
 from django_tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 
 from .models import Event, Invitation
+from .plans import shows_watermark
 from .twilio_service import TwilioWhatsAppSender
 
 logger = logging.getLogger(__name__)
@@ -64,11 +65,7 @@ def finished_recently(job, event_id, within=timedelta(seconds=60)) -> bool:
 
 
 def _shows_watermark(event) -> bool:
-    try:
-        profile = event.owner.profile
-    except Exception:
-        return True
-    return not profile.watermark_override and profile.plan == 'free'
+    return shows_watermark(event)
 
 
 def _generate_images(invitation, show_watermark: bool) -> bool:
@@ -135,6 +132,39 @@ def generate_event_images(*, event_id: str, limit: int | None = None) -> dict:
                 failed += 1
 
     return {'processed': processed, 'failed': failed}
+
+
+@task()
+def refresh_event_cards(*, event_id: str) -> dict:
+    """
+    Redraw the cards an event already has, e.g. without the watermark after
+    the event is upgraded. Guests without a card yet are left to
+    generate_event_images.
+    """
+    try:
+        event = Event.objects.select_related('owner__profile', 'plan_tier').get(pk=event_id)
+    except Event.DoesNotExist:
+        return {'refreshed': 0, 'failed': 0}
+
+    show_watermark = _shows_watermark(event)
+    refreshed = failed = 0
+    invitations = Invitation.objects.filter(event=event).exclude(e_invite_image='').order_by('created_at')
+    for invitation in invitations.iterator():
+        try:
+            # Deterministic paths: remove the old file so local storage reuses the
+            # name instead of saving a renamed copy (S3 overwrites in place).
+            invitation.e_invite_image.delete(save=False)
+            invitation.generate_e_invite(show_watermark=show_watermark)
+            invitation.save(update_fields=['e_invite_image'])
+            refreshed += 1
+        except Exception:
+            logger.exception('Failed to refresh card for invitation %s.', invitation.id)
+            # The old file may already be gone; clear the record so
+            # generate_event_images makes a fresh card.
+            Invitation.objects.filter(pk=invitation.pk).update(images_generated=False, e_invite_image='')
+            failed += 1
+
+    return {'refreshed': refreshed, 'failed': failed}
 
 
 def build_whatsapp_message(template: str, invitation) -> str:

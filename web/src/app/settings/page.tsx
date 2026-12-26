@@ -10,6 +10,7 @@ import {
   resolveMediaUrl,
 } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
+import PurchaseHistory from '@/components/PurchaseHistory';
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (
@@ -574,7 +575,7 @@ export default function SettingsPage() {
 
           <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Plan and Billing</p>
-            <h2 className="font-headline text-2xl text-on-lp-background mb-5">Current subscription state</h2>
+            <h2 className="font-headline text-2xl text-on-lp-background mb-5">Plans and purchases</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
@@ -582,20 +583,25 @@ export default function SettingsPage() {
                 <p className="text-xl font-semibold text-on-lp-background">{getPlanLabel(settings.plan)}</p>
                 <p className="text-sm text-on-surface-variant mt-2">
                   {settings.plan === 'pro'
-                    ? 'Your plan already removes the standard watermark from generated invitations.'
-                    : 'Brand identity lives here, watermark still present until account moves to pro version.'}
+                    ? 'Every event you create includes all paid features, with no guest limit.'
+                    : 'You pay per event. Free events allow 50 guests and carry a watermark; upgrade any event from its page.'}
                 </p>
               </div>
               <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Billing controls</p>
+                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Payment questions</p>
                 <p className="text-sm text-on-surface leading-relaxed">
-                  {/* Billing self-service is not wired yet. Plan changes and payment questions still go through the platform admin or support team. */}
+                  Payments are processed by Paystack. For refunds or a problem with a payment, contact support with the reference below.
                 </p>
                 <Link href="/support" className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-brand">
-                  <span className="material-symbols-outlined text-base">support_agent</span>
+                  <span className="material-symbols-outlined text-base" aria-hidden="true">support_agent</span>
                   Contact support about billing
                 </Link>
               </div>
+            </div>
+
+            <div className="mt-6">
+              <h3 className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Purchase history</h3>
+              <PurchaseHistory />
             </div>
           </section>
 

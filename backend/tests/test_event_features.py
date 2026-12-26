@@ -79,7 +79,8 @@ def test_invitation_serializer_event_features_empty_by_default(auth_client, user
     inv = Invitation.objects.create(name='Dan', event=bare_event)
     response = auth_client.get(f'/api/invitations/{inv.id}/')
     assert response.status_code == 200
-    assert response.data['event_features'] == {}
+    # gallery always reflects the event's plan; a free event without the flag has it off.
+    assert response.data['event_features'] == {'gallery': False}
 
 
 # ── SUPERADMIN ENDPOINT ────────────────────────────────────────────────────────

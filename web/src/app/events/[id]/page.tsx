@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { eventService, invitationService, authService, api, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
+import { isAxiosError } from 'axios';
+import { eventService, invitationService, authService, billingService, isGuestLimitError, api, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import ZoneEditor, { Zones } from '@/components/ZoneEditor';
@@ -19,6 +20,8 @@ import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
 import EventPhotosSection from '@/components/EventPhotosSection';
 import EventSharingSection from '@/components/EventSharingSection';
+import EventPlanCard from '@/components/EventPlanCard';
+import UpgradeDialog from '@/components/UpgradeDialog';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -96,6 +99,12 @@ export default function EventPage() {
   const [generatingImages, setGeneratingImages] = useState(false);
   const [imageProgress, setImageProgress] = useState({ done: 0, total: 0 });
   const [imageFailures, setImageFailures] = useState(0);
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState<string | undefined>();
+  const [paymentNotice, setPaymentNotice] = useState<{ tone: 'success' | 'info' | 'error'; text: string } | null>(null);
+  // Reference already being confirmed, so a re-run of the effect (React dev mode
+  // mounts twice) doesn't confirm the same payment twice.
+  const verifyingReferenceRef = useRef<string | null>(null);
 
   const [showZoneEditor, setShowZoneEditor] = useState(false);
   const [templateFile, setTemplateFile] = useState<File | null>(null);
@@ -260,6 +269,58 @@ export default function EventPage() {
 
   useEffect(() => { loadData(); }, [id]);
 
+  // Coming back from Paystack: confirm the payment, then tidy the URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get('reference') || params.get('trxref');
+    const cancelled = params.get('payment') === 'cancelled';
+    if (!reference && !cancelled) return;
+    if (reference && verifyingReferenceRef.current === reference) return;
+    verifyingReferenceRef.current = reference;
+
+    router.replace(`/events/${id}`, { scroll: false });
+    if (cancelled) {
+      setPaymentNotice({ tone: 'info', text: 'Checkout was cancelled. Your event is unchanged.' });
+      return;
+    }
+
+    setPaymentNotice({ tone: 'info', text: 'Confirming your payment…' });
+    billingService
+      .verify(reference as string)
+      .then(({ payment }) => {
+        if (payment.status === 'success') {
+          setPaymentNotice({
+            tone: 'success',
+            text: `Payment received. This event is now on the ${payment.tier_name} plan. Invite cards are being updated.`,
+          });
+          loadData();
+        } else if (payment.status === 'pending') {
+          setPaymentNotice({
+            tone: 'info',
+            text: "We haven't received confirmation from Paystack yet. If you paid by transfer, refresh in a minute.",
+          });
+        } else {
+          setPaymentNotice({ tone: 'error', text: 'The payment did not go through. You have not been charged for an upgrade.' });
+        }
+      })
+      .catch(() => {
+        setPaymentNotice({ tone: 'error', text: 'Could not confirm your payment yet. Refresh this page in a minute.' });
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const openUpgrade = (reason?: string) => {
+    setUpgradeReason(reason);
+    setShowUpgrade(true);
+  };
+
+  /** True if the error was an event at its guest limit; opens the upgrade dialog. */
+  const handleGuestLimit = (err: unknown): boolean => {
+    if (!isAxiosError(err) || err.response?.status !== 402 || !isGuestLimitError(err.response.data)) return false;
+    openUpgrade(err.response.data.detail);
+    return true;
+  };
+
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       setDebouncedInvitationSearch(invitationSearch.trim());
@@ -373,7 +434,11 @@ export default function EventPage() {
       setFormData({ name: '', seat_number: '', tag: '', phone_number: '' });
       setEditingId(null);
       await loadData();
-    } catch {
+    } catch (err) {
+      if (handleGuestLimit(err)) {
+        setShowForm(false);
+        return;
+      }
       setError('Failed to save invitation.');
     } finally {
       setSavingGuest(false);
@@ -510,7 +575,14 @@ export default function EventPage() {
       } else {
         await loadData();
       }
-    } catch {
+    } catch (err) {
+      if (handleGuestLimit(err)) {
+        setShowCsvModal(false);
+        setCsvFile(null);
+        setCsvPreview([]);
+        setCsvRowCount(0);
+        return;
+      }
       setError('CSV import failed.');
     } finally {
       setCsvImporting(false);
@@ -903,6 +975,26 @@ export default function EventPage() {
             </div>
           )}
 
+          {paymentNotice && (
+            <div
+              role={paymentNotice.tone === 'error' ? 'alert' : 'status'}
+              className={`mb-6 p-4 rounded-2xl text-sm flex items-start justify-between gap-4 ${
+                paymentNotice.tone === 'success'
+                  ? 'bg-brand-container/20 text-brand'
+                  : paymentNotice.tone === 'error'
+                    ? 'bg-secondary-container/30 text-on-secondary-container'
+                    : 'bg-surface-container text-on-surface'
+              }`}
+            >
+              <p>{paymentNotice.text}</p>
+              <button type="button" onClick={() => setPaymentNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+                <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+              </button>
+            </div>
+          )}
+
+          {event?.plan && <EventPlanCard plan={event.plan} onUpgrade={() => openUpgrade()} />}
+
           <div className="mb-8 lg:mb-10">
             <div className="inline-flex flex-wrap gap-2 rounded-[2rem] border border-white/50 bg-white/70 p-2 shadow-sm backdrop-blur-xl">
               {EVENT_TABS.map((tab) => {
@@ -988,6 +1080,7 @@ export default function EventPage() {
           {activeTab === 'photos' && event && (
             <EventPhotosSection
               event={event}
+              onUpgrade={() => openUpgrade()}
               photos={eventPhotos}
               loading={photosLoading}
               error={photosError}
@@ -1308,6 +1401,15 @@ export default function EventPage() {
         onConfirm={handleBulkSendWhatsApp}
         onCancel={() => setShowBulkWhatsAppModal(false)}
       />
+
+      {event && (
+        <UpgradeDialog
+          open={showUpgrade}
+          eventId={event.id}
+          reason={upgradeReason}
+          onClose={() => setShowUpgrade(false)}
+        />
+      )}
 
       {/* FAB */}
       {activeTab === 'guests' && (
