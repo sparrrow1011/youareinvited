@@ -23,6 +23,18 @@ def _public_brand_payload(profile):
     }
 
 
+def _validate_phone(value):
+    """Store guest numbers as +234…; numbers without a country code are Nigerian."""
+    from .phones import InvalidPhoneNumber, normalize_phone
+
+    try:
+        return normalize_phone(value) or None
+    except InvalidPhoneNumber:
+        raise serializers.ValidationError(
+            'Enter a valid phone number, e.g. 0803 123 4567 or +44 7911 123456.'
+        )
+
+
 class InvitationSerializer(serializers.ModelSerializer):
     event = serializers.UUIDField(source='event_id', read_only=True)
     event_name = serializers.CharField(source='event.name', read_only=True)
@@ -134,6 +146,9 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_event_features(self, obj):
         return effective_features(obj.event)
 
+    def validate_phone_number(self, value):
+        return _validate_phone(value)
+
     def get_invitation_url(self, obj):
         return obj.get_invitation_url()
 
@@ -167,8 +182,9 @@ class InvitationSerializer(serializers.ModelSerializer):
         # Include phone number in wa.me link if available
         encoded_message = urllib.parse.quote(message)
         if obj.phone_number:
-            phone = ''.join(filter(str.isdigit, obj.phone_number))
-            return f"https://wa.me/{phone}?text={encoded_message}"
+            from .phones import digits_only
+
+            return f"https://wa.me/{digits_only(obj.phone_number)}?text={encoded_message}"
         else:
             return f"https://wa.me/?text={encoded_message}"
 
@@ -196,6 +212,9 @@ class InvitationCreateSerializer(serializers.ModelSerializer):
             'tag': {'required': False, 'allow_blank': True},
             'phone_number': {'required': False, 'allow_blank': True, 'allow_null': True},
         }
+
+    def validate_phone_number(self, value):
+        return _validate_phone(value)
 
     def validate_event(self, event):
         # Without this, any signed-in user could add guests to someone else's event.

@@ -1,0 +1,330 @@
+"""Sending WhatsApp and SMS messages to guests.
+
+Termii sends both, billed in naira:
+  - WhatsApp: an approved template (business-initiated WhatsApp messages
+    must use one), filled with the guest's name, the event name and the link.
+  - SMS: the host's own message text.
+Twilio can still send WhatsApp (WHATSAPP_PROVIDER=twilio).
+
+A provider's first answer only means "accepted". Termii's delivery reports
+(see handle_termii_report) update MessageLog later, and a failed WhatsApp
+message then sends the SMS fallback.
+https://developers.termii.com/messaging-api · /templates · /events-and-reports
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import unicodedata
+from dataclasses import dataclass
+
+import requests
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Invitation, MessageLog
+from .phones import digits_only, try_normalize_phone
+
+logger = logging.getLogger(__name__)
+
+TIMEOUT_SECONDS = 15
+
+CHANNEL_WHATSAPP = 'whatsapp'
+CHANNEL_SMS = 'sms'
+# WhatsApp first; SMS if WhatsApp is rejected or later reported as failed.
+CHANNEL_WHATSAPP_THEN_SMS = 'whatsapp_sms'
+SEND_CHANNELS = (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_WHATSAPP_THEN_SMS)
+
+DEFAULT_SMS_TEMPLATE = "Hi {name}, you're invited to {event}. View your invitation: {link}"
+
+
+@dataclass(frozen=True)
+class SendResult:
+    ok: bool
+    provider: str
+    message_id: str = ''
+    error: str = ''
+
+
+class MessagingError(Exception):
+    """The provider is not configured, unreachable, or rejected the request."""
+
+
+# ── Termii ────────────────────────────────────────────────────────────────────
+
+def termii_sms_configured() -> bool:
+    return bool(settings.TERMII_API_KEY and settings.TERMII_SENDER_ID)
+
+
+def termii_whatsapp_configured() -> bool:
+    return bool(
+        settings.TERMII_API_KEY
+        and settings.TERMII_WHATSAPP_DEVICE_ID
+        and settings.TERMII_WHATSAPP_TEMPLATE_ID
+    )
+
+
+def _termii_post(path: str, payload: dict) -> dict:
+    try:
+        response = requests.post(
+            f"{settings.TERMII_BASE_URL}{path}",
+            json={'api_key': settings.TERMII_API_KEY, **payload},
+            timeout=TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as exc:
+        logger.warning('Termii %s failed: %s', path, exc)
+        raise MessagingError('Could not reach Termii.') from exc
+    try:
+        body = response.json()
+    except ValueError as exc:
+        raise MessagingError(f'Unexpected response from Termii (HTTP {response.status_code}).') from exc
+    if response.status_code >= 400 or body.get('code') != 'ok':
+        message = str(body.get('message') or f'HTTP {response.status_code}')
+        raise MessagingError(message[:255])
+    return body
+
+
+def _message_id(body: dict) -> str:
+    return str(body.get('message_id_str') or body.get('message_id') or '')
+
+
+def termii_send_sms(to_e164: str, text: str) -> SendResult:
+    if not termii_sms_configured():
+        return SendResult(False, 'termii', error='Termii SMS is not configured.')
+    try:
+        body = _termii_post('/api/sms/send', {
+            'to': digits_only(to_e164),
+            'from': settings.TERMII_SENDER_ID,
+            'sms': text,
+            'type': 'plain',
+            'channel': settings.TERMII_SMS_ROUTE,
+        })
+    except MessagingError as exc:
+        return SendResult(False, 'termii', error=str(exc))
+    return SendResult(True, 'termii', message_id=_message_id(body))
+
+
+def termii_send_whatsapp_template(to_e164: str, *, name: str, event: str, link: str) -> SendResult:
+    if not termii_whatsapp_configured():
+        return SendResult(False, 'termii', error='Termii WhatsApp is not configured.')
+    keys = [key.strip() for key in settings.TERMII_WHATSAPP_TEMPLATE_KEYS.split(',')]
+    if len(keys) != 3 or not all(keys):
+        return SendResult(False, 'termii', error='TERMII_WHATSAPP_TEMPLATE_KEYS must list 3 keys.')
+    try:
+        body = _termii_post('/api/send/template', {
+            'phone_number': digits_only(to_e164),
+            'device_id': settings.TERMII_WHATSAPP_DEVICE_ID,
+            'template_id': settings.TERMII_WHATSAPP_TEMPLATE_ID,
+            'data': dict(zip(keys, [name, event, link])),
+        })
+    except MessagingError as exc:
+        return SendResult(False, 'termii', error=str(exc))
+    return SendResult(True, 'termii', message_id=_message_id(body))
+
+
+def is_valid_termii_signature(raw_body: bytes, signature: str | None) -> bool:
+    secret = settings.TERMII_WEBHOOK_SECRET
+    if not secret or not signature:
+        return False
+    expected = hmac.new(secret.encode(), raw_body, hashlib.sha512).hexdigest()
+    return hmac.compare_digest(expected, signature.strip().lower())
+
+
+# ── Twilio (WhatsApp only, kept behind the switch) ────────────────────────────
+
+def twilio_whatsapp_configured() -> bool:
+    import os
+
+    return all(os.getenv(key) for key in ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER'))
+
+
+def twilio_send_whatsapp(to_e164: str, text: str) -> SendResult:
+    from .twilio_service import TwilioWhatsAppSender
+
+    try:
+        ok, response = TwilioWhatsAppSender().send_whatsapp_message(to_e164, text)
+    except ValueError as exc:
+        return SendResult(False, 'twilio', error=str(exc))
+    if ok:
+        return SendResult(True, 'twilio', message_id=response.get('sid', ''))
+    return SendResult(False, 'twilio', error=str(response.get('error', ''))[:255])
+
+
+# ── What can be sent ──────────────────────────────────────────────────────────
+
+def whatsapp_configured() -> bool:
+    if settings.WHATSAPP_PROVIDER == 'twilio':
+        return twilio_whatsapp_configured()
+    return termii_whatsapp_configured()
+
+
+def sms_configured() -> bool:
+    return termii_sms_configured()
+
+
+def available_channels() -> dict:
+    """Which channels automatic sending can use right now."""
+    whatsapp, sms = whatsapp_configured(), sms_configured()
+    return {
+        CHANNEL_WHATSAPP: whatsapp,
+        CHANNEL_SMS: sms,
+        CHANNEL_WHATSAPP_THEN_SMS: whatsapp and sms,
+        'whatsapp_provider': settings.WHATSAPP_PROVIDER,
+    }
+
+
+def channel_available(channel: str) -> bool:
+    return bool(available_channels().get(channel))
+
+
+# ── Sending to one guest ──────────────────────────────────────────────────────
+
+def render(template: str, invitation: Invitation) -> str:
+    return (
+        template
+        .replace('{name}', invitation.name)
+        .replace('{event}', invitation.event.name)
+        .replace('{link}', invitation.get_invitation_url())
+    )
+
+
+# The GSM-7 alphabet plain SMS uses. Anything else (emoji, curly quotes) would
+# need Unicode encoding, which Termii doesn't document a `type` for and which
+# cuts each SMS part from 160 to 70 characters.
+GSM7_CHARS = set(
+    '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?'
+    '¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
+    '^{}\\[~]|€'
+)
+GSM7_REPLACEMENTS = {
+    '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"',
+    '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u00a0': ' ', '\u20a6': 'N',  # ₦
+}
+
+
+def _gsm_char(ch: str) -> str:
+    if ch in GSM7_CHARS:
+        return ch
+    if ch in GSM7_REPLACEMENTS:
+        return GSM7_REPLACEMENTS[ch]
+    # Yoruba and Igbo letters (Ọ, ẹ, ṣ, ń, ọ̀) keep their base letter without the marks.
+    base = ''.join(part for part in unicodedata.normalize('NFKD', ch) if not unicodedata.combining(part))
+    return ''.join(part for part in base if part in GSM7_CHARS)
+
+
+def gsm_safe(text: str) -> str:
+    """Text a plain SMS can carry: accents and punctuation simplified, emoji dropped."""
+    kept = ''.join(_gsm_char(ch) for ch in unicodedata.normalize('NFC', text))
+    # Dropping an emoji can leave doubled or trailing spaces.
+    return '\n'.join(' '.join(line.split()) for line in kept.split('\n')).strip()
+
+
+def sms_text(message_template: str, invitation: Invitation) -> str:
+    return gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
+
+
+def _log(invitation: Invitation, channel: str, to: str, result: SendResult, fallback_text: str = '') -> MessageLog:
+    return MessageLog.objects.create(
+        event_id=invitation.event_id,
+        invitation=invitation,
+        channel=channel,
+        provider=result.provider,
+        to=to,
+        provider_message_id=result.message_id,
+        status=MessageLog.Status.SENT if result.ok else MessageLog.Status.FAILED,
+        error=result.error[:255],
+        fallback_text=fallback_text if result.ok else '',
+    )
+
+
+def send_sms(invitation: Invitation, text: str, to: str) -> MessageLog:
+    result = termii_send_sms(to, text)
+    if result.ok:
+        Invitation.objects.filter(pk=invitation.pk).update(sms_sent_at=timezone.now())
+    return _log(invitation, MessageLog.Channel.SMS, to, result)
+
+
+def send_whatsapp(invitation: Invitation, message_template: str, to: str, fallback_text: str = '') -> MessageLog:
+    if settings.WHATSAPP_PROVIDER == 'twilio':
+        result = twilio_send_whatsapp(to, sms_text(message_template, invitation))
+    else:
+        result = termii_send_whatsapp_template(
+            to,
+            name=invitation.name,
+            event=invitation.event.name,
+            link=invitation.get_invitation_url(),
+        )
+    if result.ok:
+        Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
+    return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text)
+
+
+def send_invitation(invitation: Invitation, channel: str, message_template: str) -> list[MessageLog]:
+    """Send one guest their invitation link on the chosen channel.
+
+    Returns the messages logged (an SMS fallback adds a second one). Raises
+    nothing: failures are recorded on the log.
+    """
+    to = try_normalize_phone(invitation.phone_number)
+    if not to:
+        return []
+    if channel == CHANNEL_SMS:
+        return [send_sms(invitation, sms_text(message_template, invitation), to)]
+
+    fallback = sms_text(message_template, invitation) if channel == CHANNEL_WHATSAPP_THEN_SMS else ''
+    whatsapp = send_whatsapp(invitation, message_template, to, fallback_text=fallback)
+    if whatsapp.status == MessageLog.Status.FAILED and channel == CHANNEL_WHATSAPP_THEN_SMS:
+        return [whatsapp, send_sms(invitation, fallback, to)]
+    return [whatsapp]
+
+
+# ── Delivery reports ──────────────────────────────────────────────────────────
+
+DELIVERED_STATUSES = {'delivered'}
+FAILED_STATUSES = {'message failed', 'rejected', 'expired', 'dnd active on phone number', 'failed'}
+
+
+def handle_termii_report(payload: dict) -> MessageLog | None:
+    """Apply one Termii delivery report. Returns the message it was about, if known."""
+    message_id = str(payload.get('message_id') or '').strip()
+    if not message_id:
+        return None
+    log = MessageLog.objects.filter(provider='termii', provider_message_id=message_id).select_related(
+        'invitation__event',
+    ).first()
+    if log is None:
+        return None
+    status = str(payload.get('status') or '').strip().lower()
+    if status in DELIVERED_STATUSES:
+        new_status = MessageLog.Status.DELIVERED
+    elif status in FAILED_STATUSES:
+        new_status = MessageLog.Status.FAILED
+    else:
+        return log  # "Message Sent" and the like: nothing new yet.
+
+    updated = MessageLog.objects.filter(pk=log.pk).exclude(status=new_status).update(
+        status=new_status,
+        error='' if new_status == MessageLog.Status.DELIVERED else str(payload.get('status'))[:255],
+    )
+    log.refresh_from_db()
+    if (
+        updated and new_status == MessageLog.Status.FAILED
+        and log.channel == MessageLog.Channel.WHATSAPP and log.fallback_text and not log.fallback_sent
+    ):
+        from . import tasks  # tasks imports this module
+
+        transaction.on_commit(lambda: tasks.send_fallback_sms.enqueue(message_log_id=str(log.pk)))
+    return log
+
+
+def send_fallback_sms(log: MessageLog) -> MessageLog | None:
+    """Send a failed WhatsApp message's SMS fallback, once."""
+    if not log.fallback_text:
+        return None
+    claimed = MessageLog.objects.filter(pk=log.pk, fallback_sent=False).update(fallback_sent=True)
+    if not claimed:
+        return None  # another report already sent it
+    return send_sms(log.invitation, log.fallback_text, log.to)

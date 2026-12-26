@@ -548,12 +548,10 @@ def test_refresh_job_redraws_cards_with_the_new_watermark_setting(event, grand, 
 def test_paid_event_sends_whatsapp_automatically(auth_client, event, grand, monkeypatch, settings):
     settings.TASKS = DATABASE_TASKS
 
-    class Configured:
-        def __init__(self):
-            pass
-
-    from invitations import views
-    monkeypatch.setattr(views, 'TwilioWhatsAppSender', Configured)
+    settings.WHATSAPP_PROVIDER = 'twilio'
+    settings.TERMII_API_KEY = ''
+    for key in ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER'):
+        monkeypatch.setenv(key, 'test')
     event.plan_tier = grand
     event.save()
     guest = Invitation(event=event, name='Ada', phone_number='+2348060000001')

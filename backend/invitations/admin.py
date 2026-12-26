@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, PlanTier, Payment
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment
 
 
 @admin.register(Invitation)
@@ -127,4 +127,20 @@ class PaymentAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MessageLog)
+class MessageLogAdmin(admin.ModelAdmin):
+    """Every WhatsApp/SMS sent to a guest. Read-only: it's a record."""
+
+    list_display = ['created_at', 'channel', 'provider', 'to', 'status', 'event', 'error']
+    list_filter = ['channel', 'provider', 'status']
+    search_fields = ['to', 'provider_message_id', 'invitation__name', 'event__name']
+    readonly_fields = [field.name for field in MessageLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

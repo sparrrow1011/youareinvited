@@ -182,7 +182,7 @@ def test_second_import_does_not_queue_another_job_while_one_is_waiting(
     assert image_jobs(event).count() == 1
 
 
-# ── Bulk WhatsApp (Pro, via Twilio) ───────────────────────────
+# ── Bulk WhatsApp (paid, via the Twilio provider) ─────────────
 
 
 class FakeSender:
@@ -201,12 +201,19 @@ class FakeSender:
         return True, {'sid': f'SM{len(FakeSender.sent)}'}
 
 
+TWILIO_ENV = ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER')
+
+
 @pytest.fixture
-def fake_twilio(monkeypatch):
+def fake_twilio(monkeypatch, settings):
+    from invitations import twilio_service
+
     FakeSender.sent = []
     FakeSender.fail_for = set()
-    monkeypatch.setattr(jobs, 'TwilioWhatsAppSender', FakeSender)
-    monkeypatch.setattr(views, 'TwilioWhatsAppSender', FakeSender)
+    settings.WHATSAPP_PROVIDER = 'twilio'
+    for key in TWILIO_ENV:
+        monkeypatch.setenv(key, 'test')
+    monkeypatch.setattr(twilio_service, 'TwilioWhatsAppSender', FakeSender)
     return FakeSender
 
 
@@ -258,16 +265,18 @@ def test_pro_bulk_send_queues_a_job_and_sends_nothing_in_the_request(
 
 
 @pytest.mark.django_db
-def test_pro_bulk_send_still_rejects_missing_twilio_config(auth_client, pro_user, event, guests, monkeypatch, job_queue):
-    class Unconfigured:
-        def __init__(self):
-            raise ValueError('TWILIO_ACCOUNT_SID missing')
-
-    monkeypatch.setattr(views, 'TwilioWhatsAppSender', Unconfigured)
+def test_pro_bulk_send_still_rejects_missing_twilio_config(
+    auth_client, pro_user, event, guests, monkeypatch, settings, job_queue,
+):
+    settings.WHATSAPP_PROVIDER = 'twilio'
+    settings.TERMII_API_KEY = ''
+    for key in TWILIO_ENV:
+        monkeypatch.delenv(key, raising=False)
 
     response = send(auth_client, event, guests)
 
     assert response.status_code == 400
+    assert response.data['code'] == 'channel_unavailable'
     assert DBTaskResult.objects.count() == 0
 
 
@@ -282,7 +291,7 @@ def test_send_job_messages_each_guest_and_records_it(event, guests, fake_twilio)
         batch_started_at=timezone.now().isoformat(),
     )
 
-    assert result == {'sent': 2, 'failed': 1, 'skipped': 0}
+    assert result == {'sent': 2, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0}
     assert [phone for phone, _ in fake_twilio.sent] == ['+2348060000001', '+2348060000002']
     assert fake_twilio.sent[0][1] == f'Hi Ada, open {ada.get_invitation_url()}'
     ada.refresh_from_db(); kemi.refresh_from_db()
@@ -303,7 +312,7 @@ def test_send_job_rerun_does_not_message_anyone_twice(event, guests, fake_twilio
     jobs.send_whatsapp_invitations.call(**kwargs)
     rerun = jobs.send_whatsapp_invitations.call(**kwargs)
 
-    assert rerun == {'sent': 0, 'failed': 0, 'skipped': 2}
+    assert rerun == {'sent': 0, 'failed': 0, 'skipped': 2, 'sms_fallbacks': 0}
     assert len(fake_twilio.sent) == 2
 
 
@@ -319,7 +328,7 @@ def test_send_job_keeps_successful_sends_when_another_fails(event, guests, fake_
         batch_started_at=timezone.now().isoformat(),
     )
 
-    assert result == {'sent': 1, 'failed': 1, 'skipped': 0}
+    assert result == {'sent': 1, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0}
     ada.refresh_from_db(); tolu.refresh_from_db()
     assert ada.whatsapp_sent_at is not None
     assert tolu.whatsapp_sent_at is None
