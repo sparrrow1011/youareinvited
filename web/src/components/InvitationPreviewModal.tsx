@@ -2,7 +2,7 @@
 
 import { useId, useRef } from 'react';
 import { motion } from 'framer-motion';
-import InvitationClient from '@/app/invitation/[id]/InvitationClient';
+import InvitationCard from '@/components/InvitationCard';
 import Dialog from '@/components/Dialog';
 
 type InvitationPreviewModalProps = {
@@ -76,7 +76,7 @@ export default function InvitationPreviewModal({
           </div>
 
           <div className="relative flex-1 overflow-hidden bg-lp-background">
-            {invitationId && <InvitationClient id={invitationId} embedded />}
+            {invitationId && <InvitationCard id={invitationId} embedded />}
           </div>
         </div>
       )}

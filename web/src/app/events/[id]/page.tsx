@@ -153,6 +153,7 @@ export default function EventPage() {
     parking_info: '',
     hotel_info: '',
     travel_note: '',
+    hashtag: '',
     schedule_items: [
       { time: '14:00', title: 'Guest arrival', description: '', sort_order: 0 },
     ],
@@ -252,6 +253,7 @@ export default function EventPage() {
         parking_info: ev.parking_info ?? '',
         hotel_info: ev.hotel_info ?? '',
         travel_note: ev.travel_note ?? '',
+        hashtag: ev.hashtag ?? '',
         schedule_items: ev.schedule_items.length > 0
           ? ev.schedule_items.map((item, index) => ({
               time: item.time.slice(0, 5),
@@ -799,14 +801,17 @@ export default function EventPage() {
         parking_info: guestAppForm.parking_info.trim(),
         hotel_info: guestAppForm.hotel_info.trim(),
         travel_note: guestAppForm.travel_note.trim(),
+        hashtag: guestAppForm.hashtag.trim(),
         schedule_items: cleanedSchedule,
         gift_links: cleanedGiftLinks,
       });
       setEvent(updated);
+      setGuestAppForm((current) => ({ ...current, hashtag: updated.hashtag ?? '' }));
       setGuestAppSaved(true);
       window.setTimeout(() => setGuestAppSaved(false), 2000);
-    } catch {
-      setError('Failed to save guest app details.');
+    } catch (err) {
+      const hashtagError = (err as { response?: { data?: { hashtag?: string[] } } })?.response?.data?.hashtag?.[0];
+      setError(hashtagError ? `Hashtag: ${hashtagError}` : 'Failed to save guest app details.');
     } finally {
       setSavingGuestApp(false);
     }

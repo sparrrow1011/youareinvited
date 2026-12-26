@@ -70,6 +70,13 @@ class UserProfile(models.Model):
     watermark_override = models.BooleanField(default=False)
     email_verified = models.BooleanField(default=True)
     default_whatsapp_message_template = models.CharField(max_length=5000, blank=True, default='')
+    # Where this host came from when they signed up: 'guest_page' when they
+    # tapped "Create your own" on a guest's invitation, else blank.
+    signup_source = models.CharField(max_length=32, blank=True, default='')
+    signup_event = models.ForeignKey(
+        'Event', on_delete=models.SET_NULL, null=True, blank=True, related_name='signups',
+        help_text='The event whose guest page this host signed up from.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -171,6 +178,8 @@ class Event(models.Model):
     )
     # Set once the default reminders were created, so deleting them sticks.
     reminders_set_up = models.BooleanField(default=False)
+    # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
+    hashtag = models.CharField(max_length=60, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

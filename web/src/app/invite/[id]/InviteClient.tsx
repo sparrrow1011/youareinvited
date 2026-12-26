@@ -2,10 +2,17 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { invitationService, eventService, Invitation, EventPhoto, resolveMediaUrl } from '@/lib/api';
 import PoweredByFooter from '@/components/PoweredByFooter';
-import ThemeRenderer from '@/components/ThemeRenderer';
-import PhotoGallery from '@/components/PhotoGallery';
+import QRCard from '@/components/QRCard';
+import GuestPageExtras from '@/components/GuestPageExtras';
+
+// Loaded only when needed so the guest page stays small on slow phones and data.
+const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
+  loading: () => <div className="h-[60vh] w-full animate-pulse bg-surface-container/40" />,
+});
+const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
 
 export default function InviteClient({ id }: { id: string }) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
@@ -175,7 +182,7 @@ export default function InviteClient({ id }: { id: string }) {
           return (
             <label
               key={option.label}
-              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 transition ${
+              className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 transition motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] ${
                 selected
                   ? 'border-brand bg-brand-container/35'
                   : 'border-outline-variant/20 bg-surface-container/70 hover:border-brand/30'
@@ -433,23 +440,12 @@ export default function InviteClient({ id }: { id: string }) {
     </div>
   ) : null;
 
+  const extras = (
+    <GuestPageExtras eventId={invitation.event} hashtag={invitation.event_hashtag || undefined} />
+  );
+
   const qrCard = invitation.qr_code ? (
-    <div className="w-full bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6 text-center">
-      <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest mb-4">Your QR Code</p>
-      <div className="flex justify-center">
-        <div className="bg-white rounded-2xl p-4 shadow-md border border-outline-variant/20">
-          <Image
-            src={resolveMediaUrl(invitation.qr_code)}
-            alt="QR Code"
-            width={180}
-            height={180}
-          />
-        </div>
-      </div>
-      <p className="text-center text-xs text-on-surface-variant mt-4">
-        Present this at the venue entrance to check in
-      </p>
-    </div>
+    <QRCard qrCodeUrl={invitation.qr_code} />
   ) : null;
 
   if (invitation.event_guest_app_template === 'spotlight') {
@@ -533,6 +529,7 @@ export default function InviteClient({ id }: { id: string }) {
               {locationSection}
               {giftSection}
               {guestPhotoSection}
+          {extras}
             </div>
           </section>
         </main>
@@ -575,7 +572,9 @@ export default function InviteClient({ id }: { id: string }) {
           {giftSection}
           {seatingSection}
           {guestPhotoSection}
+          {extras}
         </div>
+        <PoweredByFooter />
       </div>
     );
   }
@@ -674,7 +673,10 @@ export default function InviteClient({ id }: { id: string }) {
               </p>
             </div>
           )}
+
+          {extras}
         </main>
+        <PoweredByFooter />
       </div>
     );
   }
@@ -759,6 +761,8 @@ export default function InviteClient({ id }: { id: string }) {
             </p>
           </div>
         )}
+
+        {extras}
       </main>
 
       <PoweredByFooter />

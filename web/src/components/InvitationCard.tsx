@@ -1,16 +1,19 @@
 'use client';
 
+// The invite card with share and download buttons. Hosts see it in the
+// invitation preview; guests use the full guest page at /invite/<id>.
+
 import { useState, useEffect } from 'react';
 import { invitationService, Invitation, resolveMediaUrl } from '@/lib/api';
 import Image from 'next/image';
 import PoweredByFooter from '@/components/PoweredByFooter';
 
-type InvitationClientProps = {
+type InvitationCardProps = {
   id: string;
   embedded?: boolean;
 };
 
-export default function InvitationClient({ id, embedded = false }: InvitationClientProps) {
+export default function InvitationCard({ id, embedded = false }: InvitationCardProps) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);

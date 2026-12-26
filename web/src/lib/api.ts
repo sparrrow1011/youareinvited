@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getToken, setToken, clearToken } from './auth';
 import { isExpiredJwt } from './jwt';
+import { readSignupSource, clearSignupSource } from './signupSource';
 
 const PRODUCTION_BACKEND_URL = 'https://backend.v0.youare-invited.com';
 const PRODUCTION_DIRECT_API_BASE_URL = `${PRODUCTION_BACKEND_URL}/api`;
@@ -179,8 +180,11 @@ export interface AccountSettingsUpdate {
 
 export const authService = {
   register: async (email: string, password: string): Promise<void> => {
-    const response = await api.post<AuthTokens>('/auth/register/', { email, password });
+    // Tells us when a host signed up from a guest page (see signupSource.ts).
+    const source = readSignupSource();
+    const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...source });
     setToken(response.data.access);
+    clearSignupSource();
   },
 
   login: async (email: string, password: string): Promise<void> => {
@@ -268,6 +272,8 @@ export interface Event {
   guest_app_template: 'classic' | 'spotlight';
   schedule_items: EventScheduleItem[];
   gift_links: EventGiftLink[];
+  /** Shown on the guest page, e.g. "#AdeAndTolu2027". Empty means none. */
+  hashtag?: string;
   created_at: string;
   features: Record<string, boolean>;
   /** What this event's plan allows. Set by the backend from payments. */
@@ -305,6 +311,7 @@ export interface EventCreate {
   parking_info?: string;
   hotel_info?: string;
   travel_note?: string;
+  hashtag?: string;
   theme_hero_image?: File | string | null;
   theme_secondary_image?: File | string | null;
   theme?: string;
@@ -407,6 +414,7 @@ export interface Invitation {
   event_guest_app_template: 'classic' | 'spotlight';
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
+  event_hashtag?: string;
   event_has_template: boolean;
   name: string;
   seat_number: string;
