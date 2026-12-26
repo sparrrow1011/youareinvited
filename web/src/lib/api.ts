@@ -272,6 +272,9 @@ export interface Event {
   features: Record<string, boolean>;
   /** What this event's plan allows. Set by the backend from payments. */
   plan?: EventPlan;
+  /** The signed-in user's role on this event. */
+  my_role?: EventRole | null;
+  owner_name?: string;
 }
 
 export interface EventScheduleItem {
@@ -778,6 +781,112 @@ export const billingService = {
   listPayments: async (): Promise<PaymentRecord[]> => {
     const response = await api.get('/payments/');
     return response.data;
+  },
+};
+
+export type EventRole = 'owner' | 'co_host' | 'planner' | 'usher';
+export type MemberRole = Exclude<EventRole, 'owner'>;
+
+export const ROLE_LABELS: Record<EventRole, string> = {
+  owner: 'Owner',
+  co_host: 'Co-host',
+  planner: 'Planner',
+  usher: 'Usher',
+};
+
+export const ROLE_DESCRIPTIONS: Record<MemberRole, string> = {
+  co_host: 'Edits the event, manages guests, sends invites and sees analytics.',
+  planner: 'Same as a co-host. For the planner or coordinator running the day.',
+  usher: 'Checks guests in at the gate. Sees names, tables and seats only.',
+};
+
+/** Owner, co-host and planner can run the event; ushers only check guests in. */
+export const canManageEvent = (event?: Pick<Event, 'my_role'> | null): boolean =>
+  !event?.my_role || event.my_role !== 'usher';
+
+export const isEventOwner = (event?: Pick<Event, 'my_role'> | null): boolean =>
+  !event?.my_role || event.my_role === 'owner';
+
+export interface TeamMember {
+  id: number;
+  user_id: number;
+  name: string;
+  email: string;
+  role: MemberRole;
+  created_at: string;
+}
+
+export interface TeamInvite {
+  id: string;
+  role: MemberRole;
+  label: string;
+  url: string;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  created_at: string;
+  expires_at: string;
+}
+
+export interface EventTeam {
+  owner: { user_id: number; name: string; email: string; role: 'owner' };
+  members: TeamMember[];
+  invites: TeamInvite[];
+  can_manage_team: boolean;
+}
+
+export interface InvitePreview {
+  event: { id: string; name: string; date: string };
+  role: MemberRole;
+  invited_by: string;
+  status: TeamInvite['status'];
+  your_role?: EventRole | null;
+}
+
+export interface AcceptInviteResult {
+  detail: string;
+  code: 'joined' | 'already_member';
+  event_id: string;
+  role?: EventRole;
+}
+
+export const teamService = {
+  get: async (eventId: string): Promise<EventTeam> => {
+    const response = await api.get(`/events/${eventId}/members/`);
+    return response.data;
+  },
+
+  createInvite: async (eventId: string, role: MemberRole, label = ''): Promise<TeamInvite> => {
+    const response = await api.post(`/events/${eventId}/invites/`, { role, label });
+    return response.data;
+  },
+
+  revokeInvite: async (eventId: string, inviteId: string): Promise<void> => {
+    await api.delete(`/events/${eventId}/invites/${inviteId}/`);
+  },
+
+  changeRole: async (eventId: string, memberId: number, role: MemberRole): Promise<TeamMember> => {
+    const response = await api.patch(`/events/${eventId}/members/${memberId}/`, { role });
+    return response.data;
+  },
+
+  /** Owner removes a member, or a member removes themselves (leave). */
+  removeMember: async (eventId: string, memberId: number): Promise<void> => {
+    await api.delete(`/events/${eventId}/members/${memberId}/`);
+  },
+
+  previewInvite: async (token: string): Promise<InvitePreview> => {
+    const response = await api.get(`/member-invites/${token}/`);
+    return response.data;
+  },
+
+  acceptInvite: async (token: string): Promise<AcceptInviteResult> => {
+    const response = await api.post(`/member-invites/${token}/accept/`);
+    return response.data;
+  },
+
+  /** The gate token a PIN would give, for anyone signed in with a role on the event. */
+  gateToken: async (eventId: string): Promise<string> => {
+    const response = await api.post(`/events/${eventId}/gate_token/`);
+    return response.data.token;
   },
 };
 

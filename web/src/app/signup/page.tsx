@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GoogleLogin } from '@react-oauth/google';
 import { authService } from '@/lib/api';
+import { nextPathFromLocation, withNext } from '@/lib/nextPath';
 
 const Aurora = () => (
   <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
@@ -20,6 +21,12 @@ export default function SignupPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [signInHref, setSignInHref] = useState('/login');
+
+  // Keep ?next= (e.g. a team invite link) when switching to sign in.
+  useEffect(() => {
+    setSignInHref(withNext('/login', nextPathFromLocation()));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +42,7 @@ export default function SignupPage() {
     setLoading(true);
     try {
       await authService.register(email, password);
-      router.push('/dashboard');
+      router.push(nextPathFromLocation());
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Registration failed. Try again.');
     } finally {
@@ -50,7 +57,7 @@ export default function SignupPage() {
     }
     try {
       await authService.google(credentialResponse.credential);
-      router.push('/dashboard');
+      router.push(nextPathFromLocation());
     } catch {
       setError('Google sign-up failed. Please try again.');
     }
@@ -184,7 +191,7 @@ export default function SignupPage() {
 
           <p className="text-center text-sm text-on-surface-variant mt-6">
             Already have an account?{' '}
-            <a href="/login" className="text-brand font-semibold hover:underline">Sign in</a>
+            <a href={signInHref} className="text-brand font-semibold hover:underline">Sign in</a>
           </p>
         </div>
       </div>

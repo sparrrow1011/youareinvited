@@ -5,7 +5,8 @@ const PUBLIC_PATHS = new Set([
   '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates',
 ]);
 
-const PUBLIC_PREFIXES = ['/invite/', '/security/event/', '/templates/'];
+// /join/ shows what a team invite is for before sign-in; accepting needs an account.
+const PUBLIC_PREFIXES = ['/invite/', '/security/event/', '/templates/', '/join/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,

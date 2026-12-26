@@ -9,6 +9,7 @@ const DEFAULT_NEXT_PATH = '/dashboard';
 const ALLOWED_NEXT_PATTERNS = [
   /^\/dashboard(?:\/|$|\?)/,
   /^\/events(?:\/|$|\?)/,
+  /^\/join\/[A-Za-z0-9_-]+\/?$/,
 ];
 
 const resolveNextPath = (next: string | null): string => {

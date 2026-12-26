@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { eventService, authService, invitationService, Event, InvitationStats, AuthUser, resolveMediaUrl } from '@/lib/api';
+import { eventService, authService, invitationService, Event, InvitationStats, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import VerificationBanner from '@/components/VerificationBanner';
@@ -556,6 +556,9 @@ export default function DashboardPage() {
                 const status = getEventStatus(event.date);
                 const detailLine = getEventDetailLine(event);
                 const eventPills = getEventPills(event);
+                // Ushers only check guests in, so their events open the gate.
+                const eventHref = canManageEvent(event) ? `/events/${event.id}` : `/security/event/${event.id}`;
+                const sharedRole = event.my_role && event.my_role !== 'owner' ? event.my_role : null;
                 const imageUrl = resolveMediaUrl(event.background_image);
 
                 return (
@@ -596,9 +599,16 @@ export default function DashboardPage() {
                             {formatEventDate(event.date)}
                           </p>
                           <h4 className="font-headline text-2xl text-on-surface line-clamp-2">{event.name}</h4>
+                          {sharedRole && (
+                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand">
+                              <span className="material-symbols-outlined text-sm" aria-hidden="true">group</span>
+                              {ROLE_LABELS[sharedRole]}
+                              {event.owner_name ? ` · ${event.owner_name}'s event` : ''}
+                            </p>
+                          )}
                         </div>
                         <button
-                          onClick={() => router.push(`/events/${event.id}`)}
+                          onClick={() => router.push(eventHref)}
                           disabled={!canCreateEvent}
                           aria-label={`Open ${event.name}`}
                           className="w-10 h-10 rounded-full border border-outline-variant/20 bg-white/75 text-on-surface-variant flex items-center justify-center transition-colors hover:text-brand hover:border-brand/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
@@ -635,19 +645,23 @@ export default function DashboardPage() {
                         </div>
 
                         <div className="mt-5 flex items-center justify-between gap-4">
+                          {isEventOwner(event) ? (
+                            <button
+                              onClick={() => handleDelete(event.id)}
+                              disabled={!canCreateEvent}
+                              className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant hover:text-tertiary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              Delete
+                            </button>
+                          ) : (
+                            <span />
+                          )}
                           <button
-                            onClick={() => handleDelete(event.id)}
-                            disabled={!canCreateEvent}
-                            className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant hover:text-tertiary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            Delete
-                          </button>
-                          <button
-                            onClick={() => router.push(`/events/${event.id}`)}
+                            onClick={() => router.push(eventHref)}
                             disabled={!canCreateEvent}
                             className="inline-flex items-center gap-2 text-sm font-bold text-brand transition-transform group-hover:translate-x-1 disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-x-0"
                           >
-                            Manage Event
+                            {canManageEvent(event) ? 'Manage Event' : 'Open gate'}
                             <span className="material-symbols-outlined text-base">arrow_forward</span>
                           </button>
                         </div>

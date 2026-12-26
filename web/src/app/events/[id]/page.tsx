@@ -22,6 +22,7 @@ import EventPhotosSection from '@/components/EventPhotosSection';
 import EventSharingSection from '@/components/EventSharingSection';
 import EventPlanCard from '@/components/EventPlanCard';
 import UpgradeDialog from '@/components/UpgradeDialog';
+import EventTeamSection from '@/components/EventTeamSection';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -61,6 +62,12 @@ const EVENT_TABS = [
     label: 'Photos',
     icon: 'photo_camera',
     description: 'Guest photo gallery, venue QR, and album download.',
+  },
+  {
+    id: 'team',
+    label: 'Team',
+    icon: 'groups',
+    description: 'Co-hosts, planners and ushers who help run this event.',
   },
 ] as const;
 
@@ -216,6 +223,11 @@ export default function EventPage() {
           openStatus: openStatusFilter,
         }),
       ]);
+      if (ev.my_role === 'usher') {
+        // Ushers only check guests in; send them to the gate.
+        router.replace(`/security/event/${ev.id}`);
+        return;
+      }
       setUser(me);
       setEvent(ev);
       setSecurityPinSet(Boolean(ev.has_security_pin));
@@ -1097,6 +1109,14 @@ export default function EventPage() {
                 }
               }}
               downloadAllUrl={eventService.photosDownloadUrl(event.id)}
+            />
+          )}
+
+          {activeTab === 'team' && event && (
+            <EventTeamSection
+              event={event}
+              currentUserId={user?.id}
+              onLeft={() => router.push('/dashboard')}
             />
           )}
 

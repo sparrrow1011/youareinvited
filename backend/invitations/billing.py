@@ -27,6 +27,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from . import access
 from . import paystack
 from . import tasks as jobs
 from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
@@ -141,7 +142,9 @@ def list_plans(request):
 
     event_id = request.query_params.get('event')
     if event_id:
-        event = get_object_or_404(Event.objects.select_related('plan_tier', 'owner__profile'), pk=event_id, owner=request.user)
+        event = get_object_or_404(
+            access.managed_events(request.user).select_related('plan_tier', 'owner__profile'), pk=event_id,
+        )
         data['event_plan'] = plan_summary(event)
         for tier_data, tier in zip(data['tiers'], tiers):
             tier_data['upgrade_price_kobo'] = upgrade_price_kobo(event, tier)

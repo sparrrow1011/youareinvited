@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, PlanTier, Payment
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, PlanTier, Payment
 
 
 @admin.register(Invitation)
@@ -72,6 +72,15 @@ class EventGiftLinkInline(admin.TabularInline):
     fields = ['title', 'url', 'description', 'is_active', 'sort_order']
 
 
+class EventMemberInline(admin.TabularInline):
+    model = EventMember
+    fk_name = 'event'
+    extra = 0
+    fields = ['user', 'role', 'added_by', 'created_at']
+    readonly_fields = ['added_by', 'created_at']
+    raw_id_fields = ['user']
+
+
 @admin.register(Event)
 class EventAdmin(admin.ModelAdmin):
     list_display = ['name', 'owner', 'date', 'guest_app_template', 'created_at']
@@ -85,7 +94,7 @@ class EventAdmin(admin.ModelAdmin):
         'security_pin', 'whatsapp_message_template',
         'theme', 'theme_data', 'guest_app_template', 'features', 'plan_tier',
     ]
-    inlines = [EventGiftLinkInline]
+    inlines = [EventMemberInline, EventGiftLinkInline]
 
 
 @admin.register(PlanTier)
