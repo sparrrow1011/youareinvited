@@ -257,3 +257,11 @@ def send_fallback_sms(*, message_log_id: str) -> dict:
         return {'sent': False, 'reason': 'message not found'}
     sms = send(log)
     return {'sent': bool(sms and sms.status != MessageLog.Status.FAILED)}
+
+
+@task()
+def send_reminder(*, reminder_id: int) -> dict:
+    """Send an RSVP reminder to every guest who hasn't answered (see reminders.py)."""
+    from .reminders import run_reminder
+
+    return run_reminder(reminder_id)

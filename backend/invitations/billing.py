@@ -115,6 +115,9 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
             if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
                 event.plan_tier = payment.tier
                 event.save(update_fields=['plan_tier'])
+            # Paid events get their default RSVP reminders straight away.
+            from .reminders import ensure_default_reminders
+            ensure_default_reminders(event)
             event_id = str(event.id)
             transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
 

@@ -23,6 +23,7 @@ import EventSharingSection from '@/components/EventSharingSection';
 import EventPlanCard from '@/components/EventPlanCard';
 import UpgradeDialog from '@/components/UpgradeDialog';
 import EventTeamSection from '@/components/EventTeamSection';
+import EventRemindersSection from '@/components/EventRemindersSection';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -38,6 +39,12 @@ const EVENT_TABS = [
     label: 'Guests',
     icon: 'group',
     description: 'Guest list, imports, and invitation previews.',
+  },
+  {
+    id: 'reminders',
+    label: 'Reminders',
+    icon: 'notifications_active',
+    description: "Automatic WhatsApp and SMS reminders to guests who haven't RSVP'd.",
   },
   {
     id: 'design',
@@ -1120,6 +1127,10 @@ export default function EventPage() {
               }}
               downloadAllUrl={eventService.photosDownloadUrl(event.id)}
             />
+          )}
+
+          {activeTab === 'reminders' && event && (
+            <EventRemindersSection event={event} onUpgrade={() => openUpgrade('Automatic RSVP reminders come with a paid plan.')} />
           )}
 
           {activeTab === 'team' && event && (

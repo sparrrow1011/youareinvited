@@ -107,8 +107,11 @@ def termii_send_sms(to_e164: str, text: str) -> SendResult:
     return SendResult(True, 'termii', message_id=_message_id(body))
 
 
-def termii_send_whatsapp_template(to_e164: str, *, name: str, event: str, link: str) -> SendResult:
-    if not termii_whatsapp_configured():
+def termii_send_whatsapp_template(
+    to_e164: str, *, name: str, event: str, link: str, template_id: str | None = None,
+) -> SendResult:
+    template_id = template_id or settings.TERMII_WHATSAPP_TEMPLATE_ID
+    if not (settings.TERMII_API_KEY and settings.TERMII_WHATSAPP_DEVICE_ID and template_id):
         return SendResult(False, 'termii', error='Termii WhatsApp is not configured.')
     keys = [key.strip() for key in settings.TERMII_WHATSAPP_TEMPLATE_KEYS.split(',')]
     if len(keys) != 3 or not all(keys):
@@ -117,7 +120,7 @@ def termii_send_whatsapp_template(to_e164: str, *, name: str, event: str, link: 
         body = _termii_post('/api/send/template', {
             'phone_number': digits_only(to_e164),
             'device_id': settings.TERMII_WHATSAPP_DEVICE_ID,
-            'template_id': settings.TERMII_WHATSAPP_TEMPLATE_ID,
+            'template_id': template_id,
             'data': dict(zip(keys, [name, event, link])),
         })
     except MessagingError as exc:
@@ -180,6 +183,36 @@ def channel_available(channel: str) -> bool:
     return bool(available_channels().get(channel))
 
 
+def reminder_whatsapp_configured() -> bool:
+    if settings.WHATSAPP_PROVIDER == 'twilio':
+        return twilio_whatsapp_configured()
+    return bool(
+        settings.TERMII_API_KEY and settings.TERMII_WHATSAPP_DEVICE_ID
+        and settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID
+    )
+
+
+def reminder_channels() -> dict:
+    """Which channels reminders can use. WhatsApp needs its own approved reminder template."""
+    whatsapp, sms = reminder_whatsapp_configured(), sms_configured()
+    return {
+        CHANNEL_WHATSAPP: whatsapp,
+        CHANNEL_SMS: sms,
+        CHANNEL_WHATSAPP_THEN_SMS: whatsapp and sms,
+        'whatsapp_provider': settings.WHATSAPP_PROVIDER,
+    }
+
+
+def usable_channel(preferred: str, channels: dict) -> str | None:
+    """The preferred channel, or the next best one that is set up."""
+    if channels.get(preferred):
+        return preferred
+    for channel in (CHANNEL_WHATSAPP_THEN_SMS, CHANNEL_WHATSAPP, CHANNEL_SMS):
+        if channels.get(channel):
+            return channel
+    return None
+
+
 # ── Sending to one guest ──────────────────────────────────────────────────────
 
 def render(template: str, invitation: Invitation) -> str:
@@ -226,8 +259,11 @@ def sms_text(message_template: str, invitation: Invitation) -> str:
     return gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
 
 
-def _log(invitation: Invitation, channel: str, to: str, result: SendResult, fallback_text: str = '') -> MessageLog:
+def _log(
+    invitation: Invitation, channel: str, to: str, result: SendResult, fallback_text: str = '', reminder=None,
+) -> MessageLog:
     return MessageLog.objects.create(
+        reminder=reminder,
         event_id=invitation.event_id,
         invitation=invitation,
         channel=channel,
@@ -240,14 +276,19 @@ def _log(invitation: Invitation, channel: str, to: str, result: SendResult, fall
     )
 
 
-def send_sms(invitation: Invitation, text: str, to: str) -> MessageLog:
+def send_sms(invitation: Invitation, text: str, to: str, reminder=None) -> MessageLog:
     result = termii_send_sms(to, text)
-    if result.ok:
+    if result.ok and reminder is None:
         Invitation.objects.filter(pk=invitation.pk).update(sms_sent_at=timezone.now())
-    return _log(invitation, MessageLog.Channel.SMS, to, result)
+    return _log(invitation, MessageLog.Channel.SMS, to, result, reminder=reminder)
 
 
-def send_whatsapp(invitation: Invitation, message_template: str, to: str, fallback_text: str = '') -> MessageLog:
+def send_whatsapp(
+    invitation: Invitation, message_template: str, to: str, fallback_text: str = '',
+    *, template_id: str | None = None, reminder=None,
+) -> MessageLog:
+    """WhatsApp: an approved Termii template (the invitation one unless
+    template_id is given), or the rendered text through Twilio."""
     if settings.WHATSAPP_PROVIDER == 'twilio':
         result = twilio_send_whatsapp(to, sms_text(message_template, invitation))
     else:
@@ -256,10 +297,11 @@ def send_whatsapp(invitation: Invitation, message_template: str, to: str, fallba
             name=invitation.name,
             event=invitation.event.name,
             link=invitation.get_invitation_url(),
+            template_id=template_id,
         )
-    if result.ok:
+    if result.ok and reminder is None:
         Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
-    return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text)
+    return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text, reminder=reminder)
 
 
 def send_invitation(invitation: Invitation, channel: str, message_template: str) -> list[MessageLog]:
@@ -278,6 +320,39 @@ def send_invitation(invitation: Invitation, channel: str, message_template: str)
     whatsapp = send_whatsapp(invitation, message_template, to, fallback_text=fallback)
     if whatsapp.status == MessageLog.Status.FAILED and channel == CHANNEL_WHATSAPP_THEN_SMS:
         return [whatsapp, send_sms(invitation, fallback, to)]
+    return [whatsapp]
+
+
+# ── Reminders ─────────────────────────────────────────────────────────────────
+
+REMINDER_NOT_OPENED_SMS = "Hi {name}, a reminder that you're invited to {event} on {date}. Open your invitation: {link}"
+REMINDER_NOT_RESPONDED_SMS = "Hi {name}, will you make it to {event} on {date}? Please RSVP here: {link}"
+
+
+def reminder_sms_text(invitation: Invitation) -> str:
+    """Guests who never opened the invite get a nudge to open it; the rest are asked to RSVP."""
+    template = REMINDER_NOT_RESPONDED_SMS if invitation.first_viewed_at else REMINDER_NOT_OPENED_SMS
+    event_date = invitation.event.date
+    date_text = event_date.strftime('%a %-d %b') if hasattr(event_date, 'strftime') else str(event_date)
+    return gsm_safe(render(template.replace('{date}', date_text), invitation))
+
+
+def send_reminder(invitation: Invitation, reminder, channel: str) -> list[MessageLog]:
+    """Send one guest a reminder on the channel. Failures are recorded, never raised."""
+    to = try_normalize_phone(invitation.phone_number)
+    if not to:
+        return []
+    text = reminder_sms_text(invitation)
+    if channel == CHANNEL_SMS:
+        return [send_sms(invitation, text, to, reminder=reminder)]
+
+    fallback = text if channel == CHANNEL_WHATSAPP_THEN_SMS else ''
+    whatsapp = send_whatsapp(
+        invitation, text, to, fallback_text=fallback,
+        template_id=settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID, reminder=reminder,
+    )
+    if whatsapp.status == MessageLog.Status.FAILED and channel == CHANNEL_WHATSAPP_THEN_SMS:
+        return [whatsapp, send_sms(invitation, text, to, reminder=reminder)]
     return [whatsapp]
 
 
@@ -327,4 +402,4 @@ def send_fallback_sms(log: MessageLog) -> MessageLog | None:
     claimed = MessageLog.objects.filter(pk=log.pk, fallback_sent=False).update(fallback_sent=True)
     if not claimed:
         return None  # another report already sent it
-    return send_sms(log.invitation, log.fallback_text, log.to)
+    return send_sms(log.invitation, log.fallback_text, log.to, reminder=log.reminder)

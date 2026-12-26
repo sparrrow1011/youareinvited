@@ -306,6 +306,9 @@ TERMII_SENDER_ID = config('TERMII_SENDER_ID', default='').strip()  # 3-11 charac
 TERMII_SMS_ROUTE = (config('TERMII_SMS_ROUTE', default='').strip() or 'dnd')
 TERMII_WHATSAPP_DEVICE_ID = config('TERMII_WHATSAPP_DEVICE_ID', default='').strip()
 TERMII_WHATSAPP_TEMPLATE_ID = config('TERMII_WHATSAPP_TEMPLATE_ID', default='').strip()
+# Approved reminder template (same placeholders as the invitation one). Without
+# it, reminders go by SMS.
+TERMII_WHATSAPP_REMINDER_TEMPLATE_ID = config('TERMII_WHATSAPP_REMINDER_TEMPLATE_ID', default='').strip()
 # Placeholder keys of the approved invitation template, in this order: guest
 # name, event name, invitation link (listed on Termii's Device Subscription page).
 TERMII_WHATSAPP_TEMPLATE_KEYS = (config('TERMII_WHATSAPP_TEMPLATE_KEYS', default='').strip() or 'name,event,link')
