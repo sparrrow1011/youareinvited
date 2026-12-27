@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
 
+# One deploy at a time: a second merge waits for the first to finish.
+concurrency:
+  group: deploy-droplet
+  cancel-in-progress: false
+
 jobs:
   deploy:
     name: Deploy backend to droplet
@@ -16,6 +21,8 @@ jobs:
           host: ${{ secrets.DROPLET_IP }}
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          # Leaves room for the worker to finish its current job (stop_grace_period).
+          command_timeout: 20m
           script: |
             set -e
             APP_DIR="/app/youareinvited"
@@ -24,8 +31,10 @@ jobs:
             cd "$APP_DIR"
             git pull origin main
 
-            echo "🐳  Rebuilding backend image..."
-            docker compose -f docker-compose.prod.yml build backend
+            # Every service, not just backend: the worker has its own image and
+            # would otherwise keep running old code.
+            echo "🐳  Rebuilding images..."
+            docker compose -f docker-compose.prod.yml build
 
             echo "🗄️  Starting database..."
             docker compose -f docker-compose.prod.yml up -d postgres

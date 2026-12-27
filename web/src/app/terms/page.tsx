@@ -2,15 +2,15 @@ import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service | YouAreInvited',
-  description: 'Read the terms that govern access to YouAreInvited and use of its invitation, guest, and check-in tools.',
+  title: 'Terms of Service',
+  description: 'Read the terms that govern access to bidden and use of its invitation, guest, and check-in tools.',
 };
 
 const TERMS_SECTIONS = [
   {
     title: 'Acceptance of Terms',
     paragraphs: [
-      'By accessing or using YouAreInvited, you agree to these Terms of Service. If you use the platform on behalf of an organization, you confirm that you have authority to bind that organization to these terms.',
+      'By accessing or using bidden, you agree to these Terms of Service. If you use the platform on behalf of an organization, you confirm that you have authority to bind that organization to these terms.',
       'If you do not agree to these terms, do not use the service.',
     ],
   },
@@ -37,7 +37,7 @@ const TERMS_SECTIONS = [
     title: 'Plans, Billing, and Platform Controls',
     paragraphs: [
       'Some features may depend on plan level, account status, or administrator approval. Plan details, billing terms, and feature availability may change over time.',
-      'Platform-level controls, including watermark behavior or account restrictions, may be managed by YouAreInvited administrators where applicable.',
+      'Platform-level controls, including watermark behavior or account restrictions, may be managed by bidden administrators where applicable.',
     ],
   },
   {
@@ -51,7 +51,7 @@ const TERMS_SECTIONS = [
     title: 'Intellectual Property',
     paragraphs: [
       'You retain ownership of the content you upload, subject to the rights needed for us to host, process, display, and deliver that content through the service.',
-      'YouAreInvited retains ownership of the platform, software, design system, branding, and related intellectual property, except where otherwise stated.',
+      'bidden retains ownership of the platform, software, design system, branding, and related intellectual property, except where otherwise stated.',
     ],
   },
   {
@@ -65,7 +65,7 @@ const TERMS_SECTIONS = [
     title: 'Disclaimers and Liability',
     paragraphs: [
       'The service is provided on an as-is and as-available basis to the fullest extent permitted by law. We disclaim all warranties not expressly stated in these terms, including implied warranties of merchantability, fitness for a particular purpose, and non-infringement.',
-      'To the fullest extent permitted by law, YouAreInvited will not be liable for indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenues, goodwill, data, or business opportunity arising from your use of the service.',
+      'To the fullest extent permitted by law, bidden will not be liable for indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenues, goodwill, data, or business opportunity arising from your use of the service.',
     ],
   },
   {
@@ -88,7 +88,7 @@ export default function TermsPage() {
     <LegalPageShell
       eyebrow="Terms"
       title="Terms of Service"
-      description="The rules that govern organizer accounts, guest data, invitation delivery, and use of YouAreInvited."
+      description="The rules that govern organizer accounts, guest data, invitation delivery, and use of bidden."
       lastUpdated="March 28, 2026"
       sections={[...TERMS_SECTIONS]}
     />

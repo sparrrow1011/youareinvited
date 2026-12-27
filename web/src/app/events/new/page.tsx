@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { eventService, authService, AuthUser } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
+import Wordmark from '@/components/bidden/Wordmark';
 
 const Aurora = () => (
   <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
@@ -49,8 +50,8 @@ export default function NewEventPage() {
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-sm">
           <div className="text-center mb-6 sm:mb-8">
-            <span className="font-headline italic text-brand text-2xl tracking-tight select-none">
-              youareinvited
+            <span className="inline-flex text-on-lp-background" role="img" aria-label="bidden">
+              <Wordmark clipId="bwm-new-event" className="h-8 w-auto" />
             </span>
           </div>
 
