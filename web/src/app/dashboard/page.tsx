@@ -7,6 +7,7 @@ import { eventService, authService, invitationService, Event, InvitationStats, A
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import VerificationBanner from '@/components/VerificationBanner';
+import Wordmark from '@/components/bidden/Wordmark';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard', active: true },
@@ -286,8 +287,8 @@ export default function DashboardPage() {
         <OrganizerWorkspaceHeader navLinks={NAV_LINKS}>
           <div className="px-4 sm:px-6 lg:px-12 py-4 lg:h-20 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center justify-between lg:hidden">
-              <Link href="/" className="text-lg font-headline italic text-tertiary">
-                YouAreInvited
+              <Link href="/" className="inline-flex shrink-0 mr-3 text-on-lp-background" aria-label="bidden, home">
+                <Wordmark clipId="bwm-dashboard" className="h-5 w-auto" />
               </Link>
               <div className="flex items-center gap-2">
                 <button
