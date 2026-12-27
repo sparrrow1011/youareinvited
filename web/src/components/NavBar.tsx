@@ -1,149 +1,231 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import Wordmark from '@/components/bidden/Wordmark';
 
-const NAV_LINKS = [
-  { label: 'Features', href: '/#features' },
-  { label: 'How It Works', href: '/#how-it-works' },
-  { label: 'Guest Experience', href: '/#guest-experience' },
-  { label: 'Contact', href: '/#contact' },
+/*
+ * The one bidden nav. Styles: public/bidden/shell.css. The static homepage
+ * (public/loopwell.html) carries the same markup and behaviour, so change
+ * both together.
+ *
+ * - Top header scrolls away with the page (phone: wordmark + Menu).
+ * - Bottom bar: on phones/tablets it is up on the first screen too (and the header's
+ *   Menu button hides while it is up); on desktop it appears once you are most of a
+ *   screen down. Past the first screen it shows while you scroll up.
+ * - Menu (in either place) grows the bar into the menu card.
+ */
+
+export const NAV_LINKS = [
+  { label: 'Features', href: '/features' },
+  { label: 'How it works', href: '/how-it-works' },
+  { label: 'Templates', href: '/templates' },
+  { label: 'Guests', href: '/guest-experience' },
 ];
 
+export const MORE_LINKS = [
+  { label: 'Log in', href: '/login' },
+  { label: 'FAQ', href: '/faq' },
+  { label: 'Support', href: '/support' },
+  { label: 'Privacy', href: '/privacy' },
+  { label: 'Terms', href: '/terms' },
+  { label: 'Cookies', href: '/cookies' },
+];
+
+function Arrow() {
+  return (
+    <svg className="bd-arrow" viewBox="0 0 20 10" aria-hidden="true">
+      <path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8" />
+    </svg>
+  );
+}
+
+function MenuButton({ open, onOpen }: { open: boolean; onOpen: (el: HTMLButtonElement) => void }) {
+  return (
+    <button
+      type="button"
+      className="bd-menu-btn"
+      aria-expanded={open}
+      aria-controls="bd-menu"
+      aria-label="Open menu"
+      onClick={(e) => onOpen(e.currentTarget)}
+    >
+      <span className="bd-ico" aria-hidden="true">
+        <i />
+        <i />
+      </span>
+      Menu
+    </button>
+  );
+}
+
 export default function NavBar() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuId = useId();
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const firstMenuLinkRef = useRef<HTMLAnchorElement>(null);
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [showBar, setShowBar] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
 
+  // Bottom bar: on phones and tablets it sits on the first screen; on desktop it waits
+  // until you are most of a screen down. Past that it shows on scroll up, hides on scroll down.
   useEffect(() => {
-    const desktopQuery = window.matchMedia('(min-width: 768px)');
-    const closeAtDesktop = (event: MediaQueryListEvent) => {
-      if (event.matches) setMenuOpen(false);
+    const narrow = window.matchMedia('(max-width: 899px)');
+    let lastY = window.scrollY;
+    let down = 0;
+    const onFirstScreen = () => window.scrollY < window.innerHeight * 0.6;
+    if (onFirstScreen()) setShowBar(narrow.matches);
+    const onNarrowChange = () => {
+      if (onFirstScreen()) setShowBar(narrow.matches);
     };
-
-    desktopQuery.addEventListener('change', closeAtDesktop);
-    return () => desktopQuery.removeEventListener('change', closeAtDesktop);
-  }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-
-    firstMenuLinkRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setMenuOpen(false);
-      menuButtonRef.current?.focus();
-    };
-
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        !menuRef.current?.contains(target) &&
-        !menuButtonRef.current?.contains(target)
-      ) {
-        setMenuOpen(false);
+    narrow.addEventListener('change', onNarrowChange);
+    const onScroll = () => {
+      const y = window.scrollY;
+      const dy = y - lastY;
+      lastY = y;
+      if (onFirstScreen()) {
+        down = 0;
+        setShowBar(narrow.matches);
+        return;
+      }
+      if (dy < -4) {
+        down = 0;
+        setShowBar(true);
+      } else if (dy > 0) {
+        down += dy;
+        if (down > 140) setShowBar(false);
       }
     };
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('pointerdown', handlePointerDown);
-
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('scroll', onScroll);
+      narrow.removeEventListener('change', onNarrowChange);
     };
-  }, [menuOpen]);
+  }, []);
 
-  const closeMenu = () => setMenuOpen(false);
+  useEffect(() => setOpen(false), [pathname]);
+
+  // The menu card is a modal: lock scroll, trap focus, Escape closes.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!open) {
+      root.classList.remove('bd-lock');
+      opener.current?.focus({ preventScroll: true });
+      opener.current = null;
+      return;
+    }
+    root.classList.add('bd-lock');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t = window.setTimeout(
+      () => cardRef.current?.querySelector<HTMLAnchorElement>('a')?.focus({ preventScroll: true }),
+      reduced ? 0 : 400,
+    );
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !cardRef.current || !closeRef.current) return;
+      const f: HTMLElement[] = [
+        ...Array.from(cardRef.current.querySelectorAll<HTMLElement>('a')),
+        closeRef.current,
+      ];
+      const i = f.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && i <= 0) {
+        e.preventDefault();
+        f[f.length - 1].focus();
+      } else if (!e.shiftKey && i === f.length - 1) {
+        e.preventDefault();
+        f[0].focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener('keydown', onKey);
+      root.classList.remove('bd-lock');
+    };
+  }, [open]);
+
+  const openMenu = (el: HTMLButtonElement) => {
+    opener.current = el;
+    setOpen(true);
+  };
+  const isCurrent = (href: string) => pathname === href || pathname?.startsWith(`${href}/`);
 
   return (
-    <nav
-      aria-label="Primary navigation"
-      className="fixed top-0 z-50 w-full bg-white/60 shadow-[0_12px_40px_rgba(47,51,54,0.04)] backdrop-blur-xl"
-    >
-      <div className="relative mx-auto flex w-full max-w-screen-2xl items-center justify-between px-4 py-4 sm:px-6 md:px-12 md:py-5">
-        <Link
-          href="/"
-          className="font-serif text-xl italic text-on-lp-background sm:text-2xl"
-          onClick={closeMenu}
-        >
-          YouAreInvited
-        </Link>
-
-        <div className="hidden items-center gap-10 font-headline font-light tracking-wide md:flex">
-          {NAV_LINKS.map(({ label, href }) => (
-            <Link
-              key={label}
-              href={href}
-              className="text-sm text-on-surface-variant transition-colors hover:text-brand"
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-6">
-          <Link
-            href="/login"
-            className="hidden text-sm font-medium text-on-surface transition-colors hover:text-brand md:inline-flex"
-          >
-            Sign In
+    <>
+      <header className="bd-nav">
+        <div className="bd-nav-in">
+          <Link href="/" className="bd-nav-logo" aria-label="bidden, home">
+            <Wordmark clipId="bwm-nav" className="bd-wm" />
           </Link>
-          <Link
-            href="/signup"
-            className="rounded-full bg-brand px-3 py-2.5 text-sm font-medium text-white shadow-md transition-colors hover:bg-brand-dim sm:px-4 md:px-5"
-            onClick={closeMenu}
-          >
-            Create<span className="hidden sm:inline"> Event</span>
-          </Link>
-          <button
-            ref={menuButtonRef}
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls={menuId}
-            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-on-surface transition-colors hover:bg-white/70 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 md:hidden"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {menuOpen ? 'close' : 'menu'}
-            </span>
-          </button>
-        </div>
-
-        {menuOpen && (
-          <div
-            ref={menuRef}
-            id={menuId}
-            className="absolute left-4 right-4 top-[calc(100%+0.5rem)] overflow-hidden rounded-3xl border border-white/60 bg-white/95 p-2 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-6 sm:w-80 md:hidden"
-          >
-            <div className="flex flex-col">
-              {NAV_LINKS.map(({ label, href }, index) => (
-                <Link
-                  key={label}
-                  ref={index === 0 ? firstMenuLinkRef : undefined}
-                  href={href}
-                  onClick={closeMenu}
-                  className="rounded-2xl px-4 py-3 text-sm font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                >
-                  {label}
-                </Link>
-              ))}
-              <div className="my-1 border-t border-outline-variant/20" />
-              <Link
-                href="/login"
-                onClick={closeMenu}
-                className="rounded-2xl px-4 py-3 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                Sign In
+          <nav aria-label="Main" className="bd-nav-links">
+            {NAV_LINKS.map(({ label, href }) => (
+              <Link key={href} href={href} aria-current={isCurrent(href) ? 'page' : undefined}>
+                {label}
               </Link>
-            </div>
+            ))}
+          </nav>
+          <div className="bd-nav-end">
+            <Link href="/login" className="bd-nav-login">
+              Log in
+            </Link>
+            <Link href="/signup" className="bd-pill">
+              Create an event
+              <Arrow />
+            </Link>
+            <MenuButton open={open} onOpen={openMenu} />
           </div>
-        )}
+        </div>
+      </header>
+
+      <div className={`bd-scrim${open ? ' is-on' : ''}`} aria-hidden="true" onClick={() => setOpen(false)} />
+      <div className={`bd-bm${open ? ' is-open' : ''}`} data-show={showBar ? '1' : '0'}>
+        <div className="bd-bar">
+          <Link href="/" className="bd-nav-logo" aria-label="bidden, home">
+            <Wordmark clipId="bwm-bar" className="bd-wm" />
+          </Link>
+          <MenuButton open={open} onOpen={openMenu} />
+        </div>
+        <div ref={cardRef} id="bd-menu" className="bd-card" role="dialog" aria-modal="true" aria-label="Menu">
+          <span className="bd-glyph" aria-hidden="true" />
+          <p className="bd-label">Menu</p>
+          <ul className="bd-card-main">
+            {NAV_LINKS.map(({ label, href }, i) => (
+              <li key={href}>
+                <Link href={href} aria-current={isCurrent(href) ? 'page' : undefined}>
+                  {label} <small>{String(i + 1).padStart(2, '0')}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ul className="bd-card-more">
+            {MORE_LINKS.map(({ label, href }) => (
+              <li key={href}>
+                <Link href={href}>{label}</Link>
+              </li>
+            ))}
+          </ul>
+          <Link href="/signup" className="bd-pill bd-pill-wide">
+            Create an event
+            <Arrow />
+          </Link>
+        </div>
       </div>
-    </nav>
+      <button
+        ref={closeRef}
+        type="button"
+        className={`bd-close${open ? ' is-on' : ''}`}
+        aria-label="Close menu"
+        onClick={() => setOpen(false)}
+      >
+        <svg viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M1 1l12 12M13 1 1 13" />
+        </svg>
+      </button>
+    </>
   );
 }

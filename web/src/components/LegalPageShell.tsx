@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import LegalFooterLinks from '@/components/LegalFooterLinks';
-import PublicSiteFooter from '@/components/PublicSiteFooter';
+import { PageHead, PageShell } from '@/components/bidden/Editorial';
 
 type LegalSection = {
   title: string;
@@ -17,6 +16,18 @@ type LegalPageShellProps = {
   children?: React.ReactNode;
 };
 
+const LEGAL_LINKS = [
+  { href: '/privacy', label: 'Privacy policy' },
+  { href: '/terms', label: 'Terms of service' },
+  { href: '/cookies', label: 'Cookie settings' },
+];
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
 export default function LegalPageShell({
   eyebrow,
   title,
@@ -26,85 +37,60 @@ export default function LegalPageShell({
   children,
 }: LegalPageShellProps) {
   return (
-    <div className="min-h-screen bg-lp-background text-on-surface font-body">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-20 -left-20 w-[520px] h-[520px] rounded-full bg-brand/10 blur-[140px]" />
-        <div className="absolute top-1/3 -right-16 w-[420px] h-[420px] rounded-full bg-tertiary/10 blur-[120px]" />
-        <div className="absolute -bottom-24 left-1/3 w-[460px] h-[460px] rounded-full bg-secondary-container/20 blur-[130px]" />
-      </div>
+    <PageShell>
+      <PageHead ghost="Legal" label={eyebrow} title={title} lead={description} small>
+        <p className="fx-head-meta">Last updated {lastUpdated}</p>
+      </PageHead>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-12 py-8 lg:py-12">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-10">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/70 border border-white/60 text-sm font-semibold text-on-surface shadow-sm"
-          >
-            <span className="material-symbols-outlined text-base">arrow_back</span>
-            Back Home
-          </Link>
-
-          <Link
-            href="/support"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-on-lp-background text-white text-sm font-semibold shadow-sm"
-          >
-            <span className="material-symbols-outlined text-base">support_agent</span>
-            Contact Support
-          </Link>
-        </div>
-
-        <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 lg:p-10 shadow-sm mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-brand mb-3">{eyebrow}</p>
-          <h1 className="font-headline text-4xl sm:text-5xl leading-tight text-on-lp-background">{title}</h1>
-          <p className="text-sm sm:text-base text-on-surface-variant mt-4 max-w-3xl leading-relaxed">{description}</p>
-          <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-surface-container-low px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-on-surface-variant">
-            <span className="material-symbols-outlined text-sm">event</span>
-            Last updated {lastUpdated}
-          </div>
-        </section>
-
-        <div className="space-y-5">
-          {sections.map((section) => (
-            <section
-              key={section.title}
-              className="bg-white/65 backdrop-blur-xl rounded-[1.75rem] border border-white/45 p-6 sm:p-8 shadow-sm"
-            >
-              <h2 className="font-headline text-2xl text-on-lp-background mb-4">{section.title}</h2>
-              <div className="space-y-4">
-                {section.paragraphs.map((paragraph) => (
-                  <p key={paragraph} className="text-sm sm:text-base leading-relaxed text-on-surface-variant">
-                    {paragraph}
-                  </p>
+      <section className="fx-sec" aria-label={title}>
+        <div className="fx-legal">
+          <nav aria-label="Contents">
+            {sections.length > 0 && (
+              <ol className="fx-toc">
+                {sections.map((section) => (
+                  <li key={section.title}>
+                    <a href={`#${slug(section.title)}`}>{section.title}</a>
+                  </li>
                 ))}
-              </div>
-              {section.bullets && section.bullets.length > 0 && (
-                <ul className="mt-5 space-y-3 text-sm sm:text-base text-on-surface-variant">
-                  {section.bullets.map((bullet) => (
-                    <li key={bullet} className="flex gap-3 leading-relaxed">
-                      <span className="material-symbols-outlined text-brand text-lg leading-5">check_circle</span>
-                      <span>{bullet}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
+              </ol>
+            )}
+          </nav>
 
-          {children}
+          <div className="fx-prose">
+            {sections.map((section) => (
+              <section key={section.title} id={slug(section.title)}>
+                <h2>{section.title}</h2>
+                {section.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+                {section.bullets && section.bullets.length > 0 && (
+                  <ul>
+                    {section.bullets.map((bullet) => (
+                      <li key={bullet}>{bullet}</li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+
+            {children && <div className="fx-legal-extra">{children}</div>}
+
+            <div className="fx-legal-ft">
+              <p>
+                Questions about these policies? Write to{' '}
+                <a href="mailto:support@youare-invited.com">support@youare-invited.com</a>.
+              </p>
+              <nav className="fx-jump" aria-label="Legal pages" style={{ borderTop: 0, paddingTop: 0, marginTop: '1.2rem' }}>
+                {LEGAL_LINKS.map((link) => (
+                  <Link key={link.href} href={link.href}>
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+          </div>
         </div>
-
-        <footer className="mt-10 pb-6 text-center">
-          <p className="text-xs text-on-surface-variant mb-3">
-            Questions about these policies? Reach out at{' '}
-            <a className="font-semibold text-brand hover:text-brand-dim transition-colors" href="mailto:support@youare-invited.com">
-              support@youare-invited.com
-            </a>
-            .
-          </p>
-          <LegalFooterLinks className="text-xs text-on-surface-variant font-medium" />
-        </footer>
-
-        <PublicSiteFooter className="pt-6 border-t-0 px-0" />
-      </main>
-    </div>
+      </section>
+    </PageShell>
   );
 }
