@@ -781,7 +781,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         output = io.StringIO()
         writer = csv.writer(output)
 
-        writer.writerow(['YouAreInvited Analytics Report'])
+        writer.writerow(['bidden Analytics Report'])
         writer.writerow(['Generated At', timezone.now().isoformat()])
         writer.writerow([])
         writer.writerow(['Summary'])
@@ -842,7 +842,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             ])
 
         response = HttpResponse(output.getvalue(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="youareinvited-analytics-report.csv"'
+        response['Content-Disposition'] = 'attachment; filename="bidden-analytics-report.csv"'
         return response
 
     @action(detail=False, methods=['post'])

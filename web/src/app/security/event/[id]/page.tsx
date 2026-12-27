@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Wordmark from '@/components/bidden/Wordmark';
 import { useParams, useRouter } from 'next/navigation';
 import { buildApiUrl, resolveMediaUrl } from '@/lib/api';
 import { getToken } from '@/lib/auth';
@@ -177,8 +178,8 @@ export default function SecurityPinPage() {
               </div>
             </div>
           ) : (
-            <span className="font-headline italic text-brand text-xl tracking-tight select-none">
-              youareinvited
+            <span role="img" aria-label="bidden" className="inline-flex">
+              <Wordmark clipId="wm-gate" className="h-6 w-[85px] text-on-surface" />
             </span>
           )}
         </div>

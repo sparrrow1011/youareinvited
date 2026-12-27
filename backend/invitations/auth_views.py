@@ -259,7 +259,7 @@ def export_account_data(request):
     }
     response = Response(payload)
     response['Content-Disposition'] = (
-        f'attachment; filename="youareinvited-account-export-{request.user.id}.json"'
+        f'attachment; filename="bidden-account-export-{request.user.id}.json"'
     )
     return response
 
