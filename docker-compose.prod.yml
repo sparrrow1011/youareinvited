@@ -71,6 +71,9 @@ services:
     volumes:
       - media_files:/app/media
     command: python manage.py db_worker
+    # On stop the worker finishes its current job, then exits. Docker's default
+    # of 10s would kill a long WhatsApp send or image run partway through.
+    stop_grace_period: 5m
     restart: unless-stopped
 
   # Frontend runs on Vercel — not deployed to this Droplet.
