@@ -2,21 +2,30 @@ import axios from 'axios';
 import { getToken, setToken, clearToken } from './auth';
 import { isExpiredJwt } from './jwt';
 
+// Local runs must never fall back to production: in `next dev` (and in a
+// browser on localhost) the default is the local Django server. Set
+// BACKEND_URL / NEXT_PUBLIC_API_URL explicitly to point somewhere else.
 const PRODUCTION_BACKEND_URL = 'https://backend.v0.youare-invited.com';
+const LOCAL_BACKEND_PORT = 8000;
+const DEFAULT_SERVER_BACKEND_URL =
+  process.env.NODE_ENV === 'development'
+    ? `http://127.0.0.1:${LOCAL_BACKEND_PORT}`
+    : PRODUCTION_BACKEND_URL;
 const PRODUCTION_DIRECT_API_BASE_URL = `${PRODUCTION_BACKEND_URL}/api`;
-const DIRECT_BROWSER_API_HOSTS = new Set([
-  'youare-invited.com',
-  'www.youare-invited.com',
-  'localhost',
-  '127.0.0.1',
-]);
+const PRODUCTION_BROWSER_API_HOSTS = new Set(['youare-invited.com', 'www.youare-invited.com']);
+const LOCAL_BROWSER_API_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 const getDefaultApiBaseUrl = (): string => {
   if (typeof window === 'undefined') {
-    return `${(process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '')}/api`;
+    return `${(process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '')}/api`;
   }
 
-  if (DIRECT_BROWSER_API_HOSTS.has(window.location.hostname)) {
+  const { hostname } = window.location;
+  if (LOCAL_BROWSER_API_HOSTS.has(hostname)) {
+    return `http://${hostname}:${LOCAL_BACKEND_PORT}/api`;
+  }
+
+  if (PRODUCTION_BROWSER_API_HOSTS.has(hostname)) {
     return PRODUCTION_DIRECT_API_BASE_URL;
   }
 
@@ -53,13 +62,13 @@ const API_ORIGIN = (() => {
     if (typeof window !== 'undefined') {
       return window.location.origin;
     }
-    return (process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '');
+    return (process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '');
   }
 
   try {
     return new URL(API_BASE_URL).origin;
   } catch {
-    return (process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '');
+    return (process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '');
   }
 })();
 

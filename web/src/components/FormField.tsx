@@ -48,6 +48,7 @@ export default function FormField({
 
   const fieldProps: FieldAccessibilityProps = {
     id: fieldId,
+    ...(required ? { 'aria-required': true } : {}),
     ...(error ? { 'aria-invalid': true } : {}),
     ...(describedBy ? { 'aria-describedby': describedBy } : {}),
   };
@@ -63,12 +64,12 @@ export default function FormField({
       </label>
       {children(fieldProps)}
       {hint && (
-        <p id={hintId} className="mt-1 text-xs text-on-surface-variant/70">
+        <p id={hintId} className="mt-1 text-xs text-on-surface-variant">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-red-600 flex items-center gap-1">
+        <p id={errorId} role="alert" className="mt-1 text-xs text-red-700 flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]" aria-hidden="true">error</span>
           {error}
         </p>

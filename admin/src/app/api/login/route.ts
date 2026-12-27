@@ -11,7 +11,9 @@ export async function POST(req: NextRequest) {
   const backendUrl =
     process.env.BACKEND_URL ||
     process.env.NEXT_PUBLIC_BACKEND_URL ||
-    'https://backend.v0.youare-invited.com';
+    (process.env.NODE_ENV === 'development'
+      ? 'http://127.0.0.1:8000'
+      : 'https://backend.v0.youare-invited.com');
 
   let data: { access?: string; is_staff?: boolean; detail?: string };
   try {
