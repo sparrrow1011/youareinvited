@@ -838,7 +838,8 @@ class MessageLog(models.Model):
     channel = models.CharField(max_length=10, choices=Channel.choices)
     provider = models.CharField(max_length=20)
     to = models.CharField(max_length=20)
-    provider_message_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    # Meta's ids (wamid.…) have no documented length.
+    provider_message_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SENT)
     error = models.CharField(max_length=255, blank=True, default='')
     # The reminder this message was sent for (None for invitations).
