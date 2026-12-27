@@ -71,8 +71,10 @@ class InvitationAdmin(admin.ModelAdmin):
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ['user', 'brand_name', 'plan', 'watermark_override', 'created_at']
+    list_display = ['user', 'brand_name', 'plan', 'watermark_override', 'signup_source', 'created_at']
     list_editable = ['plan', 'watermark_override']
+    list_filter = ['plan', 'signup_source']
+    raw_id_fields = ['signup_event']
     search_fields = ['user__email', 'brand_name']
 
 

@@ -15,6 +15,7 @@ export type GuestAppForm = {
   parking_info: string;
   hotel_info: string;
   travel_note: string;
+  hashtag: string;
   schedule_items: Array<{ time: string; title: string; description: string; sort_order: number }>;
   gift_links: EventGiftLink[];
 };
@@ -110,6 +111,7 @@ export default function EventGuestAppSection({
             { label: 'Parking info', key: 'parking_info', type: 'text', placeholder: 'Where guests should park' },
             { label: 'Hotel info', key: 'hotel_info', type: 'text', placeholder: 'Recommended hotel or area' },
             { label: 'Travel note', key: 'travel_note', type: 'text', placeholder: 'Taxi, airport, or arrival notes' },
+            { label: 'Event hashtag (optional)', key: 'hashtag', type: 'text', placeholder: 'e.g. #AdeAndTolu2027' },
           ].map(({ label, key, type, placeholder }) => (
             <FormField
               key={key}

@@ -99,6 +99,27 @@ def send_verification_email(user):
     )
 
 
+SIGNUP_SOURCES = {'guest_page'}
+
+
+def _signup_source(data):
+    """Where a new host came from, as sent by the signup page: ('guest_page', event)
+    when they tapped "Create your own" on an invitation. Anything unknown is ignored."""
+    from .models import Event
+
+    source = str(data.get('signup_source') or '').strip()
+    if source not in SIGNUP_SOURCES:
+        return '', None
+    event = None
+    event_id = data.get('signup_event')
+    if event_id:
+        try:
+            event = Event.objects.filter(pk=event_id).first()
+        except (ValueError, DjangoValidationError):
+            event = None
+    return source, event
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def register(request):
@@ -137,7 +158,8 @@ def register(request):
     profile = getattr(user, 'profile', None)
     if profile:
         profile.email_verified = False
-        profile.save(update_fields=['email_verified'])
+        profile.signup_source, profile.signup_event = _signup_source(request.data)
+        profile.save(update_fields=['email_verified', 'signup_source', 'signup_event'])
 
     try:
         send_verification_email(user)

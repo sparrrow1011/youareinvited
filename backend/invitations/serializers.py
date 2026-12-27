@@ -1,3 +1,4 @@
+import re
 import json
 from rest_framework import serializers
 from .models import Invitation, EventScheduleItem, EventGiftLink
@@ -48,6 +49,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_hotel_info = serializers.CharField(source='event.hotel_info', read_only=True)
     event_travel_note = serializers.CharField(source='event.travel_note', read_only=True)
     event_theme = serializers.CharField(source='event.theme', read_only=True)
+    event_hashtag = serializers.CharField(source='event.hashtag', read_only=True)
     event_theme_data = serializers.JSONField(source='event.theme_data', read_only=True)
     event_theme_hero_image = serializers.SerializerMethodField()
     event_theme_secondary_image = serializers.SerializerMethodField()
@@ -77,6 +79,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_hotel_info',
             'event_travel_note',
             'event_theme',
+            'event_hashtag',
             'event_theme_data',
             'event_theme_hero_image',
             'event_theme_secondary_image',
@@ -304,10 +307,21 @@ class EventSerializer(serializers.ModelSerializer):
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items',
-            'gift_links', 'features', 'plan', 'my_role', 'owner_name',
+            'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features']
+
+    def validate_hashtag(self, value):
+        """One tag, no spaces: '#Ada Tolu 2027' becomes '#AdaTolu2027'."""
+        tag = ''.join((value or '').split()).lstrip('#')
+        if not tag:
+            return ''
+        if not re.fullmatch(r'[\w]+', tag):
+            raise serializers.ValidationError('Use letters, numbers and underscores only, like #AdaTolu2027.')
+        if len(tag) > 59:
+            raise serializers.ValidationError('Keep the hashtag under 60 characters.')
+        return f'#{tag}'
 
     def get_has_security_pin(self, obj):
         return obj.security_pin is not None
