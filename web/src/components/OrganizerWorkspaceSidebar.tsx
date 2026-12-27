@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Wordmark from '@/components/bidden/Wordmark';
 
 type WorkspaceNavLink = {
   icon: string;
@@ -36,8 +37,8 @@ export default function OrganizerWorkspaceSidebar({
   return (
     <aside className="hidden lg:flex h-screen w-64 fixed left-0 top-0 bg-surface-container-low flex-col py-8 z-40">
       <div className="px-8 mb-10">
-        <Link href="/" className="text-xl font-headline italic text-tertiary">
-          YouAreInvited
+        <Link href="/" className="inline-flex text-on-lp-background" aria-label="bidden, home">
+          <Wordmark clipId="bwm-sidebar" className="h-7 w-auto" />
         </Link>
       </div>
 

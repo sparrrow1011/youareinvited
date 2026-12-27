@@ -23,7 +23,7 @@ export default function Sidebar() {
   return (
     <aside className="fixed inset-x-0 top-0 z-10 flex h-20 flex-row items-center border-b border-gray-200 bg-white md:bottom-0 md:right-auto md:h-full md:w-60 md:flex-col md:items-stretch md:border-b-0 md:border-r">
       <div className="shrink-0 px-4 py-3 md:border-b md:border-gray-200 md:px-6 md:py-5">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e94560] sm:text-xs">YouAreInvited</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#e94560] sm:text-xs">bidden</p>
         <p className="mt-0.5 text-sm font-semibold text-gray-900">Admin</p>
       </div>
 

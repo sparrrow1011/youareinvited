@@ -31,7 +31,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
-    default: 'YouAreInvited | Digital Invitations With QR Check-In',
+    default: 'bidden | Digital Invitations With QR Check-In',
     template: `%s | ${siteName}`,
   },
   description: defaultDescription,
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'YouAreInvited | Digital Invitations With QR Check-In',
+    title: 'bidden | Digital Invitations With QR Check-In',
     description: defaultDescription,
     url: '/',
     siteName,
@@ -65,13 +65,13 @@ export const metadata: Metadata = {
         url: '/img/event.jpg',
         width: 1200,
         height: 630,
-        alt: 'YouAreInvited digital event invitation platform',
+        alt: 'bidden digital event invitation platform',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'YouAreInvited | Digital Invitations With QR Check-In',
+    title: 'bidden | Digital Invitations With QR Check-In',
     description: defaultDescription,
     images: ['/img/event.jpg'],
   },

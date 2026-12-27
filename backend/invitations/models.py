@@ -456,7 +456,7 @@ class Invitation(models.Model):
         # Watermark
         if show_watermark:
             small_font = load_font(16)
-            wm_text = "Made with YouAreInvited.com"
+            wm_text = "Made with bidden"
             wm_bbox = draw.textbbox((0, 0), wm_text, font=small_font)
             wm_w = wm_bbox[2] - wm_bbox[0]
             draw.text(
@@ -581,7 +581,7 @@ class Invitation(models.Model):
                 )
 
         if show_watermark:
-            footer_text = "Made with YouAreInvited.com"
+            footer_text = "Made with bidden"
         else:
             footer_text = "We look forward to celebrating with you!"
         footer_bbox = draw.textbbox((0, 0), footer_text, font=small_font)
