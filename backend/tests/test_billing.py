@@ -16,6 +16,9 @@ from invitations.plans import SOURCE_ACCOUNT_PRO, SOURCE_FREE, SOURCE_PAID, even
 
 from .conftest import DATABASE_TASKS
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 SECRET = 'sk_test_unit_tests_only'
 
 
@@ -37,7 +40,7 @@ def quiet_5xx_logs(monkeypatch):
 
 @pytest.fixture
 def event(user):
-    return Event.objects.create(owner=user, name='Ada & Tolu', date='2026-12-01')
+    return Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Ada & Tolu', date='2026-12-01')
 
 
 @pytest.fixture

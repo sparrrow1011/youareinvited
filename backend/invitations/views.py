@@ -42,6 +42,7 @@ from . import members
 from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
+from . import privacy
 from .plans import check_guest_limit, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -342,7 +343,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         return Response(payload)
 
     def get_permissions(self):
-        if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp'):
+        if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp', 'remove_my_details'):
             # Guests can view their invitation; check_in handles its own auth logic
             return []
         if self.action in ('admin_undo_check_in', 'regenerate_images'):
@@ -366,6 +367,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         event = serializer.validated_data.get('event')
+        if event is not None and event.guest_consent_at is None:
+            return privacy.consent_required_response()
         if event is not None:
             limit_check = check_guest_limit(event, 1)
             if not limit_check.allowed:
@@ -414,6 +417,21 @@ class InvitationViewSet(viewsets.ModelViewSet):
             'whatsapp_share_count': invitation.whatsapp_share_count,
             'link_share_count': invitation.link_share_count,
         })
+
+    @action(detail=True, methods=['post'], url_path='remove-my-details',
+            permission_classes=[], authentication_classes=[], throttle_classes=[AnonRateThrottle])
+    def remove_my_details(self, request, pk=None):
+        """POST /api/invitations/{id}/remove-my-details/ — the guest erases their phone
+        number, meal and notes (NDPA). The invitation link is the guest's key."""
+        invitation = get_object_or_404(
+            Invitation.objects.select_related('event__owner__profile').prefetch_related(
+                'event__schedule_items',
+                'event__gift_links',
+            ),
+            pk=pk,
+        )
+        privacy.remove_guest_details(invitation)
+        return Response(InvitationSerializer(invitation, context={'request': request}).data)
 
     @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])
     def rsvp(self, request, pk=None):
@@ -615,6 +633,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
             event = access.managed_events(request.user).get(pk=event_id)
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if event.guest_consent_at is None:
+            return privacy.consent_required_response()
 
         try:
             text = csv_file.read().decode('utf-8-sig')  # utf-8-sig strips BOM from Excel exports
@@ -865,6 +885,10 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
         # Paid events (and account Pro) send automatically; free events get wa.me links.
         send_automatically = event_plan(event).auto_send
+        # The app only sends on behalf of hosts with a verified email; wa.me
+        # links go out from the host's own phone, so they work before verifying.
+        if send_automatically and not privacy.email_verified(request.user):
+            return privacy.unverified_response()
 
         # Fetch invitations for this event
         invitations = Invitation.objects.filter(
@@ -1393,6 +1417,14 @@ class EventViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='guest-consent')
+    def guest_consent(self, request, pk=None):
+        """POST /api/events/{id}/guest-consent/ — the host confirms they may share their
+        guests' details (NDPA). Needed once per event before adding guests."""
+        event = self.get_object()
+        privacy.record_guest_consent(event, request.user)
+        return Response({'guest_consent_at': event.guest_consent_at, 'consent_text': privacy.GUEST_CONSENT_TEXT})
 
     # ── Event home checklist ───────────────────────────────────
 

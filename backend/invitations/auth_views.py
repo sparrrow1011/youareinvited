@@ -159,7 +159,9 @@ def register(request):
     if profile:
         profile.email_verified = False
         profile.signup_source, profile.signup_event = _signup_source(request.data)
-        profile.save(update_fields=['email_verified', 'signup_source', 'signup_event'])
+        # The signup page says creating an account means agreeing to the Terms and Privacy Policy.
+        profile.terms_accepted_at = timezone.now()
+        profile.save(update_fields=['email_verified', 'signup_source', 'signup_event', 'terms_accepted_at'])
 
     try:
         send_verification_email(user)
@@ -384,7 +386,8 @@ def google_auth(request):
     profile = getattr(user, 'profile', None)
     if created and profile:
         profile.email_verified = True
-        profile.save(update_fields=['email_verified'])
+        profile.terms_accepted_at = timezone.now()
+        profile.save(update_fields=['email_verified', 'terms_accepted_at'])
 
     refresh = RefreshToken.for_user(user)
     return Response({

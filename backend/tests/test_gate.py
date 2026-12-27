@@ -13,6 +13,9 @@ from rest_framework.test import APIClient
 from invitations.gate import make_gate_token
 from invitations.models import CheckIn, Event, EventMember, Gate, Invitation, PlanTier
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 
 @pytest.fixture(autouse=True)
 def setup(monkeypatch):
@@ -23,7 +26,7 @@ def setup(monkeypatch):
 
 @pytest.fixture
 def event(user):
-    return Event.objects.create(owner=user, name='Ada & Tolu', date='2027-02-14')
+    return Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Ada & Tolu', date='2027-02-14')
 
 
 @pytest.fixture
@@ -139,7 +142,7 @@ def test_snapshot_needs_a_gate_token_or_role(event, other_user):
     stranger = APIClient()
     stranger.force_authenticate(other_user)
     assert stranger.get(f'/api/events/{event.id}/gate/').status_code == 403
-    other_event = Event.objects.create(owner=other_user, name='Other', date='2027-01-01')
+    other_event = Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name='Other', date='2027-01-01')
     assert pin_client(other_event).get(f'/api/events/{event.id}/gate/').status_code == 403
     bad = APIClient()
     bad.credentials(HTTP_X_SECURITY_TOKEN='nonsense')
@@ -220,7 +223,7 @@ def test_bad_items_do_not_block_the_rest(event):
 
 @pytest.mark.django_db
 def test_cannot_check_in_a_guest_of_another_event(event, other_user):
-    other_event = Event.objects.create(owner=other_user, name='Other', date='2027-01-01')
+    other_event = Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name='Other', date='2027-01-01')
     outsider = guest(other_event, 'Outsider')
     response = sync(pin_client(event), event, check_in(event, outsider))
     assert response.data['results'][0]['status'] == 'not_found'

@@ -4,11 +4,14 @@ from django.test import override_settings
 from django.utils import timezone
 from invitations.models import Event, Invitation
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 
 @pytest.mark.django_db
 def test_list_events_returns_only_owners_events(auth_client, user, other_user):
-    Event.objects.create(owner=user, name='My Event', date='2026-06-01')
-    Event.objects.create(owner=other_user, name='Other Event', date='2026-07-01')
+    Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='My Event', date='2026-06-01')
+    Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name='Other Event', date='2026-07-01')
 
     response = auth_client.get('/api/events/')
     assert response.status_code == 200
@@ -37,8 +40,8 @@ def test_invitation_list_scoped_to_owner(auth_client, user, other_user, monkeypa
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event1 = Event.objects.create(owner=user, name='Mine', date='2026-06-01')
-    event2 = Event.objects.create(owner=other_user, name='Theirs', date='2026-06-01')
+    event1 = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Mine', date='2026-06-01')
+    event2 = Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name='Theirs', date='2026-06-01')
     Invitation.objects.create(name='My Guest', seat_number='A1', tag='VIP', event=event1)
     Invitation.objects.create(name='Their Guest', seat_number='B1', tag='VIP', event=event2)
 
@@ -54,8 +57,8 @@ def test_invitation_list_scoped_to_owner(auth_client, user, other_user, monkeypa
 def test_invitation_list_supports_event_pagination_and_search(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Mine', date='2026-06-01')
-    other_event = Event.objects.create(owner=user, name='Other', date='2026-07-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Mine', date='2026-06-01')
+    other_event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Other', date='2026-07-01')
 
     Invitation.objects.create(name='Ada Lovelace', seat_number='A1', tag='VIP', event=event)
     Invitation.objects.create(name='Grace Hopper', seat_number='B2', tag='Family', event=event)
@@ -80,7 +83,7 @@ def test_invitation_list_supports_event_pagination_and_search(auth_client, user,
 def test_public_invitation_rsvp_endpoint_updates_attendance(api_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Mine', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Mine', date='2026-06-01')
     invitation = Invitation.objects.create(name='Ada Lovelace', seat_number='A1', tag='VIP', event=event)
 
     response = api_client.post(f'/api/invitations/{invitation.id}/rsvp/', {'attending': True}, format='json')
@@ -97,7 +100,7 @@ def test_public_invitation_rsvp_endpoint_updates_attendance(api_client, user, mo
 def test_event_guest_app_details_are_exposed_on_public_invitation(auth_client, api_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Wedding', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Wedding', date='2026-06-01')
     invitation = Invitation.objects.create(name='Guest', seat_number='7B', tag='Family', event=event)
 
     response = auth_client.patch(f'/api/events/{event.id}/', {
@@ -152,8 +155,8 @@ def test_stats_scoped_to_owner(auth_client, user, other_user, monkeypatch):
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event1 = Event.objects.create(owner=user, name='Mine', date='2026-06-01')
-    event2 = Event.objects.create(owner=other_user, name='Theirs', date='2026-06-01')
+    event1 = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Mine', date='2026-06-01')
+    event2 = Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name='Theirs', date='2026-06-01')
     Invitation.objects.create(name='My Guest', seat_number='A1', tag='VIP', event=event1)
     Invitation.objects.create(name='Their Guest', seat_number='B1', tag='VIP', event=event2)
 
@@ -167,7 +170,7 @@ def test_stats_scoped_to_owner(auth_client, user, other_user, monkeypatch):
 def test_create_invitation_requires_event(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Test', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Test', date='2026-06-01')
     response = auth_client.post('/api/invitations/', {
         'name': 'Jane Doe',
         'seat_number': 'B2',
@@ -183,7 +186,7 @@ def test_create_invitation_requires_event(auth_client, user, monkeypatch):
 def test_create_invitation_only_requires_name(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Test', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Test', date='2026-06-01')
 
     response = auth_client.post('/api/invitations/', {
         'name': 'Name Only Guest',
@@ -212,7 +215,7 @@ def make_upload_file():
 @pytest.mark.django_db
 def test_upload_template_saves_zones(auth_client, user, tmp_path):
     """Template upload saves zone JSON — uses local filesystem storage."""
-    event = Event.objects.create(owner=user, name='Test', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Test', date='2026-06-01')
     local_storage = {
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
         'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
@@ -238,7 +241,7 @@ def test_upload_template_saves_zones(auth_client, user, tmp_path):
 @pytest.mark.django_db
 def test_upload_template_works_with_local_file_storage(auth_client, user, tmp_path):
     """Template upload stores file at username/event-slug/template/ path."""
-    event = Event.objects.create(owner=user, name='Local Media Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Local Media Event', date='2026-06-01')
     payload = {
         'background_image': make_upload_file(),
         'qr_zone': '{"x_pct": 0.3, "y_pct": 0.4, "w_pct": 0.4, "h_pct": 0.25}',
@@ -271,7 +274,7 @@ def test_theme_image_uploads_are_exposed_on_event_and_public_invitation(auth_cli
     """Theme image uploads are saved separately from invitation artwork and exposed to guests."""
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Luxury Theme Event', date='2026-06-01', theme='wedding')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Luxury Theme Event', date='2026-06-01', theme='wedding')
     invitation = Invitation.objects.create(name='Guest', event=event)
     local_storage = {
         'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
@@ -304,7 +307,7 @@ def test_theme_image_uploads_are_exposed_on_event_and_public_invitation(auth_cli
 @pytest.mark.django_db
 def test_upload_template_returns_400_on_vercel_without_s3(auth_client, user):
     """Template upload on Vercel without S3 returns 400."""
-    event = Event.objects.create(owner=user, name='Vercel Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Vercel Event', date='2026-06-01')
     payload = {
         'background_image': make_upload_file(),
         'qr_zone': '{"x_pct": 0.3, "y_pct": 0.4, "w_pct": 0.4, "h_pct": 0.25}',
@@ -333,6 +336,7 @@ def test_create_invitation_with_local_template_returns_201(auth_client, user, tm
 
     with override_settings(STORAGES=local_storage, MEDIA_ROOT=tmp_path, MEDIA_URL='/media/'):
         event = Event.objects.create(
+            guest_consent_at=CONSENTED,
             owner=user,
             name='Template Event',
             date='2026-06-01',
@@ -362,7 +366,7 @@ def test_create_invitation_with_local_template_returns_201(auth_client, user, tm
 @pytest.mark.django_db
 def test_create_invitation_returns_400_on_vercel_without_s3(auth_client, user):
     """Creating an invitation on Vercel without S3 configured returns 400."""
-    event = Event.objects.create(owner=user, name='Needs Media Storage', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Needs Media Storage', date='2026-06-01')
 
     with override_settings(IS_VERCEL=True, USE_S3_STORAGE=False):
         response = auth_client.post('/api/invitations/', {
@@ -382,7 +386,7 @@ def test_bulk_import_accepts_blank_seat_and_tag(auth_client, user, monkeypatch):
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     csv_content = "name,seat_number,tag\nAlice,,\nBob,B-1,\n"
     csv_file = io.BytesIO(csv_content.encode())
     csv_file.name = "guests.csv"
@@ -404,7 +408,7 @@ def test_bulk_import_accepts_blank_seat_and_tag(auth_client, user, monkeypatch):
 def test_bulk_delete_removes_selected_event_invitations(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     keep = Invitation.objects.create(event=event, name="Keep", seat_number="", tag="")
     remove_one = Invitation.objects.create(event=event, name="Remove One", seat_number="", tag="")
     remove_two = Invitation.objects.create(event=event, name="Remove Two", seat_number="", tag="")
@@ -429,8 +433,8 @@ def test_bulk_delete_removes_selected_event_invitations(auth_client, user, monke
 def test_bulk_delete_does_not_remove_other_users_invitations(auth_client, user, other_user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
-    other_event = Event.objects.create(owner=other_user, name="Other Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
+    other_event = Event.objects.create(guest_consent_at=CONSENTED, owner=other_user, name="Other Event", date="2025-12-01")
     own_invitation = Invitation.objects.create(event=event, name="Own", seat_number="", tag="")
     other_invitation = Invitation.objects.create(event=other_event, name="Other", seat_number="", tag="")
 
@@ -455,7 +459,7 @@ def test_bulk_import_accepts_rows_with_missing_trailing_cells(auth_client, user,
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     csv_content = "name,seat_number,tag\nAlice\nBob,B-1\n"
     csv_file = io.BytesIO(csv_content.encode())
     csv_file.name = "guests.csv"
@@ -480,7 +484,7 @@ def test_bulk_import_normalises_header_names(auth_client, user, monkeypatch):
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     csv_content = " Name , Seat_Number , Tag \nAlice,A-1,VIP\n"
     csv_file = io.BytesIO(csv_content.encode())
     csv_file.name = "guests.csv"
@@ -503,7 +507,7 @@ def test_bulk_import_accepts_optional_phone_number(auth_client, user, monkeypatc
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     csv_content = (
         "name,seat_number,tag,phone_number\n"
         "Brother Musa,,Orange,8060681740\n"
@@ -527,7 +531,7 @@ def test_bulk_import_accepts_optional_phone_number(auth_client, user, monkeypatc
 @pytest.mark.django_db
 def test_bulk_import_returns_row_error_when_invitation_creation_fails(auth_client, user, monkeypatch):
     """Unexpected per-row create failures should be reported without a 500."""
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
 
     def fail_save(*args, **kwargs):
         raise RuntimeError("database write failed")
@@ -559,6 +563,7 @@ def test_bulk_import_falls_back_when_event_template_file_is_missing(auth_client,
 
     with override_settings(STORAGES=local_storage, MEDIA_ROOT=tmp_path, MEDIA_URL='/media/'):
         event = Event.objects.create(
+            guest_consent_at=CONSENTED,
             owner=user,
             name="Missing Template Event",
             date="2025-12-01",
@@ -595,7 +600,7 @@ def test_bulk_import_still_rejects_blank_name(auth_client, user, monkeypatch):
     from invitations.models import Invitation
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name="Test Event", date="2025-12-01")
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name="Test Event", date="2025-12-01")
     csv_content = "name,seat_number,tag\n,A-1,VIP\n"
     csv_file = io.BytesIO(csv_content.encode())
     csv_file.name = "guests.csv"
@@ -615,7 +620,7 @@ def test_public_event_info_includes_brand_only_when_enabled(api_client, user):
     user.profile.brand_name = 'Golden Hour Studio'
     user.profile.show_branding_on_event_surfaces = True
     user.profile.save()
-    event = Event.objects.create(owner=user, name='Public Event', date='2026-07-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Public Event', date='2026-07-01')
 
     response = api_client.get(f'/api/events/{event.id}/public_info/')
 
@@ -631,7 +636,7 @@ def test_public_invitation_hides_brand_when_disabled(api_client, user, monkeypat
     user.profile.save()
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Hidden Brand Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Hidden Brand Event', date='2026-06-01')
     invitation = Invitation.objects.create(name='Guest', seat_number='A1', tag='VIP', event=event)
 
     response = api_client.get(f'/api/invitations/{invitation.id}/')
@@ -645,7 +650,7 @@ def test_public_invitation_hides_brand_when_disabled(api_client, user, monkeypat
 def test_public_invitation_tracks_views_only_when_requested(api_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='View Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='View Event', date='2026-06-01')
     invitation = Invitation.objects.create(name='Viewed Guest', seat_number='A1', tag='VIP', event=event)
 
     api_client.get(f'/api/invitations/{invitation.id}/')
@@ -665,7 +670,7 @@ def test_public_invitation_tracks_views_only_when_requested(api_client, user, mo
 def test_track_share_updates_channel_counts(api_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='Share Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Share Event', date='2026-06-01')
     invitation = Invitation.objects.create(name='Shared Guest', seat_number='A3', tag='VIP', event=event)
 
     response = api_client.post(
@@ -684,8 +689,8 @@ def test_track_share_updates_channel_counts(api_client, user, monkeypatch):
 def test_analytics_returns_core_metrics(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    primary_event = Event.objects.create(owner=user, name='Primary Event', date='2026-06-01')
-    secondary_event = Event.objects.create(owner=user, name='Secondary Event', date='2026-07-01')
+    primary_event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Primary Event', date='2026-06-01')
+    secondary_event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Secondary Event', date='2026-07-01')
 
     first = Invitation.objects.create(name='Ada', seat_number='A1', tag='VIP', event=primary_event)
     second = Invitation.objects.create(name='Ben', seat_number='A2', tag='', event=primary_event)
@@ -729,7 +734,7 @@ def test_analytics_returns_core_metrics(auth_client, user, monkeypatch):
 def test_analytics_export_returns_csv(auth_client, user, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event = Event.objects.create(owner=user, name='CSV Event', date='2026-06-01')
+    event = Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='CSV Event', date='2026-06-01')
     Invitation.objects.create(name='Dana', seat_number='C1', tag='VIP', event=event)
 
     response = auth_client.get('/api/invitations/analytics/export/')

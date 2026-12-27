@@ -7,6 +7,7 @@ import { invitationService, eventService, Invitation, EventPhoto, resolveMediaUr
 import PoweredByFooter from '@/components/PoweredByFooter';
 import QRCard from '@/components/QRCard';
 import GuestPageExtras from '@/components/GuestPageExtras';
+import GuestPrivacyNotice from '@/components/GuestPrivacyNotice';
 
 // Loaded only when needed so the guest page stays small on slow phones and data.
 const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
@@ -441,7 +442,10 @@ export default function InviteClient({ id }: { id: string }) {
   ) : null;
 
   const extras = (
-    <GuestPageExtras eventId={invitation.event} hashtag={invitation.event_hashtag || undefined} />
+    <>
+      <GuestPageExtras eventId={invitation.event} hashtag={invitation.event_hashtag || undefined} />
+      <GuestPrivacyNotice invitation={invitation} onRemoved={setInvitation} />
+    </>
   );
 
   const qrCard = invitation.qr_code ? (

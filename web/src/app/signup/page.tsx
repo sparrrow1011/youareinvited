@@ -219,6 +219,12 @@ export default function SignupPage() {
             />
           </div>
 
+          <p style={{ marginTop: 16, fontSize: 12, lineHeight: 1.5, textAlign: 'center', opacity: 0.75 }}>
+            By creating an account you agree to our{' '}
+            <Link href="/terms" className="fx-link">Terms of Service</Link> and{' '}
+            <Link href="/privacy" className="fx-link">Privacy Policy</Link>.
+          </p>
+
           <div className="au-alt">
             <span>Already have an account?</span>
             <Link href={signInHref} className="fx-link">

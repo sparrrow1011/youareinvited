@@ -41,7 +41,7 @@ export default function VerificationBanner() {
             mark_email_unread
           </span>
           <p className="text-sm font-medium">
-            Please verify your email address. Check your inbox for a verification link.
+            Verify your email address to send invitations. Everything else works now. Check your inbox for the link.
           </p>
         </div>
         <button

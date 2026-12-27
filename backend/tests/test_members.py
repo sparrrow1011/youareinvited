@@ -10,6 +10,9 @@ from rest_framework.test import APIClient
 from invitations import access
 from invitations.models import Event, EventInvite, EventMember, EventRole, Invitation
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 pytestmark = pytest.mark.django_db
 
 
@@ -33,7 +36,7 @@ def client_for(user):
 
 @pytest.fixture
 def event(user):
-    return Event.objects.create(owner=user, name='Ada & Tolu', date='2026-12-01')
+    return Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Ada & Tolu', date='2026-12-01')
 
 
 @pytest.fixture
@@ -78,7 +81,7 @@ def test_events_for_has_no_duplicates(event, user):
 
 def test_with_roles_avoids_a_query_per_event(event, team, django_assert_num_queries):
     users = team['users']
-    other = Event.objects.create(owner=users['stranger'], name='Other', date='2026-12-02')
+    other = Event.objects.create(guest_consent_at=CONSENTED, owner=users['stranger'], name='Other', date='2026-12-02')
     EventMember.objects.create(event=other, user=users['co_host'], role='planner')
     events = list(access.with_roles(access.events_for(users['co_host']), users['co_host']))
     with django_assert_num_queries(0):

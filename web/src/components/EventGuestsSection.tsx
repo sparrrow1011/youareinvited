@@ -244,6 +244,11 @@ export default function EventGuestsSection({
                       />
                       <div className="min-w-0">
                         <p className="font-medium text-on-surface truncate">{inv.name}</p>
+                        {inv.details_removed_at && (
+                          <span className="mt-1 inline-flex w-fit rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant" title="This guest removed their phone number and notes. Their name stays for the gate.">
+                            Removed their details
+                          </span>
+                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-xs text-on-surface-variant">
                             {inv.seat_number ? `Seat ${inv.seat_number}` : 'No seat assigned'}
@@ -366,6 +371,11 @@ export default function EventGuestsSection({
                       </td>
                       <td className="px-6 py-4">
                         <p className="font-medium text-on-surface">{inv.name}</p>
+                        {inv.details_removed_at && (
+                          <span className="mt-1 inline-flex w-fit rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-semibold text-on-surface-variant" title="This guest removed their phone number and notes. Their name stays for the gate.">
+                            Removed their details
+                          </span>
+                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-xs text-on-surface-variant">
                             {inv.seat_number ? `Seat ${inv.seat_number}` : 'No seat assigned'}
