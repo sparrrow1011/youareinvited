@@ -2,15 +2,15 @@ import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | YouAreInvited',
-  description: 'Learn how YouAreInvited collects, uses, stores, and protects organizer and guest data.',
+  title: 'Privacy Policy',
+  description: 'Learn how bidden collects, uses, stores, and protects organizer and guest data.',
 };
 
 const PRIVACY_SECTIONS = [
   {
     title: 'Overview',
     paragraphs: [
-      'This Privacy Policy explains how YouAreInvited collects, uses, and protects information when organizers create events, upload invitation designs, manage guest lists, and use venue check-in tools.',
+      'This Privacy Policy explains how bidden collects, uses, and protects information when organizers create events, upload invitation designs, manage guest lists, and use venue check-in tools.',
       'We collect only the information needed to operate the platform, support event delivery, secure access, and improve the service experience for organizers, guests, security staff, and platform administrators.',
     ],
   },
@@ -69,7 +69,7 @@ const PRIVACY_SECTIONS = [
   {
     title: 'Contact',
     paragraphs: [
-      'If you have privacy questions, contact YouAreInvited at support@youare-invited.com. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.',
+      'If you have privacy questions, contact bidden at support@youare-invited.com. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.',
     ],
   },
 ] as const;
@@ -79,7 +79,7 @@ export default function PrivacyPage() {
     <LegalPageShell
       eyebrow="Privacy"
       title="Privacy Policy"
-      description="A clear summary of what data YouAreInvited collects, why we collect it, and how organizers and guests can control it."
+      description="A clear summary of what data bidden collects, why we collect it, and how organizers and guests can control it."
       lastUpdated="March 28, 2026"
       sections={[...PRIVACY_SECTIONS]}
     />
