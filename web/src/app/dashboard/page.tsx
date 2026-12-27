@@ -213,7 +213,6 @@ export default function DashboardPage() {
     ? `${displayName} · ${planLabel}`
     : planLabel;
   const workspaceBrandLogoUrl = resolveMediaUrl(user?.brand_logo_url);
-  const canCreateEvent = !!user?.email_verified;
 
   const notifications: DashboardNotification[] = loading ? [] : [
     events.length === 0
@@ -283,7 +282,6 @@ export default function DashboardPage() {
         primaryAction={(
           <button
             onClick={() => router.push('/events/new')}
-            disabled={!user?.email_verified}
             className="w-full bg-brand text-white py-3 rounded-full font-medium shadow-lg shadow-brand/20 hover:scale-[1.02] active:scale-[0.98] transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
           >
             + New Event
@@ -307,7 +305,6 @@ export default function DashboardPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => router.push('/events/new')}
-                  disabled={!user?.email_verified}
                   className="px-4 py-2 rounded-full bg-brand text-white text-xs font-semibold shadow-lg shadow-brand/20 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   New Event
@@ -482,7 +479,6 @@ export default function DashboardPage() {
               </div>
               <button
                 onClick={() => router.push('/events/new')}
-                disabled={!canCreateEvent}
                 className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline underline-offset-4 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <span className="material-symbols-outlined text-base">add</span>
@@ -502,7 +498,6 @@ export default function DashboardPage() {
                   </p>
                   <button
                     onClick={() => router.push('/events/new')}
-                    disabled={!canCreateEvent}
                     className="bg-brand text-white px-10 py-3 rounded-full font-semibold shadow-md transition-all hover:bg-brand-dim disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Create Event
@@ -610,7 +605,6 @@ export default function DashboardPage() {
                         </div>
                         <button
                           onClick={() => router.push(eventHref)}
-                          disabled={!canCreateEvent}
                           aria-label={`Open ${event.name}`}
                           className="w-10 h-10 rounded-full border border-outline-variant/20 bg-white/75 text-on-surface-variant flex items-center justify-center transition-colors hover:text-brand hover:border-brand/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                         >
@@ -666,7 +660,6 @@ export default function DashboardPage() {
                           {isEventOwner(event) ? (
                             <button
                               onClick={() => handleDelete(event.id)}
-                              disabled={!canCreateEvent}
                               className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant hover:text-tertiary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                             >
                               Delete
@@ -676,7 +669,6 @@ export default function DashboardPage() {
                           )}
                           <button
                             onClick={() => router.push(eventHref)}
-                            disabled={!canCreateEvent}
                             className="inline-flex items-center gap-2 text-sm font-bold text-brand transition-transform group-hover:translate-x-1 disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-x-0"
                           >
                             {canManageEvent(event) ? 'Manage Event' : 'Open gate'}
@@ -697,7 +689,6 @@ export default function DashboardPage() {
       {/* FAB */}
       <button
         onClick={() => router.push('/events/new')}
-        disabled={!user?.email_verified}
         className="fixed bottom-6 right-4 sm:bottom-8 sm:right-8 bg-on-lp-background text-lp-background w-14 h-14 rounded-full flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all z-50 disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
       >
         <span className="material-symbols-outlined">add</span>

@@ -109,6 +109,10 @@ def run_reminder(reminder_id: int) -> dict:
     if not event_plan(event).auto_send:
         _skip(reminder, 'The event is no longer on a paid plan.')
         return {'sent': 0, 'reason': 'not paid'}
+    profile = getattr(event.owner, 'profile', None)
+    if profile is not None and not profile.email_verified:
+        _skip(reminder, 'The host has not verified their email address.')
+        return {'sent': 0, 'reason': 'email not verified'}
     channel = messaging.usable_channel(reminder.channel, messaging.reminder_channels())
     if channel is None:
         _skip(reminder, 'WhatsApp and SMS sending are not set up.')

@@ -15,6 +15,9 @@ from invitations.models import Event, Invitation
 
 from .conftest import DATABASE_TASKS
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 LOCAL_STORAGE = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
@@ -35,7 +38,7 @@ def job_queue(settings):
 
 @pytest.fixture
 def event(user):
-    return Event.objects.create(owner=user, name='Wedding', date='2026-12-01')
+    return Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Wedding', date='2026-12-01')
 
 
 def import_guests(client, event, rows):

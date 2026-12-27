@@ -18,6 +18,9 @@ from invitations.phones import InvalidPhoneNumber, digits_only, normalize_phone
 
 from .conftest import DATABASE_TASKS
 
+# Hosts confirm guest-data consent once per event (NDPA); these tests are about other things.
+CONSENTED = '2026-01-01T00:00:00Z'
+
 WEBHOOK_SECRET = 'termii_webhook_secret_for_tests'
 
 
@@ -72,7 +75,7 @@ def setup(monkeypatch, settings):
 
 @pytest.fixture
 def event(user):
-    return Event.objects.create(owner=user, name='Ada & Tolu', date='2026-12-01')
+    return Event.objects.create(guest_consent_at=CONSENTED, owner=user, name='Ada & Tolu', date='2026-12-01')
 
 
 @pytest.fixture

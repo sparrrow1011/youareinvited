@@ -274,6 +274,8 @@ export interface Event {
   gift_links: EventGiftLink[];
   /** Shown on the guest page, e.g. "#AdeAndTolu2027". Empty means none. */
   hashtag?: string;
+  /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
+  guest_consent_at?: string | null;
   created_at: string;
   features: Record<string, boolean>;
   /** What this event's plan allows. Set by the backend from payments. */
@@ -374,6 +376,12 @@ export interface Attention {
 export const eventService = {
   getAll: async (): Promise<Event[]> => {
     const response = await api.get<Event[]>('/events/');
+    return response.data;
+  },
+
+  /** The host confirms they may share their guests' details (NDPA), once per event. */
+  giveGuestConsent: async (id: string): Promise<{ guest_consent_at: string; consent_text: string }> => {
+    const response = await api.post<{ guest_consent_at: string; consent_text: string }>(`/events/${id}/guest-consent/`);
     return response.data;
   },
 
@@ -480,6 +488,8 @@ export interface Invitation {
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
   event_hashtag?: string;
+  /** Set when the guest removed their details from their invitation page. */
+  details_removed_at?: string | null;
   event_has_template: boolean;
   name: string;
   seat_number: string;
@@ -720,6 +730,12 @@ export const invitationService = {
 
   trackShare: async (id: string, channel: 'whatsapp' | 'link'): Promise<void> => {
     await api.post(`/invitations/${id}/track_share/`, { channel });
+  },
+
+  /** The guest erases their phone number, meal and notes (NDPA). */
+  removeMyDetails: async (id: string): Promise<Invitation> => {
+    const response = await api.post<Invitation>(`/invitations/${id}/remove-my-details/`);
+    return response.data;
   },
 
   rsvp: async (

@@ -303,6 +303,7 @@ def test_google_auth_creates_new_user(mock_verify, api_client):
     assert 'access' in response.data
     user = User.objects.get(email='googleuser@gmail.com')
     assert user.profile.email_verified is True
+    assert user.profile.terms_accepted_at is not None
 
 
 @pytest.mark.django_db

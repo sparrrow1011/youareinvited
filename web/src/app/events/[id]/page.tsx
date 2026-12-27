@@ -26,6 +26,7 @@ import EventTeamSection from '@/components/EventTeamSection';
 import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
 import EventHomeSection from '@/components/EventHomeSection';
+import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -577,9 +578,45 @@ export default function EventPage() {
     }
   };
 
+  // NDPA: before the first guest goes in, the host confirms they have permission.
+  const [consentAction, setConsentAction] = useState<(() => void) | null>(null);
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [consentError, setConsentError] = useState('');
+
+  const withGuestConsent = (run: () => void) => {
+    if (event?.guest_consent_at) {
+      run();
+      return;
+    }
+    setConsentError('');
+    setConsentAction(() => run);
+  };
+
+  const confirmGuestConsent = async () => {
+    if (!event || !consentAction) return;
+    setSavingConsent(true);
+    setConsentError('');
+    try {
+      const { guest_consent_at } = await eventService.giveGuestConsent(event.id);
+      setEvent((current) => (current ? { ...current, guest_consent_at } : current));
+      const run = consentAction;
+      setConsentAction(null);
+      run();
+    } catch {
+      setConsentError('Could not save that. Please try again.');
+    } finally {
+      setSavingConsent(false);
+    }
+  };
+
   const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';  // lets the same file be picked again
     if (!file) return;
+    withGuestConsent(() => openCsvPreview(file));
+  };
+
+  const openCsvPreview = (file: File) => {
     setCsvFile(file);
     setCsvResult(null);
     setCsvRowCount(0);
@@ -841,12 +878,12 @@ export default function EventPage() {
     }
   };
 
-  const openAddForm = () => {
+  const openAddForm = () => withGuestConsent(() => {
     setEditingId(null);
     setFormData({ name: '', seat_number: '', tag: '', phone_number: '', party_size: '1' });
     setGuestFormError(null);
     setShowForm(true);
-  };
+  });
 
   const openEditForm = (inv: Invitation) => {
     setEditingId(inv.id);
@@ -1191,6 +1228,14 @@ export default function EventPage() {
           )}
         </section>
       </main>
+
+      <GuestConsentDialog
+        open={consentAction !== null}
+        busy={savingConsent}
+        error={consentError}
+        onCancel={() => setConsentAction(null)}
+        onConfirm={confirmGuestConsent}
+      />
 
       {/* ── Add / Edit Guest Modal ── */}
       {showForm && (

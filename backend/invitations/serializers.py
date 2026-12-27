@@ -119,9 +119,10 @@ class InvitationSerializer(serializers.ModelSerializer):
             'brand_name',
             'brand_logo_url',
             'show_event_branding',
+            'details_removed_at',
         ]
         read_only_fields = [
-            'id', 'event', 'qr_code', 'e_invite_image',
+            'id', 'event', 'qr_code', 'e_invite_image', 'details_removed_at',
             'view_count', 'first_viewed_at', 'last_viewed_at',
             'checked_in_at', 'created_at', 'updated_at',
             'whatsapp_sent_at', 'rsvp_responded_at',
@@ -155,6 +156,8 @@ class InvitationSerializer(serializers.ModelSerializer):
         return effective_features(obj.event)
 
     def validate_phone_number(self, value):
+        if value and self.instance is not None and getattr(self.instance, 'details_removed_at', None):
+            raise serializers.ValidationError('This guest removed their details, so their number can’t be added back.')
         return _validate_phone(value)
 
     def get_invitation_url(self, obj):
@@ -308,9 +311,10 @@ class EventSerializer(serializers.ModelSerializer):
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
+            'guest_consent_at',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
-        read_only_fields = ['id', 'owner', 'created_at', 'features']
+        read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']
 
     def validate_hashtag(self, value):
         """One tag, no spaces: '#Ada Tolu 2027' becomes '#AdaTolu2027'."""

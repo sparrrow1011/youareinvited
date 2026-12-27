@@ -77,6 +77,8 @@ class UserProfile(models.Model):
         'Event', on_delete=models.SET_NULL, null=True, blank=True, related_name='signups',
         help_text='The event whose guest page this host signed up from.',
     )
+    # When they agreed to the Terms and Privacy Policy (shown at signup).
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -182,6 +184,12 @@ class Event(models.Model):
     hashtag = models.CharField(max_length=60, blank=True, default='')
     # Optional event home checklist steps the host chose to skip (see checklist.py).
     checklist_skipped = models.JSONField(default=list, blank=True)
+    # NDPA: the host confirmed they may share their guests' details with us
+    # (asked once per event, before the first guest is added).
+    guest_consent_at = models.DateTimeField(null=True, blank=True)
+    guest_consent_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -236,6 +244,9 @@ class Invitation(models.Model):
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     whatsapp_sent_at = models.DateTimeField(null=True, blank=True)
     sms_sent_at = models.DateTimeField(null=True, blank=True)
+    # Set when the guest removed their details from their invitation page
+    # (NDPA). Their phone number can't be added back after that.
+    details_removed_at = models.DateTimeField(null=True, blank=True)
     images_generated = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -189,6 +189,12 @@ export default function SignupPage() {
             />
           </div>
 
+          <p className="text-center text-xs text-on-surface-variant mt-6">
+            By creating an account you agree to our{' '}
+            <a href="/terms" className="text-brand font-semibold hover:underline">Terms of Service</a> and{' '}
+            <a href="/privacy" className="text-brand font-semibold hover:underline">Privacy Policy</a>.
+          </p>
+
           <p className="text-center text-sm text-on-surface-variant mt-6">
             Already have an account?{' '}
             <a href={signInHref} className="text-brand font-semibold hover:underline">Sign in</a>
