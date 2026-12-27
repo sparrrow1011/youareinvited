@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink
+from .models import Invitation, UserProfile, Event, EventGiftLink, PlanTier, Payment
 
 
 @admin.register(Invitation)
@@ -83,6 +83,39 @@ class EventAdmin(admin.ModelAdmin):
         'background_image', 'theme_hero_image', 'theme_secondary_image',
         'qr_zone', 'name_zone', 'tag_zone',
         'security_pin', 'whatsapp_message_template',
-        'theme', 'theme_data', 'guest_app_template', 'features',
+        'theme', 'theme_data', 'guest_app_template', 'features', 'plan_tier',
     ]
     inlines = [EventGiftLinkInline]
+
+
+@admin.register(PlanTier)
+class PlanTierAdmin(admin.ModelAdmin):
+    list_display = ['name', 'code', 'price_naira', 'guest_limit', 'removes_watermark', 'auto_send', 'gallery', 'is_active', 'sort_order']
+    list_editable = ['guest_limit', 'is_active', 'sort_order']
+    prepopulated_fields = {'code': ('name',)}
+
+    @admin.display(description='Price (₦)', ordering='price_kobo')
+    def price_naira(self, obj):
+        return f"{obj.price_kobo / 100:,.0f}"
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    """Read-only record of Paystack checkouts. Changes happen only through Paystack."""
+    list_display = ['reference', 'user', 'event_name', 'tier', 'amount_naira', 'status', 'channel', 'paid_at', 'created_at']
+    list_filter = ['status', 'tier', 'channel', 'created_at']
+    search_fields = ['reference', 'user__email', 'event_name', 'paystack_transaction_id']
+    date_hierarchy = 'created_at'
+
+    @admin.display(description='Amount (₦)', ordering='amount_kobo')
+    def amount_naira(self, obj):
+        return f"{obj.amount_kobo / 100:,.0f}"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

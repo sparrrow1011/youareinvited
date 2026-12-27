@@ -36,6 +36,8 @@ from .serializers import (
 )
 from invitations.twilio_service import TwilioWhatsAppSender
 from . import tasks as jobs
+from . import billing
+from .plans import check_guest_limit, event_plan, shows_watermark
 
 logger = logging.getLogger(__name__)
 
@@ -359,6 +361,11 @@ class InvitationViewSet(viewsets.ModelViewSet):
             return storage_error
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        event = serializer.validated_data.get('event')
+        if event is not None:
+            limit_check = check_guest_limit(event, 1)
+            if not limit_check.allowed:
+                return Response(limit_check.error_response_data(), status=status.HTTP_402_PAYMENT_REQUIRED)
         invitation = serializer.save()
         response_serializer = InvitationSerializer(invitation)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
@@ -490,9 +497,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         """
         invitation = self.get_object()
         invitation.generate_qr_code()
-        owner = invitation.event.owner
-        show_watermark = not owner.profile.watermark_override and owner.profile.plan == 'free'
-        invitation.generate_e_invite(show_watermark=show_watermark)
+        invitation.generate_e_invite(show_watermark=shows_watermark(invitation.event))
         invitation.save()
         serializer = InvitationSerializer(invitation)
         return Response(serializer.data)
@@ -633,10 +638,14 @@ class InvitationViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        rows = [_normalise_csv_row(row) for row in reader]
+        limit_check = check_guest_limit(event, sum(1 for row in rows if row.get('name', '')))
+        if not limit_check.allowed:
+            return Response(limit_check.error_response_data(), status=status.HTTP_402_PAYMENT_REQUIRED)
+
         created = 0
         errors = []
-        for i, row in enumerate(reader, start=2):  # row 1 is header
-            row = _normalise_csv_row(row)
+        for i, row in enumerate(rows, start=2):  # row 1 is header
             name = row.get('name', '')
             seat = row.get('seat_number', '')
             tag = row.get('tag', '')
@@ -838,9 +847,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Check user's plan to determine send method
-        user_plan = request.user.profile.plan if hasattr(request.user, 'profile') else 'free'
-        send_via_twilio = user_plan == 'pro'
+        # Paid events (and account Pro) send through Twilio; free events get wa.me links.
+        send_via_twilio = event_plan(event).auto_send
 
         # Fetch invitations for this event
         invitations = Invitation.objects.filter(
@@ -939,7 +947,7 @@ class EventViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return (
             Event.objects.filter(owner=self.request.user)
-            .select_related('owner__profile')
+            .select_related('owner__profile', 'plan_tier')
             .prefetch_related('schedule_items', 'gift_links')
         )
 
@@ -1110,7 +1118,7 @@ class EventViewSet(viewsets.ModelViewSet):
 
         # Non-owners (guests) cannot access if gallery feature is disabled.
         # Owners always have access so they can see their upgrade state.
-        if not is_owner and not event.has_feature('gallery'):
+        if not is_owner and not event_plan(event).gallery:
             return Response(
                 {'detail': 'Photo Gallery is not enabled for this event.'},
                 status=status.HTTP_403_FORBIDDEN,
@@ -1259,6 +1267,11 @@ class EventViewSet(viewsets.ModelViewSet):
         img.save(buf, format='PNG')
         buf.seek(0)
         return HttpResponse(buf.read(), content_type='image/png')
+
+    @action(detail=True, methods=['post'])
+    def checkout(self, request, pk=None):
+        """POST /api/events/{id}/checkout/ {tier} — start a Paystack checkout to upgrade this event."""
+        return billing.start_checkout(request, self.get_object())
 
     @action(detail=True, methods=['post'])
     def set_security_pin(self, request, pk=None):

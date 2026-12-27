@@ -289,3 +289,10 @@ TASKS = {
         'BACKEND': _TASK_BACKENDS[_task_backend_name],
     },
 }
+
+
+# ── Payments (Paystack) ───────────────────────────────────────
+# Use test keys (sk_test_…) locally. The webhook URL to set in the Paystack
+# dashboard is {BACKEND_URL}/api/payments/paystack/webhook/.
+PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
+PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')

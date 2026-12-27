@@ -39,7 +39,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_theme_hero_image = serializers.SerializerMethodField()
     event_theme_secondary_image = serializers.SerializerMethodField()
     event_guest_app_template = serializers.CharField(source='event.guest_app_template', read_only=True)
-    event_features = serializers.JSONField(source='event.features', read_only=True)
+    event_features = serializers.SerializerMethodField()
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
     event_has_template = serializers.SerializerMethodField()
@@ -130,6 +130,9 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_event_gift_links(self, obj):
         links = [link for link in obj.event.gift_links.all() if link.is_active]
         return EventGiftLinkSerializer(links, many=True).data
+
+    def get_event_features(self, obj):
+        return effective_features(obj.event)
 
     def get_invitation_url(self, obj):
         return obj.get_invitation_url()
@@ -240,8 +243,16 @@ class EventGiftLinkSerializer(serializers.ModelSerializer):
         return value.strip()
 
 
+def effective_features(event) -> dict:
+    """Stored feature flags, with `gallery` reflecting the event's plan."""
+    from .plans import event_plan  # avoids a circular import
+
+    return {**(event.features or {}), 'gallery': event_plan(event).gallery}
+
+
 class EventSerializer(serializers.ModelSerializer):
     has_security_pin = serializers.SerializerMethodField()
+    plan = serializers.SerializerMethodField()
     schedule_items = EventScheduleItemSerializer(many=True, required=False)
     gift_links = EventGiftLinkSerializer(many=True, required=False)
     # ImageFields use default writes for uploads; to_representation converts
@@ -257,15 +268,22 @@ class EventSerializer(serializers.ModelSerializer):
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items',
-            'gift_links', 'features',
+            'gift_links', 'features', 'plan',
         ]
-        read_only_fields = ['id', 'owner', 'created_at']
+        # features are set by staff (superadmin) and by payments, never by organizers.
+        read_only_fields = ['id', 'owner', 'created_at', 'features']
 
     def get_has_security_pin(self, obj):
         return obj.security_pin is not None
 
+    def get_plan(self, obj):
+        from .plans import plan_summary  # avoids a circular import
+
+        return plan_summary(obj)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
+        data['features'] = effective_features(instance)
         # Convert the ImageField to a URL string (or None)
         for field_name in ('background_image', 'theme_hero_image', 'theme_secondary_image'):
             try:

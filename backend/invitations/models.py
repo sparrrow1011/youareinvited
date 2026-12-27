@@ -96,6 +96,35 @@ KNOWN_EVENT_FEATURES: dict[str, str] = {
 }
 
 
+# Guests allowed on an event with no paid plan. Events that already had more
+# guests keep them; they just can't add more until they upgrade.
+FREE_GUEST_LIMIT = 50
+
+
+class PlanTier(models.Model):
+    """
+    A paid plan an organizer buys for one event. Prices and limits are
+    edited in the Django admin. Free events have no tier (see FREE_GUEST_LIMIT).
+    """
+    code = models.SlugField(max_length=32, unique=True)
+    name = models.CharField(max_length=60)
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    guest_limit = models.PositiveIntegerField(
+        null=True, blank=True, help_text='Leave empty for unlimited guests.',
+    )
+    removes_watermark = models.BooleanField(default=True)
+    auto_send = models.BooleanField(default=True, help_text='App sends WhatsApp invitations itself.')
+    gallery = models.BooleanField(default=True, help_text='Guest photo gallery.')
+    is_active = models.BooleanField(default=True, help_text='Inactive tiers cannot be bought.')
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'price_kobo']
+
+    def __str__(self):
+        return f"{self.name} (₦{self.price_kobo // 100:,})"
+
+
 class Event(models.Model):
     class GuestAppTemplate(models.TextChoices):
         CLASSIC = 'classic', 'Classic'
@@ -135,6 +164,11 @@ class Event(models.Model):
         default=GuestAppTemplate.CLASSIC,
     )
     features = models.JSONField(default=dict, blank=True)
+    # Paid plan for this event; empty means free. Set only by a confirmed payment
+    # (or by staff in the admin).
+    plan_tier = models.ForeignKey(
+        PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='events',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -533,14 +567,9 @@ class Invitation(models.Model):
         super().save(*args, **kwargs)
 
         if not self.e_invite_image and not skip:
-            show_watermark = True
-            if self.event_id:
-                try:
-                    owner = self.event.owner
-                    profile = owner.profile
-                    show_watermark = not profile.watermark_override and profile.plan == 'free'
-                except Exception:
-                    pass
+            from .plans import shows_watermark  # avoids a circular import
+
+            show_watermark = shows_watermark(self.event) if self.event_id else True
             self.generate_e_invite(show_watermark=show_watermark)
             super().save(update_fields=['e_invite_image'])
 
@@ -633,3 +662,40 @@ class EventGiftLink(models.Model):
 
     def __str__(self):
         return f"{self.event.name} - {self.title}"
+
+
+class Payment(models.Model):
+    """One Paystack checkout for upgrading an event to a plan tier."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        SUCCESS = 'success', 'Paid'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name='payments')
+    # Kept when an event is deleted so the purchase record survives.
+    event = models.ForeignKey(Event, null=True, on_delete=models.SET_NULL, related_name='payments')
+    event_name = models.CharField(max_length=200, help_text='Event name at time of purchase.')
+    tier = models.ForeignKey(PlanTier, on_delete=models.PROTECT, related_name='payments')
+    # Tier the event was on when checkout started; the amount is the difference.
+    previous_tier = models.ForeignKey(
+        PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
+    )
+    amount_kobo = models.PositiveIntegerField()
+    currency = models.CharField(max_length=3, default='NGN')
+    reference = models.CharField(max_length=64, unique=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    channel = models.CharField(max_length=32, blank=True, default='')
+    paystack_transaction_id = models.CharField(max_length=32, blank=True, default='')
+    failure_reason = models.CharField(max_length=255, blank=True, default='')
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'status'])]
+
+    def __str__(self):
+        return f"{self.reference} {self.status} ₦{self.amount_kobo // 100:,}"

@@ -15,6 +15,8 @@ export interface EventPhotosSectionProps {
   onToggleVenueQr: (open: boolean) => void;
   onDeletePhoto: (photoId: string) => Promise<void>;
   downloadAllUrl: string;
+  /** Opens the upgrade dialog from the 'Pro feature' banner. */
+  onUpgrade?: () => void;
 }
 
 /**
@@ -31,11 +33,12 @@ export default function EventPhotosSection({
   onToggleVenueQr,
   onDeletePhoto,
   downloadAllUrl,
+  onUpgrade,
 }: EventPhotosSectionProps) {
   return (
     <div className="space-y-6">
       {!event.features?.gallery && (
-        <ProFeatureBanner featureName="Event Photo Gallery" />
+        <ProFeatureBanner featureName="Event Photo Gallery" onUpgrade={onUpgrade} />
       )}
       {/* Header row */}
       <div className={`flex flex-wrap items-center gap-3${!event.features?.gallery ? ' opacity-50 pointer-events-none' : ''}`}>
