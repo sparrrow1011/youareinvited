@@ -41,6 +41,7 @@ services:
       TERMII_SMS_ROUTE: ${TERMII_SMS_ROUTE:-}
       TERMII_WHATSAPP_DEVICE_ID: ${TERMII_WHATSAPP_DEVICE_ID:-}
       TERMII_WHATSAPP_TEMPLATE_ID: ${TERMII_WHATSAPP_TEMPLATE_ID:-}
+      TERMII_WHATSAPP_REMINDER_TEMPLATE_ID: ${TERMII_WHATSAPP_REMINDER_TEMPLATE_ID:-}
       TERMII_WHATSAPP_TEMPLATE_KEYS: ${TERMII_WHATSAPP_TEMPLATE_KEYS:-}
       TERMII_WEBHOOK_SECRET: ${TERMII_WEBHOOK_SECRET:-}
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-}
@@ -86,8 +87,21 @@ services:
     stop_grace_period: 5m
     restart: unless-stopped
 
+  # Queues RSVP reminders that are due, every 5 minutes; the worker sends them.
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: youareinvited-scheduler
+    environment: *backend_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "while true; do python manage.py send_due_reminders; sleep 300; done"
+    restart: unless-stopped
+
   # Frontend runs on Vercel — not deployed to this Droplet.
-  # Only postgres, backend and worker run here.
+  # Only postgres, backend, worker and scheduler run here.
 
 volumes:
   postgres_data:

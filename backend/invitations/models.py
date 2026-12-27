@@ -169,6 +169,8 @@ class Event(models.Model):
     plan_tier = models.ForeignKey(
         PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='events',
     )
+    # Set once the default reminders were created, so deleting them sticks.
+    reminders_set_up = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -811,6 +813,10 @@ class MessageLog(models.Model):
     provider_message_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SENT)
     error = models.CharField(max_length=255, blank=True, default='')
+    # The reminder this message was sent for (None for invitations).
+    reminder = models.ForeignKey(
+        'Reminder', null=True, blank=True, on_delete=models.SET_NULL, related_name='messages',
+    )
     # SMS to send if this WhatsApp message fails; cleared once used.
     fallback_text = models.TextField(blank=True, default='')
     fallback_sent = models.BooleanField(default=False)
@@ -823,3 +829,60 @@ class MessageLog(models.Model):
 
     def __str__(self):
         return f"{self.get_channel_display()} to {self.to}: {self.status}"
+
+
+REMINDER_TIMEZONE = 'Africa/Lagos'
+MAX_REMINDERS_PER_EVENT = 4
+# (days before the event, local time) for the reminders every paid event starts with.
+DEFAULT_REMINDERS = [(7, '10:00'), (2, '10:00')]
+
+
+class Reminder(models.Model):
+    """A reminder to guests who haven't RSVP'd, sent N days before the event.
+
+    Stored relative to the event date, so moving the event moves its reminders.
+    """
+
+    class Status(models.TextChoices):
+        SCHEDULED = 'scheduled', 'Scheduled'
+        SENDING = 'sending', 'Sending'
+        SENT = 'sent', 'Sent'
+        SKIPPED = 'skipped', 'Skipped'
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='reminders')
+    days_before = models.PositiveSmallIntegerField()
+    send_time = models.TimeField(help_text='Local time in Lagos.')
+    enabled = models.BooleanField(default=True)
+    # 'whatsapp', 'sms' or 'whatsapp_sms' (see messaging.SEND_CHANNELS).
+    channel = models.CharField(max_length=16, default='whatsapp_sms')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
+    skip_reason = models.CharField(max_length=120, blank=True, default='')
+    sent_at = models.DateTimeField(null=True, blank=True)
+    recipient_count = models.PositiveIntegerField(default=0)
+    sent_count = models.PositiveIntegerField(default=0)
+    failed_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-days_before', 'send_time']
+        constraints = [
+            models.UniqueConstraint(fields=['event', 'days_before', 'send_time'], name='unique_reminder_time'),
+        ]
+
+    def __str__(self):
+        return f"{self.event.name}: {self.days_before} days before at {self.send_time:%H:%M}"
+
+    @property
+    def send_at(self):
+        """When it goes out, as an aware datetime (Lagos time on the right day)."""
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+
+        event_date = self.event.date
+        if isinstance(event_date, str):  # unsaved/unrefreshed instances
+            from datetime import date
+
+            event_date = date.fromisoformat(event_date)
+        day = event_date - timedelta(days=self.days_before)
+        return datetime.combine(day, self.send_time, tzinfo=ZoneInfo(REMINDER_TIMEZONE))

@@ -728,6 +728,57 @@ export const messagingService = {
   },
 };
 
+// ── RSVP reminders ────────────────────────────────────────────
+
+export interface Reminder {
+  id: number;
+  days_before: number;
+  /** "HH:MM", Lagos time */
+  send_time: string;
+  /** ISO datetime the reminder goes out */
+  send_at: string;
+  enabled: boolean;
+  channel: SendChannel;
+  status: 'scheduled' | 'sending' | 'sent' | 'skipped';
+  skip_reason: string;
+  sent_at: string | null;
+  recipient_count: number;
+  sent_count: number;
+  failed_count: number;
+  /** Guests it reached who have RSVP'd since; null until sent. */
+  rsvp_since: number | null;
+}
+
+export interface EventReminders {
+  /** False on free events: reminders come with a paid plan. */
+  available: boolean;
+  channels: MessagingChannels;
+  /** Guests with no RSVP and a phone number: who the next reminder goes to. */
+  audience_count: number;
+  max_reminders: number;
+  reminders: Reminder[];
+}
+
+export type ReminderInput = Partial<Pick<Reminder, 'days_before' | 'send_time' | 'enabled' | 'channel'>>;
+
+export const reminderService = {
+  list: async (eventId: string): Promise<EventReminders> => {
+    const response = await api.get(`/events/${eventId}/reminders/`);
+    return response.data;
+  },
+  create: async (eventId: string, data: ReminderInput): Promise<Reminder> => {
+    const response = await api.post(`/events/${eventId}/reminders/`, data);
+    return response.data;
+  },
+  update: async (eventId: string, reminderId: number, data: ReminderInput): Promise<Reminder> => {
+    const response = await api.patch(`/events/${eventId}/reminders/${reminderId}/`, data);
+    return response.data;
+  },
+  remove: async (eventId: string, reminderId: number): Promise<void> => {
+    await api.delete(`/events/${eventId}/reminders/${reminderId}/`);
+  },
+};
+
 // ── Plans & payments (Paystack) ───────────────────────────────
 
 export interface EventPlan {

@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
 from django.db.utils import OperationalError, ProgrammingError
-from .models import Invitation, Event, EventPhoto
+from .models import Invitation, Event, EventPhoto, Reminder
 from .serializers import (
     InvitationSerializer,
     InvitationCreateSerializer,
@@ -39,6 +39,7 @@ from . import tasks as jobs
 from . import billing
 from . import messaging
 from . import members
+from . import reminders as reminder_logic
 from .plans import check_guest_limit, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -1309,6 +1310,38 @@ class EventViewSet(viewsets.ModelViewSet):
         img.save(buf, format='PNG')
         buf.seek(0)
         return HttpResponse(buf.read(), content_type='image/png')
+
+    @action(detail=True, methods=['get', 'post'])
+    def reminders(self, request, pk=None):
+        """GET lists the event's RSVP reminders; POST adds one {days_before, send_time, enabled, channel}."""
+        event = self.get_object()
+        if request.method == 'GET':
+            return Response(reminder_logic.reminders_payload(event))
+        if not event_plan(event).auto_send:
+            return Response(
+                {'detail': 'Automatic reminders come with a paid plan.', 'code': 'upgrade_required'},
+                status=status.HTTP_402_PAYMENT_REQUIRED,
+            )
+        reminder_logic.ensure_default_reminders(event)
+        serializer = reminder_logic.ReminderSerializer(data=request.data, context={'event': event})
+        serializer.is_valid(raise_exception=True)
+        serializer.save(event=event)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'reminders/(?P<reminder_id>\d+)')
+    def reminder_detail(self, request, pk=None, reminder_id=None):
+        """PATCH moves, switches or changes a scheduled reminder; DELETE removes it."""
+        event = self.get_object()
+        reminder = get_object_or_404(Reminder, pk=reminder_id, event=event)
+        if request.method == 'DELETE':
+            reminder.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        serializer = reminder_logic.ReminderSerializer(
+            reminder, data=request.data, partial=True, context={'event': event},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
     @action(detail=True, methods=['get'])
     def members(self, request, pk=None):
