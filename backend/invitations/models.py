@@ -180,6 +180,8 @@ class Event(models.Model):
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
     hashtag = models.CharField(max_length=60, blank=True, default='')
+    # Optional event home checklist steps the host chose to skip (see checklist.py).
+    checklist_skipped = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

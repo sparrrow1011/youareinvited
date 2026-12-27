@@ -331,9 +331,74 @@ export interface EventCreate {
 }
 
 // Event service
+// ── Event home checklist ───────────────────────────────────
+
+/** Where a step is done: an event page tab, or 'upgrade' for checkout. */
+export type ChecklistTab = 'guests' | 'reminders' | 'design' | 'guest_app' | 'sharing' | 'team' | 'upgrade' | 'home';
+
+export interface ChecklistStep {
+  key: string;
+  title: string;
+  detail: string;
+  optional: boolean;
+  tab: ChecklistTab;
+  done: boolean;
+  skipped: boolean;
+}
+
+export interface EventChecklist {
+  steps: ChecklistStep[];
+  progress: { done: number; total: number };
+  next_step: ChecklistStep | null;
+  days_to_go: number;
+  guests: number;
+  sent: number;
+  replied: number;
+  failed_messages: number;
+}
+
+export interface EventSummary {
+  id: string;
+  name: string;
+  date: string;
+  days_to_go: number;
+  progress: { done: number; total: number };
+  next_step: Pick<ChecklistStep, 'key' | 'title' | 'tab'> | null;
+}
+
+export interface AttentionItem {
+  event_id: string;
+  event_name: string;
+  kind: 'countdown' | 'unsent' | 'unanswered' | 'failed';
+  text: string;
+  tab: ChecklistTab;
+  count: number;
+}
+
+export interface Attention {
+  events: EventSummary[];
+  items: AttentionItem[];
+}
+
 export const eventService = {
   getAll: async (): Promise<Event[]> => {
     const response = await api.get<Event[]>('/events/');
+    return response.data;
+  },
+
+  checklist: async (id: string): Promise<EventChecklist> => {
+    const response = await api.get<EventChecklist>(`/events/${id}/checklist/`);
+    return response.data;
+  },
+
+  skipChecklistStep: async (id: string, key: string, skipped = true): Promise<EventChecklist> => {
+    const response = await api.post<EventChecklist>(`/events/${id}/checklist/skip/`, { key, skipped });
+    return response.data;
+  },
+
+  /** The dashboard: progress per event and what needs doing soon. */
+  attention: async (): Promise<Attention> => {
+    const response = await api.get<Attention>('/events/attention/');
     return response.data;
   },
 

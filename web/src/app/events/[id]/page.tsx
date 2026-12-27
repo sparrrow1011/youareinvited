@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { isAxiosError } from 'axios';
-import { eventService, invitationService, authService, billingService, isGuestLimitError, api, type SendChannel, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
+import { eventService, invitationService, authService, billingService, isGuestLimitError, api, type SendChannel, type ChecklistTab, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import ZoneEditor, { Zones } from '@/components/ZoneEditor';
@@ -25,6 +25,7 @@ import UpgradeDialog from '@/components/UpgradeDialog';
 import EventTeamSection from '@/components/EventTeamSection';
 import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
+import EventHomeSection from '@/components/EventHomeSection';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -35,6 +36,12 @@ const NAV_LINKS = [
 ];
 
 const EVENT_TABS = [
+  {
+    id: 'home',
+    label: 'Home',
+    icon: 'home',
+    description: 'Your checklist to a ready event, and the next thing to do.',
+  },
   {
     id: 'guests',
     label: 'Guests',
@@ -143,7 +150,14 @@ export default function EventPage() {
   const [savingTheme, setSavingTheme] = useState(false);
   const [themeSaved, setThemeSaved] = useState(false);
   const [savingThemeImageField, setSavingThemeImageField] = useState<'theme_hero_image' | 'theme_secondary_image' | null>(null);
-  const [activeTab, setActiveTab] = useState<EventTab>('guests');
+  const [activeTab, setActiveTab] = useState<EventTab>('home');
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  // Links from the dashboard open a tab directly: /events/<id>?tab=guests
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab && EVENT_TABS.some((t) => t.id === tab)) setActiveTab(tab as EventTab);
+  }, []);
   const [guestAppForm, setGuestAppForm] = useState({
     guest_app_template: 'classic' as GuestAppTemplate,
     start_time: '',
@@ -335,6 +349,16 @@ export default function EventPage() {
   const openUpgrade = (reason?: string) => {
     setUpgradeReason(reason);
     setShowUpgrade(true);
+  };
+
+  /** Checklist and dashboard links: open a tab (or checkout) and bring the tabs into view. */
+  const goToTab = (tab: ChecklistTab) => {
+    if (tab === 'upgrade') {
+      openUpgrade();
+      return;
+    }
+    setActiveTab(tab);
+    tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   /** True if the error was an event at its guest limit; opens the upgrade dialog. */
@@ -991,27 +1015,6 @@ export default function EventPage() {
             </div>
           </div>
 
-          {/* Stats bento */}
-          {stats && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-10 lg:mb-12">
-              {[
-                { label: 'Total Guests', value: stats.total_invitations, icon: 'group', color: 'brand' },
-                { label: 'Checked In', value: stats.checked_in, icon: 'how_to_reg', color: 'warm' },
-                { label: 'Pending', value: stats.pending, icon: 'schedule', color: 'tertiary' },
-                { label: 'Check-in Rate', value: `${Math.round(stats.check_in_rate)}%`, icon: 'analytics', color: 'brand' },
-              ].map(({ label, value, icon, color }) => (
-                <div key={label} className="bg-white/70 backdrop-blur-xl p-6 rounded-3xl border border-white/40 shadow-sm relative overflow-hidden group">
-                  <div className={`absolute -right-4 -top-4 w-20 h-20 bg-${color}/5 rounded-full blur-2xl group-hover:bg-${color}/10 transition-colors`} />
-                  <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-4">{label}</p>
-                  <div className="flex items-end justify-between">
-                    <span className="font-headline text-3xl font-bold">{value}</span>
-                    <span className={`material-symbols-outlined text-${color} text-lg`}>{icon}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
           {paymentNotice && (
             <div
               role={paymentNotice.tone === 'error' ? 'alert' : 'status'}
@@ -1032,7 +1035,7 @@ export default function EventPage() {
 
           {event?.plan && <EventPlanCard plan={event.plan} onUpgrade={() => openUpgrade()} />}
 
-          <div className="mb-8 lg:mb-10">
+          <div ref={tabsRef} className="mb-8 lg:mb-10 scroll-mt-24">
             <div className="inline-flex flex-wrap gap-2 rounded-[2rem] border border-white/50 bg-white/70 p-2 shadow-sm backdrop-blur-xl">
               {EVENT_TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -1057,6 +1060,10 @@ export default function EventPage() {
             </div>
             <p className="text-sm text-on-surface-variant mt-4">{activeEventTab.description}</p>
           </div>
+
+          {activeTab === 'home' && event && (
+            <EventHomeSection event={event} stats={stats} onGoTo={goToTab} />
+          )}
 
           {activeTab === 'guests' && (
             <EventGuestsSection
