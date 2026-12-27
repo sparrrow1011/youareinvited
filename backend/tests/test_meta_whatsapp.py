@@ -300,6 +300,20 @@ def test_failure_that_beats_the_log_is_retried(sent, http, django_capture_on_com
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize('status', ['delivered', 'read'])
+def test_delivery_that_beats_the_log_is_retried(sent, status):
+    now = str(int(time.time()))
+    message_id = sent.provider_message_id
+    MessageLog.objects.update(provider_message_id='')  # the send isn't saved yet
+    assert post_status(sent, status, timestamp=now).status_code == 409
+
+    MessageLog.objects.update(provider_message_id=message_id)
+    assert post_status(sent, status, timestamp=now).status_code == 200
+    sent.refresh_from_db()
+    assert sent.status == 'delivered'
+
+
+@pytest.mark.django_db
 def test_old_failure_for_an_unknown_message_is_accepted():
     unknown = MessageLog(provider_message_id='wamid.someone-else')
     old = str(int(time.time()) - 120)

@@ -75,10 +75,10 @@ def meta_webhook(request):
             for change in entry.get('changes') or []
             for report in (change.get('value') or {}).get('statuses') or []
         ]
-        # A failure can arrive before the send that caused it is saved. Ask Meta
-        # to retry those, or the guest would never get the SMS.
+        # A report can arrive before the message it's about is saved. Ask Meta to
+        # retry it, or the delivery (or the SMS after a failure) would be lost.
         retry = [
-            messaging.handle_meta_status(report) is None and messaging.is_early_meta_failure(report)
+            messaging.handle_meta_status(report) is None and messaging.is_early_meta_report(report)
             for report in reports
         ]
     except (AttributeError, TypeError):

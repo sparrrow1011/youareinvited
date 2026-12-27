@@ -469,13 +469,16 @@ def handle_termii_report(payload: dict) -> MessageLog | None:
     return _apply_report(log, new_status, str(payload.get('status')))
 
 
-def is_early_meta_failure(payload: dict) -> bool:
-    """A failure from the last minute. If its message is unknown, we may still be saving it."""
+META_DELIVERED_STATUSES = ('delivered', 'read')  # 'read' can arrive without a 'delivered'
+
+
+def is_early_meta_report(payload: dict) -> bool:
+    """A delivery or failure from the last minute. If its message is unknown, we may still be saving it."""
     try:
         age = timezone.now().timestamp() - int(payload.get('timestamp') or 0)
     except (TypeError, ValueError):
         return False
-    return payload.get('status') == 'failed' and age < 60
+    return payload.get('status') in (*META_DELIVERED_STATUSES, 'failed') and age < 60
 
 
 def handle_meta_status(payload: dict) -> MessageLog | None:
@@ -489,7 +492,7 @@ def handle_meta_status(payload: dict) -> MessageLog | None:
     if log is None:
         return None
     status = payload.get('status')
-    if status in ('delivered', 'read'):  # 'read' can arrive without a 'delivered'
+    if status in META_DELIVERED_STATUSES:
         return _apply_report(log, MessageLog.Status.DELIVERED)
     if status == 'failed':
         errors = payload.get('errors') or [{}]
