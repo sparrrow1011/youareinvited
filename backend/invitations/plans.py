@@ -37,6 +37,11 @@ class EventPlan:
     def is_paid(self) -> bool:
         return self.source != SOURCE_FREE
 
+    @property
+    def multiple_gates(self) -> bool:
+        """Free events check in at one gate; paid events can name several."""
+        return self.is_paid
+
 
 def _profile(event):
     try:
@@ -129,4 +134,5 @@ def plan_summary(event) -> dict:
         'watermark': plan.watermark,
         'auto_send': plan.auto_send,
         'gallery': plan.gallery,
+        'multiple_gates': plan.multiple_gates,
     }

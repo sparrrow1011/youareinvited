@@ -169,6 +169,7 @@ def test_event_api_reports_plan(auth_client, event):
     assert response.data['plan'] == {
         'source': 'free', 'is_paid': False, 'tier': None, 'tier_name': 'Free',
         'guest_limit': 50, 'guest_count': 3, 'watermark': True, 'auto_send': False, 'gallery': False,
+        'multiple_gates': False,
     }
 
 

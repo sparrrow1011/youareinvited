@@ -203,11 +203,17 @@ export default function InviteClient({ id }: { id: string }) {
           <input
             type="number"
             min={1}
-            max={20}
+            max={invitation?.party_size || 1}
             value={rsvpForm.guest_count}
-            onChange={(event) => setRsvpForm((current) => ({ ...current, guest_count: Number(event.target.value) || 1 }))}
+            onChange={(event) => setRsvpForm((current) => ({
+              ...current,
+              guest_count: Math.min(Math.max(Number(event.target.value) || 1, 1), invitation?.party_size || 1),
+            }))}
             className="mt-2 h-11 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-3 text-sm outline-none focus:ring-2 focus:ring-brand/30"
           />
+          <span className="mt-1 block text-xs text-on-surface-variant">
+            Your invitation admits {invitation?.party_size || 1} {(invitation?.party_size || 1) === 1 ? 'person' : 'people'}.
+          </span>
         </label>
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Meal preference</span>

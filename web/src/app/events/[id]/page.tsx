@@ -24,6 +24,7 @@ import EventPlanCard from '@/components/EventPlanCard';
 import UpgradeDialog from '@/components/UpgradeDialog';
 import EventTeamSection from '@/components/EventTeamSection';
 import EventRemindersSection from '@/components/EventRemindersSection';
+import EventGatesSection from '@/components/EventGatesSection';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
@@ -62,7 +63,7 @@ const EVENT_TABS = [
     id: 'sharing',
     label: 'Sharing',
     icon: 'share',
-    description: 'Security access, WhatsApp copy, and event logistics.',
+    description: 'Gate access, gates and arrivals, and WhatsApp copy.',
   },
   {
     id: 'photos',
@@ -98,7 +99,7 @@ export default function EventPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({ name: '', seat_number: '', tag: '', phone_number: '' });
+  const [formData, setFormData] = useState({ name: '', seat_number: '', tag: '', phone_number: '', party_size: '1' });
   const [guestFormError, setGuestFormError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewingInvitation, setPreviewingInvitation] = useState<Pick<Invitation, 'id' | 'name'> | null>(null);
@@ -452,7 +453,7 @@ export default function EventPage() {
         await invitationService.create({ ...formData, event: id } as any);
       }
       setShowForm(false);
-      setFormData({ name: '', seat_number: '', tag: '', phone_number: '' });
+      setFormData({ name: '', seat_number: '', tag: '', phone_number: '', party_size: '1' });
       setEditingId(null);
       await loadData();
     } catch (err) {
@@ -460,10 +461,11 @@ export default function EventPage() {
         setShowForm(false);
         return;
       }
-      const phoneError = isAxiosError(err)
-        ? (err.response?.data as { phone_number?: string[] } | undefined)?.phone_number?.[0]
+      const fieldErrors = isAxiosError(err)
+        ? (err.response?.data as { phone_number?: string[]; party_size?: string[] } | undefined)
         : undefined;
-      setGuestFormError(phoneError ?? 'Could not save this guest. Try again.');
+      const partyError = fieldErrors?.party_size?.[0] && `Admits: ${fieldErrors.party_size[0]}`;
+      setGuestFormError(fieldErrors?.phone_number?.[0] ?? partyError ?? 'Could not save this guest. Try again.');
     } finally {
       setSavingGuest(false);
     }
@@ -812,7 +814,7 @@ export default function EventPage() {
 
   const openAddForm = () => {
     setEditingId(null);
-    setFormData({ name: '', seat_number: '', tag: '', phone_number: '' });
+    setFormData({ name: '', seat_number: '', tag: '', phone_number: '', party_size: '1' });
     setGuestFormError(null);
     setShowForm(true);
   };
@@ -824,6 +826,7 @@ export default function EventPage() {
       seat_number: inv.seat_number ?? '',
       tag: inv.tag ?? '',
       phone_number: inv.phone_number ?? '',
+      party_size: String(inv.party_size ?? 1),
     });
     setGuestFormError(null);
     setShowForm(true);
@@ -1171,6 +1174,9 @@ export default function EventPage() {
               onSaveWaTemplate={handleSaveWaTemplate}
             />
           )}
+          {activeTab === 'sharing' && event && (
+            <EventGatesSection event={event} onUpgrade={() => openUpgrade('Several gates come with a paid plan.')} />
+          )}
         </section>
       </main>
 
@@ -1202,6 +1208,7 @@ export default function EventPage() {
             { label: 'Seat Number', key: 'seat_number', placeholder: 'e.g. A-12', required: false, type: 'text' },
             { label: 'Tag', key: 'tag', placeholder: 'e.g. VIP, Family, Friend', required: false, type: 'text' },
             { label: 'Phone Number', key: 'phone_number', placeholder: 'e.g. 0803 123 4567', required: false, type: 'tel' },
+            { label: 'Admits (people)', key: 'party_size', placeholder: '1', required: true, type: 'number' },
           ].map(({ label, key, placeholder, required, type }) => (
             <FormField key={key} id={`guest-${key}`} label={label} required={required}>
               {(fieldProps) => (
@@ -1328,7 +1335,7 @@ export default function EventPage() {
         ) : (
           <div className="space-y-5">
             <div className="p-4 bg-surface-container rounded-2xl text-xs text-on-surface-variant">
-              CSV must have columns: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">name</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">seat_number</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">tag</code>. Optional: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">phone_number</code>
+              CSV must have columns: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">name</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">seat_number</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">tag</code>. Optional: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">phone_number</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">party_size</code>
             </div>
 
             {csvFile && (

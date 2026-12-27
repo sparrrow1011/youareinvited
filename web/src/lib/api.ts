@@ -433,6 +433,10 @@ export interface Invitation {
   rsvp_attending: boolean;
   rsvp_responded_at: string | null;
   rsvp_guest_count: number;
+  /** How many people this invitation admits (host sets it). */
+  party_size: number;
+  /** People who have come through the gate (can exceed party_size: flagged). */
+  arrived_count: number;
   meal_preference: string;
   allergies: string;
   needs_parking: boolean;
@@ -728,6 +732,50 @@ export const messagingService = {
   },
 };
 
+// ── Gates ─────────────────────────────────────────────────────
+
+export interface Gate {
+  id: number;
+  name: string;
+}
+
+export interface GateArrivals {
+  invitations: number;
+  expected_people: number;
+  arrived_people: number;
+  parties_arrived: number;
+  parties_over: number;
+  by_gate: { gate_id: number | null; name: string; people: number }[];
+  by_table: { table: string; expected: number; arrived: number }[];
+}
+
+export interface EventGates {
+  gates: Gate[];
+  /** False on free events: one gate only. */
+  multiple_gates: boolean;
+  max_gates: number;
+  totals: GateArrivals;
+}
+
+export const gateService = {
+  list: async (eventId: string): Promise<EventGates> => {
+    const response = await api.get(`/events/${eventId}/gates/`);
+    return response.data;
+  },
+  create: async (eventId: string, name: string): Promise<EventGates> => {
+    const response = await api.post(`/events/${eventId}/gates/`, { name });
+    return response.data;
+  },
+  rename: async (eventId: string, gateId: number, name: string): Promise<EventGates> => {
+    const response = await api.patch(`/events/${eventId}/gates/${gateId}/`, { name });
+    return response.data;
+  },
+  remove: async (eventId: string, gateId: number): Promise<EventGates> => {
+    const response = await api.delete(`/events/${eventId}/gates/${gateId}/`);
+    return response.data;
+  },
+};
+
 // ── RSVP reminders ────────────────────────────────────────────
 
 export interface Reminder {
@@ -792,6 +840,8 @@ export interface EventPlan {
   watermark: boolean;
   auto_send: boolean;
   gallery: boolean;
+  /** Paid events can name several gates. */
+  multiple_gates: boolean;
 }
 
 export interface PlanTier {

@@ -1,4 +1,5 @@
-name,seat_number,tag,phone_number
-Sarah Al-Rashid,A-12,VIP,+1-555-0101
-Omar Hassan,B-4,General,+1-555-0102
-Fatima Al-Zahra,,,
+name,seat_number,tag,phone_number,party_size
+Sarah Al-Rashid,A-12,VIP,+1-555-0101,2
+Omar Hassan,B-4,General,+1-555-0102,1
+The Okafor Family,,Family,0803 123 4567,4
+Fatima Al-Zahra,,,,

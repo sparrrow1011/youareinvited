@@ -3,6 +3,14 @@
 import type { Invitation } from '@/lib/api';
 
 export type RSVPFilter = '' | 'attending' | 'not_attending' | 'no_response';
+/** "Checked in", or "2 of 4 in" for bigger parties; flags parties over their size. */
+const arrivalLabel = (inv: Invitation): string => {
+  if (!inv.checked_in) return inv.party_size > 1 ? `Pending · admits ${inv.party_size}` : 'Pending';
+  if (inv.arrived_count > inv.party_size) return `${inv.arrived_count} of ${inv.party_size} in · over by ${inv.arrived_count - inv.party_size}`;
+  if (inv.party_size > 1) return `${inv.arrived_count} of ${inv.party_size} in`;
+  return 'Checked In';
+};
+
 export type CheckInStatusFilter = '' | 'checked_in' | 'pending';
 export type OpenStatusFilter = '' | 'opened' | 'not_opened';
 
@@ -262,7 +270,7 @@ export default function EventGuestsSection({
                       : 'bg-surface-container text-on-surface-variant'
                       }`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${inv.checked_in ? 'bg-brand' : 'bg-outline-variant'}`} />
-                      {inv.checked_in ? 'Checked In' : 'Pending'}
+                      {arrivalLabel(inv)}
                     </span>
                   </div>
 
@@ -395,7 +403,7 @@ export default function EventGuestsSection({
                             : 'bg-surface-container text-on-surface-variant'
                             }`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${inv.checked_in ? 'bg-brand' : 'bg-outline-variant'}`} />
-                            {inv.checked_in ? 'Checked In' : 'Pending'}
+                            {arrivalLabel(inv)}
                           </span>
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${getRSVPBadgeClass(inv)}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${inv.rsvp_responded_at ? (inv.rsvp_attending ? 'bg-brand' : 'bg-tertiary') : 'bg-outline-variant'}`} />

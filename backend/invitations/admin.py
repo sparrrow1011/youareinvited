@@ -1,13 +1,13 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn
 
 
 @admin.register(Invitation)
 class InvitationAdmin(admin.ModelAdmin):
-    list_display = ['name', 'seat_number', 'tag', 'rsvp_status', 'checked_in', 'checked_in_at', 'created_at']
+    list_display = ['name', 'seat_number', 'tag', 'rsvp_status', 'party_size', 'arrived_count', 'checked_in_at', 'created_at']
     list_filter = ['rsvp_attending', 'rsvp_responded_at', 'checked_in', 'tag', 'created_at']
     search_fields = ['name', 'seat_number', 'tag']
-    readonly_fields = ['id', 'qr_code', 'e_invite_image', 'checked_in_at', 'created_at', 'updated_at']
+    readonly_fields = ['id', 'qr_code', 'e_invite_image', 'checked_in', 'checked_in_at', 'arrived_count', 'created_at', 'updated_at']
     
     fieldsets = (
         ('Guest Information', {
@@ -17,7 +17,7 @@ class InvitationAdmin(admin.ModelAdmin):
             'fields': ('qr_code', 'e_invite_image')
         }),
         ('Check-in Status', {
-            'fields': ('checked_in', 'checked_in_at')
+            'fields': ('party_size', 'arrived_count', 'checked_in', 'checked_in_at')
         }),
         ('RSVP Status', {
             'fields': ('rsvp_attending', 'rsvp_responded_at')
@@ -45,17 +45,27 @@ class InvitationAdmin(admin.ModelAdmin):
     regenerate_images.short_description = "Regenerate QR codes and e-invites"
     
     def mark_as_checked_in(self, request, queryset):
-        from django.utils import timezone
-        count = queryset.filter(checked_in=False).update(
-            checked_in=True,
-            checked_in_at=timezone.now()
-        )
+        """Check in each whole party, recorded as a staff check-in."""
+        import uuid
+        from .gate import GateActor, record_check_ins
+
+        count = 0
+        for invitation in queryset.filter(checked_in=False).select_related('event'):
+            record_check_ins(invitation.event, GateActor(invitation.event, request.user), [{
+                'client_id': str(uuid.uuid4()),
+                'invitation_id': str(invitation.id),
+                'count': invitation.party_size,
+            }])
+            count += 1
         self.message_user(request, f"Marked {count} invitations as checked in.")
     mark_as_checked_in.short_description = "Mark as checked in"
-    
+
     def undo_check_in(self, request, queryset):
-        count = queryset.update(checked_in=False, checked_in_at=None)
-        self.message_user(request, f"Undid check-in for {count} invitations.")
+        from .gate import reset_arrivals
+
+        for invitation in queryset:
+            reset_arrivals(invitation)
+        self.message_user(request, f"Undid check-in for {queryset.count()} invitations.")
     undo_check_in.short_description = "Undo check-in"
 
 
@@ -145,6 +155,28 @@ class MessageLogAdmin(admin.ModelAdmin):
     list_filter = ['channel', 'provider', 'status']
     search_fields = ['to', 'provider_message_id', 'invitation__name', 'event__name']
     readonly_fields = [field.name for field in MessageLog._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Gate)
+class GateAdmin(admin.ModelAdmin):
+    list_display = ['name', 'event', 'created_at']
+    search_fields = ['name', 'event__name']
+
+
+@admin.register(CheckIn)
+class CheckInAdmin(admin.ModelAdmin):
+    """Read-only record of who came through which gate, and which usher let them in."""
+
+    list_display = ['scanned_at', 'invitation', 'count', 'gate_name', 'usher_name', 'event', 'synced_at']
+    list_filter = ['gate_name']
+    search_fields = ['invitation__name', 'usher_name', 'event__name']
+    readonly_fields = [f.name for f in CheckIn._meta.fields]
 
     def has_add_permission(self, request):
         return False
