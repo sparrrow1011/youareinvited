@@ -1,0 +1,160 @@
+/* bidden shell: ONE stylesheet for the site header, the bottom-morph menu
+   and the footer. Linked by the Next app (src/app/layout.tsx) and by the
+   static homepage (public/loopwell.html), so both always match.
+   Markup lives in src/components/NavBar.tsx + PublicSiteFooter.tsx and is
+   mirrored in loopwell.html. Colours are literal on purpose. */
+
+.bd-wm { display: block; height: 100%; width: auto; }
+.bd-arrow { width: 1.4em; height: 0.75em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ───── top header (scrolls with the page) ───── */
+.bd-nav { position: absolute; inset: 0 0 auto; z-index: 40; font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif; color: #2b1c24; }
+.bd-nav-in {
+  display: flex; align-items: center; gap: 24px;
+  max-width: 1536px; margin: 0 auto; height: 84px;
+  padding: env(safe-area-inset-top) clamp(16px, 4vw, 48px) 0;
+}
+.bd-nav-logo { display: block; height: 28px; flex: none; color: inherit; border-radius: 6px; }
+.bd-nav-links { display: flex; gap: 4px; margin-left: auto; }
+.bd-nav-links a, .bd-nav-login {
+  position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 14px;
+  border-radius: 999px; font-size: 1.0625rem; font-weight: 400; color: inherit; opacity: 0.74; transition: opacity 0.25s;
+}
+.bd-nav-links a:hover, .bd-nav-login:hover, .bd-nav-links a[aria-current] { opacity: 1; }
+.bd-nav-links a[aria-current]::after {
+  content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--pd, #006b5f);
+}
+.bd-nav-end { display: flex; align-items: center; gap: 6px; }
+.bd-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; height: 44px; padding: 0 20px;
+  border-radius: 999px; background: #2b1c24; color: #fff3e6; font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif;
+  font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
+  transition: background-color 0.25s;
+}
+.bd-pill:hover { background: #4a2f3a; }
+.bd-pill:hover .bd-arrow { transform: translateX(3px); }
+.bd-menu-btn {
+  display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 16px; border-radius: 999px;
+  background: #2b1c24; color: #fff3e6; font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.14em;
+  text-transform: uppercase; cursor: pointer; border: 0; transition: background-color 0.25s;
+}
+.bd-menu-btn:hover { background: #4a2f3a; }
+/* one Menu at a time: while the bottom bar is up, the header's Menu button fades out */
+.bd-nav .bd-menu-btn { transition: opacity 0.3s, visibility 0s, background-color 0.25s; }
+html:has(.bd-bm[data-show="1"]) .bd-nav .bd-menu-btn { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.3s, visibility 0s 0.3s; }
+.bd-nav .bd-menu-btn { display: none; }
+.bd-ico { display: grid; gap: 4px; width: 14px; }
+.bd-ico i { display: block; height: 1.6px; border-radius: 2px; background: currentColor; }
+/* over the homepage hero: same layout, light ink */
+.bd-nav.is-hero { color: #fff3e6; }
+.bd-nav.is-hero .bd-pill, .bd-nav.is-hero .bd-menu-btn { background: #fff3e6; color: #2b1c24; }
+.bd-nav.is-hero .bd-pill:hover, .bd-nav.is-hero .bd-menu-btn:hover { background: #fff; }
+.bd-nav a:focus-visible, .bd-nav button:focus-visible, .bd-bm a:focus-visible, .bd-bm button:focus-visible,
+.bd-close:focus-visible, .bd-ft a:focus-visible { outline: 2px solid var(--pd, #006b5f); outline-offset: 3px; }
+@media (max-width: 899px) {
+  .bd-nav-in { height: 68px; }
+  .bd-nav-logo { height: 24px; }
+  .bd-nav-links, .bd-nav-login, .bd-nav-end > .bd-pill { display: none; }
+  .bd-nav-end { margin-left: auto; }
+  .bd-nav .bd-menu-btn { display: inline-flex; }
+}
+
+/* ───── bottom morph menu: a bar while you read, grows into the menu card ───── */
+.bd-bm {
+  --cw: min(430px, calc(100vw - 24px)); --bw: min(272px, calc(100vw - 48px)); --bh: 60px;
+  --sb: max(16px, env(safe-area-inset-bottom));
+  --e: cubic-bezier(0.22, 1, 0.36, 1); --ei: cubic-bezier(0.55, 0, 0.8, 0.3);
+  position: fixed; left: 50%; bottom: var(--sb); z-index: 61; width: var(--cw);
+  max-height: calc(100vh - var(--sb) - 74px - 16px); max-height: calc(100svh - var(--sb) - 74px - 16px); overflow: hidden;
+  background: #fcfbf8; color: #2b1c24; font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif; font-weight: 400; border-radius: 30px;
+  box-shadow: 0 24px 60px -20px rgb(20 8 14 / 0.55);
+  transform: translate3d(-50%, 0, 0);
+  clip-path: inset(calc(100% - var(--bh)) calc((var(--cw) - var(--bw)) / 2) 0 round 30px);
+  transition: clip-path 0.38s var(--ei), transform 0.38s var(--ei), opacity 0.3s, visibility 0s;
+}
+.bd-bm[data-show="0"]:not(.is-open) {
+  transform: translate3d(-50%, calc(var(--bh) + var(--sb) + 16px), 0); opacity: 0; visibility: hidden;
+  transition: transform 0.45s var(--e), opacity 0.3s, visibility 0s 0.45s;
+}
+.bd-bm[data-show="1"]:not(.is-open) { transition: clip-path 0.38s var(--ei), transform 0.5s var(--e), opacity 0.3s, visibility 0s; }
+.bd-bm.is-open { box-shadow: 0 24px 60px -20px rgb(20 8 14 / 0.55), inset 0 0 0 1px rgb(43 28 36 / 0.14); clip-path: inset(0 0 0 0 round 30px); transform: translate3d(-50%, -74px, 0); transition: clip-path 0.62s var(--e), transform 0.62s var(--e); }
+.bd-bar {
+  position: absolute; left: calc((var(--cw) - var(--bw)) / 2); right: calc((var(--cw) - var(--bw)) / 2); bottom: 0; height: var(--bh);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 22px; transition: opacity 0.25s 0.2s;
+  border-radius: 30px; box-shadow: inset 0 0 0 1px rgb(43 28 36 / 0.14); /* hairline so the bar holds its edge over white cards */
+}
+.bd-bm.is-open .bd-bar { opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.bd-bar .bd-nav-logo { height: 23px; color: #2b1c24; }
+.bd-card { position: relative; max-height: inherit; overflow: auto; overscroll-behavior: contain; padding: 28px 26px 26px; opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
+.bd-bm.is-open .bd-card { opacity: 1; visibility: visible; transition: opacity 0.4s var(--e) 0.25s, visibility 0s; }
+.bd-glyph { position: absolute; top: 24px; right: 24px; width: 28px; height: 28px; border-radius: 50%; background: #006b5f; }
+.bd-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.5; margin: 0; }
+.bd-card :where(ul) { list-style: none; margin: 0; padding: 0; }
+.bd-card-main { display: grid; margin-top: 14px; }
+.bd-card-main a {
+  display: flex; align-items: baseline; justify-content: space-between; padding: 8px 0;
+  font-family: var(--font-newsreader, 'Newsreader'), Georgia, serif; font-size: clamp(1.875rem, 8vw, 2.5rem); line-height: 1.1; letter-spacing: -0.01em; transition: color 0.25s;
+}
+.bd-card-main a small { font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; color: rgb(43 28 36 / 0.4); }
+.bd-card-main:hover a, .bd-card-main:has(a:focus-visible) a { color: rgb(43 28 36 / 0.28); }
+.bd-card-main a:hover, .bd-card-main a:focus-visible { color: #2b1c24; }
+.bd-card-main a[aria-current] small { color: #006b5f; }
+.bd-card-more {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 20px; padding: 18px 0 22px;
+  border-top: 1px solid rgb(43 28 36 / 0.12); font-size: 0.9375rem;
+}
+.bd-card-more a { opacity: 0.75; transition: opacity 0.2s; }
+.bd-card-more a:hover, .bd-card-more a:focus-visible { opacity: 1; }
+.bd-pill-wide { display: flex; width: 100%; height: 54px; }
+.bd-close {
+  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 62;
+  width: 56px; height: 56px; border-radius: 50%; border: 0; background: #2b1c24; color: #fff3e6;
+  display: grid; place-items: center; cursor: pointer;
+  transform: translate3d(-50%, 0, 0) scale(0.4); opacity: 0; visibility: hidden;
+  transition: transform 0.3s cubic-bezier(0.55, 0, 0.8, 0.3), opacity 0.2s, visibility 0s 0.3s;
+}
+.bd-close.is-on {
+  transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; visibility: visible;
+  transition: transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1) 0.25s, opacity 0.3s 0.25s, visibility 0s;
+}
+.bd-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.bd-scrim { position: fixed; inset: 0; z-index: 60; background: rgb(20 8 14 / 0.34); opacity: 0; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
+.bd-scrim.is-on { opacity: 1; visibility: visible; transition: opacity 0.45s, visibility 0s; }
+html.bd-lock { overflow: hidden; scrollbar-gutter: stable; }
+
+/* ───── footer ───── */
+.bd-ft {
+  position: relative; display: flow-root; overflow: hidden; overflow: clip;
+  /* stockinette knit on Paper (p-knit-l from the yarn board). Linen stitches at 12%, just a hint of grain */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='17'%3E%3Cg opacity='.12'%3E%3Crect width='20' height='17' fill='%23ebe5da'/%3E%3Cpath d='M10 18C5.2 16 1.6 10 2.4 1C6.2 2.6 9.6 9.2 10 18Z' fill='%23efe9df'/%3E%3Cpath d='M10 18C14.8 16 18.4 10 17.6 1C13.8 2.6 10.4 9.2 10 18Z' fill='%23e8e0d2'/%3E%3Cpath d='M8.6 14.6C6 12 4.6 8 4.6 3.6' fill='none' stroke='%23fbf9f5' stroke-width='1' stroke-linecap='round' opacity='.55'/%3E%3Cpath d='M11.4 14.6C14 12 15.4 8 15.4 3.6' fill='none' stroke='%23fbf9f5' stroke-width='.8' stroke-linecap='round' opacity='.35'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 22px 18.7px repeat, #f6f3ee; color: #4a2f3a; font-family: var(--font-josefin, 'Josefin Sans'), system-ui, sans-serif; font-weight: 400;
+  padding: clamp(56px, 7vw, 104px) clamp(20px, 4vw, 58px) 0;
+  border-top: 1px solid rgb(74 47 58 / 0.1);
+}
+.bd-ft-top { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); gap: clamp(28px, 4vw, 64px); max-width: 1536px; margin: 0 auto; }
+.bd-ft-logo { display: inline-block; height: clamp(26px, 2.6vw, 36px); color: #4a2f3a; border-radius: 6px; }
+.bd-ft-brand p { margin-top: 18px; font-family: var(--font-newsreader, 'Newsreader'), Georgia, serif; font-style: italic; font-size: clamp(1.25rem, 1.8vw, 1.6rem); line-height: 1.2; max-width: 12em; }
+.bd-ft-col h3 { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.6; margin-bottom: 18px; }
+.bd-ft-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 1.0625rem; line-height: 1.3; }
+.bd-ft-col a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; padding-bottom: 2px; transition: background-size 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.bd-ft-col a:hover { background-size: 100% 1px; }
+.bd-ft-bot {
+  position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  max-width: 1536px; margin: clamp(48px, 6vw, 88px) auto 0; padding: 22px 0;
+  border-top: 1px solid rgb(74 47 58 / 0.14);
+  font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.bd-ft-bot nav { display: flex; gap: 22px; flex-wrap: wrap; }
+.bd-ft-bot a { opacity: 0.7; transition: opacity 0.2s; }
+.bd-ft-bot a:hover { opacity: 1; }
+.bd-ft-giant { display: block; color: rgb(74 47 58 / 0.07); margin: 0 0 -13% -1%; width: 102%; height: auto; aspect-ratio: 206 / 58; pointer-events: none; }
+@media (max-width: 860px) { .bd-ft-top { grid-template-columns: 1fr 1fr; } .bd-ft-brand { grid-column: 1 / -1; } }
+@media (max-width: 420px) { .bd-ft-bot { flex-direction: column; align-items: flex-start; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-bm, .bd-bm[data-show], .bd-bm.is-open, .bd-bm[data-show="0"]:not(.is-open) { transition: opacity 0.15s, visibility 0s; }
+  .bd-bm[data-show="0"]:not(.is-open) { transform: translate3d(-50%, 0, 0); }
+  .bd-card, .bd-bm.is-open .bd-card, .bd-bar, .bd-bm.is-open .bd-bar { transition: opacity 0.15s, visibility 0s; }
+  .bd-close, .bd-close.is-on { transform: translate3d(-50%, 0, 0); transition: opacity 0.15s, visibility 0s; }
+  .bd-arrow, .bd-ft-col a { transition: none; }
+}

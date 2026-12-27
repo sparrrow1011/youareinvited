@@ -5,6 +5,8 @@ const PUBLIC_PATHS = new Set([
   '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates',
 ]);
 
+const HOME_PAGE_FILE = '/loopwell.html';
+
 const PUBLIC_PREFIXES = ['/invite/', '/security/event/', '/templates/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
@@ -39,6 +41,17 @@ export function middleware(req: NextRequest) {
     res.cookies.delete('access_token');
     return addSecurityHeaders(res);
   };
+
+  // Homepage: signed-in users go to their dashboard; everyone else gets the
+  // bidden landing page (static file in public/, see public/loopwell.html).
+  if (pathname === '/') {
+    if (jwt && !hasExpiredJwt) {
+      return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
+    }
+    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_FILE}${search}`, req.url));
+    res.headers.set('Vary', 'Cookie');
+    return addSecurityHeaders(res);
+  }
 
   if (PUBLIC_PATHS.has(pathname) || isPublicAsset(pathname)) {
     return addSecurityHeaders(NextResponse.next());
