@@ -3,10 +3,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { eventService, authService, invitationService, Event, InvitationStats, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS } from '@/lib/api';
+import { eventService, authService, invitationService, Event, InvitationStats, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS, type Attention, type AttentionItem } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import VerificationBanner from '@/components/VerificationBanner';
+
+const ATTENTION_ICONS: Record<AttentionItem['kind'], string> = {
+  countdown: 'event_upcoming',
+  failed: 'error',
+  unsent: 'send',
+  unanswered: 'mark_chat_unread',
+};
+
+/** Link to the event page tab where the host deals with it. */
+const eventTabHref = (eventId: string, tab: string) => (
+  tab === 'home' ? `/events/${eventId}` : `/events/${eventId}?tab=${tab}`
+);
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard', active: true },
@@ -143,6 +155,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [events, setEvents] = useState<Event[]>([]);
   const [stats, setStats] = useState<InvitationStats | null>(null);
+  const [attention, setAttention] = useState<Attention | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -162,6 +175,8 @@ export default function DashboardPage() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
+    // Loaded on its own so a slow checklist never holds up the event list.
+    eventService.attention().then(setAttention).catch(console.error);
   }, []);
 
   useEffect(() => {
@@ -416,61 +431,46 @@ export default function DashboardPage() {
             <h2 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
               Welcome back, <span className="italic font-normal">{firstName}.</span>
             </h2>
-            <p className="text-sm sm:text-base text-on-surface-variant">Your digital gala is flourishing. Here is your overview.</p>
+            <p className="text-sm sm:text-base text-on-surface-variant">Here is what needs doing across your events.</p>
           </div>
 
-          {/* Stats bento */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 mb-12 lg:mb-16">
-            <div className="bg-white/70 backdrop-blur-xl p-6 rounded-3xl border border-white/40 shadow-sm relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 w-20 h-20 bg-brand/5 rounded-full blur-2xl group-hover:bg-brand/10 transition-colors" />
-              <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-4">Total Events</p>
-              <div className="flex items-end justify-between">
-                <span className="font-headline text-3xl font-bold">{loading ? '—' : events.length}</span>
-                <span className="text-brand text-xs font-bold flex items-center gap-1">
-                  <span className="material-symbols-outlined text-sm">event_note</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white/70 backdrop-blur-xl p-6 rounded-3xl border border-white/40 shadow-sm relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 w-20 h-20 bg-warm/5 rounded-full blur-2xl group-hover:bg-warm/10 transition-colors" />
-              <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-4">Total Guests</p>
-              <div className="flex items-end justify-between">
-                <span className="font-headline text-3xl font-bold">{loading ? '—' : (stats?.total_invitations ?? 0)}</span>
-                <span className="text-warm text-xs font-bold flex items-center gap-1">
-                  <span className="material-symbols-outlined text-sm">group</span>
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white/70 backdrop-blur-xl p-6 rounded-3xl border border-white/40 shadow-sm relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 w-20 h-20 bg-tertiary/5 rounded-full blur-2xl group-hover:bg-tertiary/10 transition-colors" />
-              <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-4">Check-in Rate</p>
-              <div className="flex items-end justify-between">
-                <span className="font-headline text-3xl font-bold">
-                  {loading ? '—' : `${Math.round(stats?.check_in_rate ?? 0)}%`}
-                </span>
-                <div className="h-1.5 w-16 bg-surface-container rounded-full mb-1">
-                  <div
-                    className="h-full bg-tertiary rounded-full transition-all"
-                    style={{ width: `${stats?.check_in_rate ?? 0}%` }}
-                  />
+          {/* Needs attention */}
+          {events.length > 0 && (
+            <div className="mb-12 lg:mb-16 rounded-3xl border border-white/40 bg-white/70 p-5 shadow-sm backdrop-blur-xl sm:p-6">
+              <h3 className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Needs attention</h3>
+              {!attention ? (
+                <div className="mt-4 space-y-2">
+                  {[0, 1].map((i) => <div key={i} className="h-12 animate-pulse rounded-2xl bg-surface-container" />)}
                 </div>
-              </div>
+              ) : attention.items.length === 0 ? (
+                <p className="mt-3 text-sm text-on-surface-variant">Nothing needs you right now. Upcoming events will show what to do here.</p>
+              ) : (
+                <ul className="mt-4 grid gap-2 md:grid-cols-2">
+                  {attention.items.map((item) => (
+                    <li key={`${item.event_id}-${item.kind}`}>
+                      <Link
+                        href={eventTabHref(item.event_id, item.tab)}
+                        className={`flex items-center gap-3 rounded-2xl px-4 py-3 transition-colors ${
+                          item.kind === 'failed'
+                            ? 'bg-secondary-container/40 text-on-secondary-container hover:bg-secondary-container/60'
+                            : 'bg-surface-container/70 text-on-surface hover:bg-surface-container-high'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[20px] text-brand" aria-hidden="true">{ATTENTION_ICONS[item.kind]}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium">{item.text}</span>
+                          {item.kind !== 'countdown' && (
+                            <span className="block truncate text-xs text-on-surface-variant">{item.event_name}</span>
+                          )}
+                        </span>
+                        <span className="material-symbols-outlined text-base text-on-surface-variant" aria-hidden="true">chevron_right</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-
-            <div className="bg-white/70 backdrop-blur-xl p-6 rounded-3xl border border-white/40 shadow-sm relative overflow-hidden group">
-              <div className="absolute -right-4 -top-4 w-20 h-20 bg-brand-container/30 rounded-full blur-2xl group-hover:bg-brand-container/40 transition-colors" />
-              <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-4">Checked In</p>
-              <div className="flex items-end justify-between">
-                <span className="font-headline text-3xl font-bold">{loading ? '—' : (stats?.checked_in ?? 0)}</span>
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 bg-brand rounded-full animate-pulse" />
-                  <span className="text-[10px] text-brand font-bold uppercase">Live</span>
-                </span>
-              </div>
-            </div>
-          </div>
+          )}
 
           <div className="space-y-12 lg:space-y-14">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -556,6 +556,7 @@ export default function DashboardPage() {
                 const status = getEventStatus(event.date);
                 const detailLine = getEventDetailLine(event);
                 const eventPills = getEventPills(event);
+                const summary = attention?.events.find((item) => item.id === event.id);
                 // Ushers only check guests in, so their events open the gate.
                 const eventHref = canManageEvent(event) ? `/events/${event.id}` : `/security/event/${event.id}`;
                 const sharedRole = event.my_role && event.my_role !== 'owner' ? event.my_role : null;
@@ -632,6 +633,23 @@ export default function DashboardPage() {
                         {event.description || 'Guest management, invitation design, and check-in flow are ready to customize from this event studio.'}
                       </p> */}
 
+                      {summary && summary.days_to_go >= 0 && (
+                        <div className="mb-5">
+                          <div className="flex items-center justify-between gap-3 text-xs">
+                            <span className="font-semibold text-on-surface">
+                              {summary.next_step ? `Next: ${summary.next_step.title}` : 'Ready'}
+                            </span>
+                            <span className="shrink-0 text-on-surface-variant">{summary.progress.done} of {summary.progress.total}</span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full rounded-full bg-surface-container" aria-hidden="true">
+                            <div
+                              className="h-full rounded-full bg-brand"
+                              style={{ width: `${summary.progress.total ? (summary.progress.done / summary.progress.total) * 100 : 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       <div className="mt-auto pt-6 border-t border-outline-variant/10">
                         <div className="flex flex-wrap gap-2">
                           {eventPills.map((pill) => (
@@ -672,78 +690,6 @@ export default function DashboardPage() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)] gap-8 lg:gap-10">
-              <div className="bg-surface-container-low rounded-[2rem] p-8 border border-white/40">
-                <div className="flex items-center justify-between mb-8">
-                  <h3 className="font-headline text-xl">{firstName}&apos;s Feed</h3>
-                  <span className="material-symbols-outlined text-tertiary">bolt</span>
-                </div>
-
-                <div className="space-y-8">
-                  <div className="flex gap-4 relative">
-                    <div className="absolute left-4 top-10 bottom-[-2rem] w-px bg-outline-variant/30" />
-                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 shadow-sm z-10">
-                      <span className="material-symbols-outlined text-sm text-brand" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                    </div>
-                    <div>
-                      <p className="text-sm text-on-surface font-medium">Events Active</p>
-                      <p className="text-xs text-on-surface-variant leading-relaxed">
-                        You have <span className="text-on-surface font-semibold">{events.length}</span> event{events.length !== 1 ? 's' : ''} running.
-                      </p>
-                      <span className="text-[10px] text-on-surface-variant/60 uppercase tracking-tighter mt-1 block">Just now</span>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-4 relative">
-                    <div className="absolute left-4 top-10 bottom-[-2rem] w-px bg-outline-variant/30" />
-                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 shadow-sm z-10">
-                      <span className="material-symbols-outlined text-sm text-warm" style={{ fontVariationSettings: "'FILL' 1" }}>group</span>
-                    </div>
-                    <div>
-                      <p className="text-sm text-on-surface font-medium">Guest Count</p>
-                      <p className="text-xs text-on-surface-variant leading-relaxed">
-                        {stats?.total_invitations ?? 0} total invitations across all events.
-                      </p>
-                      <span className="text-[10px] text-on-surface-variant/60 uppercase tracking-tighter mt-1 block">Today</span>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-4">
-                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 shadow-sm z-10">
-                      <span className="material-symbols-outlined text-sm text-tertiary" style={{ fontVariationSettings: "'FILL' 1" }}>qr_code_scanner</span>
-                    </div>
-                    <div>
-                      <p className="text-sm text-on-surface font-medium">Check-ins</p>
-                      <p className="text-xs text-on-surface-variant leading-relaxed">
-                        {stats?.checked_in ?? 0} checked in · {stats?.pending ?? 0} pending.
-                      </p>
-                      <span className="text-[10px] text-on-surface-variant/60 uppercase tracking-tighter mt-1 block">Live</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <div className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/40 p-6 sm:p-8 shadow-sm">
-                  <p className="text-[10px] uppercase tracking-widest font-bold text-on-surface-variant/60 mb-5">Quick Insights</p>
-                  <div className="space-y-4">
-                    <div className="bg-white/40 p-4 rounded-2xl flex items-center justify-between">
-                      <span className="text-xs font-medium">Total Guests</span>
-                      <span className="text-brand font-bold">{stats?.total_invitations ?? 0}</span>
-                    </div>
-                    <div className="bg-white/40 p-4 rounded-2xl flex items-center justify-between">
-                      <span className="text-xs font-medium">Checked In</span>
-                      <span className="text-tertiary font-bold">{stats?.checked_in ?? 0}</span>
-                    </div>
-                    <div className="bg-white/40 p-4 rounded-2xl flex items-center justify-between">
-                      <span className="text-xs font-medium">Check-in Rate</span>
-                      <span className="text-warm font-bold">{Math.round(stats?.check_in_rate ?? 0)}%</span>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-            </div>
           </div>
         </section>
       </main>

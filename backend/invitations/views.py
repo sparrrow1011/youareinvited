@@ -41,6 +41,7 @@ from . import messaging
 from . import members
 from . import reminders as reminder_logic
 from . import gate as gate_logic
+from . import checklist as checklist_logic
 from .plans import check_guest_limit, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -1392,6 +1393,29 @@ class EventViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+    # ── Event home checklist ───────────────────────────────────
+
+    @action(detail=True, methods=['get'])
+    def checklist(self, request, pk=None):
+        """GET /api/events/{id}/checklist/ — steps to a ready event, progress and the next step."""
+        return Response(checklist_logic.checklist(self.get_object()))
+
+    @action(detail=True, methods=['post'], url_path='checklist/skip')
+    def checklist_skip(self, request, pk=None):
+        """POST {key, skipped} — skip an optional checklist step, or bring it back."""
+        event = self.get_object()
+        try:
+            checklist_logic.set_skipped(event, request.data.get('key'), request.data.get('skipped', True) is not False)
+        except checklist_logic.SkipError as error:
+            return Response({'detail': str(error)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(checklist_logic.checklist(event))
+
+    @action(detail=False, methods=['get'])
+    def attention(self, request):
+        """GET /api/events/attention/ — for the dashboard: progress and next step for
+        each event the user runs, and what needs doing soon."""
+        return Response(checklist_logic.attention(access.managed_events(request.user)))
 
     @action(detail=True, methods=['get'])
     def members(self, request, pk=None):
