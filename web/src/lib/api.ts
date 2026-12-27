@@ -671,7 +671,10 @@ export const invitationService = {
   },
 
   // Bulk import from CSV
-  bulkImport: async (eventId: string, file: File): Promise<{ created: number; errors: string[]; pending_images: number }> => {
+  bulkImport: async (
+    eventId: string,
+    file: File,
+  ): Promise<{ created: number; errors: string[]; warnings?: string[]; pending_images: number }> => {
     const form = new FormData();
     form.append('event', eventId);
     form.append('file', file);
@@ -682,22 +685,45 @@ export const invitationService = {
   },
 
   // Bulk send WhatsApp messages
+  /** Paid events send automatically on `channel`; free events get wa.me links. */
   bulkSendWhatsApp: async (
     eventId: string,
-    invitationIds: string[]
+    invitationIds: string[],
+    channel?: SendChannel,
   ): Promise<{
     invitation_count: number;
     failed_count: number;
     link_preview: string;
     timestamp: string;
-    sent_via: 'twilio' | 'wa_me';
+    sent_via: 'termii' | 'twilio' | 'sms' | 'wa_me';
+    channel?: SendChannel;
     /** True when messages are being sent by a background job. */
     queued?: boolean;
   }> => {
     const response = await api.post('/invitations/bulk_send_whatsapp/', {
       event: eventId,
       invitation_ids: invitationIds,
+      ...(channel ? { channel } : {}),
     });
+    return response.data;
+  },
+};
+
+// ── Messaging (WhatsApp and SMS through Termii) ───────────────
+/** whatsapp_sms = WhatsApp first, SMS if WhatsApp fails. */
+export type SendChannel = 'whatsapp' | 'sms' | 'whatsapp_sms';
+
+export interface MessagingChannels {
+  whatsapp: boolean;
+  sms: boolean;
+  whatsapp_sms: boolean;
+  whatsapp_provider: 'termii' | 'twilio';
+}
+
+export const messagingService = {
+  /** Which channels automatic sending can use right now. */
+  getChannels: async (): Promise<MessagingChannels> => {
+    const response = await api.get('/messaging/channels/');
     return response.data;
   },
 };

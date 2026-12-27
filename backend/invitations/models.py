@@ -216,6 +216,7 @@ class Invitation(models.Model):
     rsvp_note = models.CharField(max_length=500, blank=True, default='')
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     whatsapp_sent_at = models.DateTimeField(null=True, blank=True)
+    sms_sent_at = models.DateTimeField(null=True, blank=True)
     images_generated = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -782,3 +783,43 @@ class EventInvite(models.Model):
         if self.expires_at <= timezone.now():
             return 'expired'
         return 'pending'
+
+
+class MessageLog(models.Model):
+    """One WhatsApp or SMS message sent to a guest, and what happened to it.
+
+    The provider's first answer only means "accepted"; delivery reports from
+    the provider's webhook update the status later. A WhatsApp message that
+    fails can trigger an SMS (fallback_text holds that SMS).
+    """
+
+    class Channel(models.TextChoices):
+        WHATSAPP = 'whatsapp', 'WhatsApp'
+        SMS = 'sms', 'SMS'
+
+    class Status(models.TextChoices):
+        SENT = 'sent', 'Sent'
+        DELIVERED = 'delivered', 'Delivered'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='messages')
+    invitation = models.ForeignKey(Invitation, on_delete=models.CASCADE, related_name='messages')
+    channel = models.CharField(max_length=10, choices=Channel.choices)
+    provider = models.CharField(max_length=20)
+    to = models.CharField(max_length=20)
+    provider_message_id = models.CharField(max_length=64, blank=True, default='', db_index=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SENT)
+    error = models.CharField(max_length=255, blank=True, default='')
+    # SMS to send if this WhatsApp message fails; cleared once used.
+    fallback_text = models.TextField(blank=True, default='')
+    fallback_sent = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['event', 'channel', 'status'])]
+
+    def __str__(self):
+        return f"{self.get_channel_display()} to {self.to}: {self.status}"

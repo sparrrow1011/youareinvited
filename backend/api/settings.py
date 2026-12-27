@@ -296,3 +296,20 @@ TASKS = {
 # dashboard is {BACKEND_URL}/api/payments/paystack/webhook/.
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
 PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')
+
+# Messaging. Termii sends both WhatsApp (approved templates) and SMS, billed in
+# naira. Each Termii account has its own base URL (shown on the dashboard).
+TERMII_API_KEY = config('TERMII_API_KEY', default='').strip()
+TERMII_BASE_URL = (config('TERMII_BASE_URL', default='').strip() or 'https://api.ng.termii.com').rstrip('/')
+TERMII_SENDER_ID = config('TERMII_SENDER_ID', default='').strip()  # 3-11 characters, approved by Termii
+# 'dnd' reaches numbers on Do Not Disturb (Termii must enable it); 'generic' doesn't.
+TERMII_SMS_ROUTE = (config('TERMII_SMS_ROUTE', default='').strip() or 'dnd')
+TERMII_WHATSAPP_DEVICE_ID = config('TERMII_WHATSAPP_DEVICE_ID', default='').strip()
+TERMII_WHATSAPP_TEMPLATE_ID = config('TERMII_WHATSAPP_TEMPLATE_ID', default='').strip()
+# Placeholder keys of the approved invitation template, in this order: guest
+# name, event name, invitation link (listed on Termii's Device Subscription page).
+TERMII_WHATSAPP_TEMPLATE_KEYS = (config('TERMII_WHATSAPP_TEMPLATE_KEYS', default='').strip() or 'name,event,link')
+# Secret Termii signs delivery reports with (X-Termii-Signature, HMAC-SHA512).
+TERMII_WEBHOOK_SECRET = config('TERMII_WEBHOOK_SECRET', default='').strip()
+# Which provider sends automatic WhatsApp messages: 'termii' or 'twilio'.
+WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()

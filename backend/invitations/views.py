@@ -35,12 +35,13 @@ from .serializers import (
     EventSerializer,
     SetSecurityPinSerializer,
 )
-from invitations.twilio_service import TwilioWhatsAppSender
 from . import tasks as jobs
 from . import billing
+from . import messaging
 from . import members
 from .plans import check_guest_limit, event_plan, shows_watermark
 from . import access
+from .phones import digits_only, try_normalize_phone
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +90,7 @@ def _generate_whatsapp_link(invitation: Invitation, event: Event) -> str:
 
     # Return wa.me link with phone number if available
     if invitation.phone_number:
-        # Remove any non-digit characters from phone number
-        phone = ''.join(filter(str.isdigit, invitation.phone_number))
-        return f"https://wa.me/{phone}?text={encoded_message}"
+        return f"https://wa.me/{digits_only(invitation.phone_number)}?text={encoded_message}"
     else:
         # Fallback to wa.me without phone number
         return f"https://wa.me/?text={encoded_message}"
@@ -648,14 +647,20 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
         created = 0
         errors = []
+        warnings = []
         for i, row in enumerate(rows, start=2):  # row 1 is header
             name = row.get('name', '')
             seat = row.get('seat_number', '')
             tag = row.get('tag', '')
-            phone_number = row.get('phone_number', '')
+            raw_phone = row.get('phone_number', '')
             if not name:
                 errors.append(f'Row {i}: name is required.')
                 continue
+            # Store +234…; a bad number shouldn't lose the guest, so import them without it.
+            phone_number = try_normalize_phone(raw_phone)
+            if phone_number is None:
+                warnings.append(f'Row {i}: "{raw_phone}" is not a valid phone number, so {name} was added without one.')
+                phone_number = ''
             try:
                 with transaction.atomic():
                     inv = Invitation(
@@ -690,6 +695,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         return Response({
             'created': created,
             'errors': errors,
+            'warnings': warnings,
             'pending_images': total_pending,
         }, status=status.HTTP_201_CREATED)
 
@@ -819,22 +825,26 @@ class InvitationViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['post'])
     def bulk_send_whatsapp(self, request):
         """
-        Bulk send WhatsApp invitation links to selected guests.
+        Send invitation links to selected guests.
 
-        - Pro accounts: Send via Twilio API (requires phone_number)
-        - Free accounts: Generate wa.me/ links (manual send)
+        - Paid events: sent automatically in a background job, by WhatsApp
+          (Termii template, or Twilio), SMS (Termii), or WhatsApp then SMS.
+        - Free events: wa.me links the host sends by hand.
 
         POST /api/invitations/bulk_send_whatsapp/
         Accepts:
           - event: event UUID (required)
           - invitation_ids: list of invitation UUIDs (required)
+          - channel: 'whatsapp', 'sms' or 'whatsapp_sms' (paid events; default
+            is the best one set up, preferring 'whatsapp_sms')
 
         Returns:
-          - invitation_count: number of invitations successfully processed
-          - failed_count: number of invitations that failed to send
-          - link_preview: example WhatsApp link (free) or Twilio SID (pro)
-          - timestamp: ISO datetime string of when bulk send was executed
-          - sent_via: 'twilio' (Pro accounts) or 'wa_me' (Free accounts)
+          - invitation_count: guests queued (paid) or links made (free)
+          - failed_count: guests skipped for a missing or invalid number
+          - link_preview: example wa.me link (free events)
+          - timestamp: ISO datetime string of when the send started
+          - sent_via: 'termii', 'twilio', 'sms' (paid) or 'wa_me' (free)
+          - channel, queued, job_id: paid events only
         """
         event_id = request.data.get('event')
         invitation_ids = request.data.get('invitation_ids', [])
@@ -850,8 +860,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Paid events (and account Pro) send through Twilio; free events get wa.me links.
-        send_via_twilio = event_plan(event).auto_send
+        # Paid events (and account Pro) send automatically; free events get wa.me links.
+        send_automatically = event_plan(event).auto_send
 
         # Fetch invitations for this event
         invitations = Invitation.objects.filter(
@@ -871,28 +881,38 @@ class InvitationViewSet(viewsets.ModelViewSet):
         preview_link = ''
         sent_via = 'wa_me'  # default
 
-        if send_via_twilio:
-            # Pro account: send through Twilio in a background job. Sending
-            # hundreds of messages one by one takes far longer than a web
-            # request is allowed to run.
-            sent_via = 'twilio'
-            try:
-                TwilioWhatsAppSender()
-            except ValueError as e:
+        if send_automatically:
+            # Paid events: send in a background job. Sending hundreds of
+            # messages one by one takes far longer than a web request may run.
+            channels = messaging.available_channels()
+            channel = request.data.get('channel') or next(
+                (c for c in (messaging.CHANNEL_WHATSAPP_THEN_SMS, messaging.CHANNEL_WHATSAPP, messaging.CHANNEL_SMS)
+                 if channels[c]),
+                messaging.CHANNEL_WHATSAPP_THEN_SMS,
+            )
+            if channel not in messaging.SEND_CHANNELS:
                 return Response(
-                    {'detail': f'Twilio not configured: {str(e)}'},
-                    status=status.HTTP_400_BAD_REQUEST
+                    {'detail': f'channel must be one of: {", ".join(messaging.SEND_CHANNELS)}.'},
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
+            if not channels[channel]:
+                return Response(
+                    {'detail': 'Automatic sending is not set up for this channel yet. Contact support.',
+                     'code': 'channel_unavailable', 'channels': channels},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            sent_via = 'sms' if channel == messaging.CHANNEL_SMS else channels['whatsapp_provider']
 
             invitation_list = list(invitations.only('id', 'phone_number'))
-            sendable_ids = [str(inv.id) for inv in invitation_list if inv.phone_number]
+            sendable_ids = [str(inv.id) for inv in invitation_list if try_normalize_phone(inv.phone_number)]
             failed_count = len(invitation_list) - len(sendable_ids)
 
             job_id = None
             if sendable_ids:
-                result = jobs.send_whatsapp_invitations.enqueue(
+                result = jobs.send_invitations.enqueue(
                     event_id=str(event.id),
                     invitation_ids=sendable_ids,
+                    channel=channel,
                     message_template=message_template,
                     batch_started_at=now.isoformat(),
                 )
@@ -904,6 +924,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
                 'link_preview': '',
                 'timestamp': now.isoformat(),
                 'sent_via': sent_via,
+                'channel': channel,
                 'queued': True,
                 'job_id': job_id,
             }, status=status.HTTP_202_ACCEPTED)
@@ -921,8 +942,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
                     # Generate wa.me link with phone number if available
                     if invitation.phone_number:
-                        phone = ''.join(filter(str.isdigit, invitation.phone_number))
-                        wa_link = f"https://wa.me/{phone}?text={encoded_message}"
+                        wa_link = f"https://wa.me/{digits_only(invitation.phone_number)}?text={encoded_message}"
                     else:
                         wa_link = f"https://wa.me/?text={encoded_message}"
 

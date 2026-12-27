@@ -18,7 +18,6 @@ from django_tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 
 from .models import Event, Invitation
 from .plans import shows_watermark
-from .twilio_service import TwilioWhatsAppSender
 
 logger = logging.getLogger(__name__)
 
@@ -177,6 +176,59 @@ def build_whatsapp_message(template: str, invitation) -> str:
 
 
 @task()
+def send_invitations(
+    *,
+    event_id: str,
+    invitation_ids: list[str],
+    channel: str,
+    message_template: str,
+    batch_started_at: str,
+) -> dict:
+    """
+    Send invitation links by WhatsApp, SMS, or WhatsApp then SMS, one guest at a time.
+
+    Each send is saved straight away, so a crash part-way through keeps the
+    record of messages that already went out. If the job is run again, guests
+    already sent to in this batch (on or after `batch_started_at`) are skipped,
+    so nobody gets the same message twice.
+    """
+    from .messaging import CHANNEL_SMS, send_invitation
+    from .models import MessageLog
+    from .phones import try_normalize_phone
+
+    started_at = parse_datetime(batch_started_at)
+    invitations = Invitation.objects.filter(
+        event_id=event_id,
+        id__in=invitation_ids,
+    ).select_related('event').order_by('created_at')
+
+    sent = failed = skipped = sms_fallbacks = 0
+    for invitation in invitations.iterator():
+        if not try_normalize_phone(invitation.phone_number):
+            failed += 1
+            continue
+        if started_at and MessageLog.objects.filter(
+            invitation=invitation, created_at__gte=started_at,
+        ).exclude(status=MessageLog.Status.FAILED).exists():
+            skipped += 1
+            continue
+
+        logs = send_invitation(invitation, channel, message_template)
+        if any(log.status != MessageLog.Status.FAILED for log in logs):
+            sent += 1
+        else:
+            failed += 1
+            logger.error(
+                'Invitation %s could not be sent: %s', invitation.id,
+                '; '.join(log.error for log in logs) or 'no message sent',
+            )
+        if channel != CHANNEL_SMS and any(log.channel == MessageLog.Channel.SMS for log in logs):
+            sms_fallbacks += 1
+
+    return {'sent': sent, 'failed': failed, 'skipped': skipped, 'sms_fallbacks': sms_fallbacks}
+
+
+@task()
 def send_whatsapp_invitations(
     *,
     event_id: str,
@@ -184,40 +236,24 @@ def send_whatsapp_invitations(
     message_template: str,
     batch_started_at: str,
 ) -> dict:
-    """
-    Send invitation links over WhatsApp (Twilio), one message per guest.
-
-    Each successful send is saved straight away, so a crash part-way through
-    keeps the record of messages that already went out. If the job is run
-    again, guests already sent to in this batch (whatsapp_sent_at on or after
-    `batch_started_at`) are skipped, so nobody gets the same message twice.
-    """
-    started_at = parse_datetime(batch_started_at)
-    sender = TwilioWhatsAppSender()
-
-    invitations = Invitation.objects.filter(
+    """Jobs queued before SMS support used this name; they send by WhatsApp only."""
+    return send_invitations.call(
         event_id=event_id,
-        id__in=invitation_ids,
-    ).select_related('event').order_by('created_at')
+        invitation_ids=invitation_ids,
+        channel='whatsapp',
+        message_template=message_template,
+        batch_started_at=batch_started_at,
+    )
 
-    sent = failed = skipped = 0
-    for invitation in invitations.iterator():
-        if not invitation.phone_number:
-            failed += 1
-            continue
-        if invitation.whatsapp_sent_at and started_at and invitation.whatsapp_sent_at >= started_at:
-            skipped += 1
-            continue
 
-        ok, response = sender.send_whatsapp_message(
-            invitation.phone_number,
-            build_whatsapp_message(message_template, invitation),
-        )
-        if ok:
-            Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
-            sent += 1
-        else:
-            failed += 1
-            logger.error('WhatsApp send failed for invitation %s: %s', invitation.id, response.get('error'))
+@task()
+def send_fallback_sms(*, message_log_id: str) -> dict:
+    """Send the SMS for a WhatsApp message that Termii reported as failed."""
+    from .messaging import send_fallback_sms as send
+    from .models import MessageLog
 
-    return {'sent': sent, 'failed': failed, 'skipped': skipped}
+    log = MessageLog.objects.select_related('invitation__event').filter(pk=message_log_id).first()
+    if log is None:
+        return {'sent': False, 'reason': 'message not found'}
+    sms = send(log)
+    return {'sent': bool(sms and sms.status != MessageLog.Status.FAILED)}

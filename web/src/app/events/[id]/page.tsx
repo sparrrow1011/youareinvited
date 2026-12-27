@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { isAxiosError } from 'axios';
-import { eventService, invitationService, authService, billingService, isGuestLimitError, api, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
+import { eventService, invitationService, authService, billingService, isGuestLimitError, api, type SendChannel, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import ZoneEditor, { Zones } from '@/components/ZoneEditor';
@@ -92,6 +92,7 @@ export default function EventPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ name: '', seat_number: '', tag: '', phone_number: '' });
+  const [guestFormError, setGuestFormError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewingInvitation, setPreviewingInvitation] = useState<Pick<Invitation, 'id' | 'name'> | null>(null);
   const [error, setError] = useState('');
@@ -102,7 +103,7 @@ export default function EventPage() {
   const [csvPreview, setCsvPreview] = useState<{ name: string; seat_number: string; tag: string }[]>([]);
   const [csvRowCount, setCsvRowCount] = useState(0);
   const [csvImporting, setCsvImporting] = useState(false);
-  const [csvResult, setCsvResult] = useState<{ created: number; errors: string[] } | null>(null);
+  const [csvResult, setCsvResult] = useState<{ created: number; errors: string[]; warnings?: string[] } | null>(null);
   const [generatingImages, setGeneratingImages] = useState(false);
   const [imageProgress, setImageProgress] = useState({ done: 0, total: 0 });
   const [imageFailures, setImageFailures] = useState(0);
@@ -436,6 +437,7 @@ export default function EventPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingGuest(true);
+    setGuestFormError(null);
     try {
       if (editingId) {
         await invitationService.update(editingId, formData);
@@ -451,7 +453,10 @@ export default function EventPage() {
         setShowForm(false);
         return;
       }
-      setError('Failed to save invitation.');
+      const phoneError = isAxiosError(err)
+        ? (err.response?.data as { phone_number?: string[] } | undefined)?.phone_number?.[0]
+        : undefined;
+      setGuestFormError(phoneError ?? 'Could not save this guest. Try again.');
     } finally {
       setSavingGuest(false);
     }
@@ -505,7 +510,7 @@ export default function EventPage() {
     }
   };
 
-  const handleBulkSendWhatsApp = async () => {
+  const handleBulkSendWhatsApp = async (channel?: SendChannel) => {
     if (!event || selectedInvitationIds.size === 0) {
       throw new Error('No event or invitations selected');
     }
@@ -514,7 +519,8 @@ export default function EventPage() {
     try {
       const result = await invitationService.bulkSendWhatsApp(
         event.id,
-        Array.from(selectedInvitationIds)
+        Array.from(selectedInvitationIds),
+        channel,
       );
       // Close modal after 2 seconds and reload data
       setTimeout(() => {
@@ -524,8 +530,10 @@ export default function EventPage() {
       }, 2000);
       return {
         invitation_count: result.invitation_count,
+        failed_count: result.failed_count,
         link_preview: result.link_preview,
         queued: result.queued,
+        channel: result.channel,
       };
     } catch (err) {
       throw err;
@@ -798,6 +806,7 @@ export default function EventPage() {
   const openAddForm = () => {
     setEditingId(null);
     setFormData({ name: '', seat_number: '', tag: '', phone_number: '' });
+    setGuestFormError(null);
     setShowForm(true);
   };
 
@@ -809,6 +818,7 @@ export default function EventPage() {
       tag: inv.tag ?? '',
       phone_number: inv.phone_number ?? '',
     });
+    setGuestFormError(null);
     setShowForm(true);
   };
 
@@ -1180,7 +1190,7 @@ export default function EventPage() {
             { label: 'Full Name', key: 'name', placeholder: 'e.g. Sarah Al-Rashid', required: true, type: 'text' },
             { label: 'Seat Number', key: 'seat_number', placeholder: 'e.g. A-12', required: false, type: 'text' },
             { label: 'Tag', key: 'tag', placeholder: 'e.g. VIP, Family, Friend', required: false, type: 'text' },
-            { label: 'Phone Number', key: 'phone_number', placeholder: 'e.g. 8060681740', required: false, type: 'tel' },
+            { label: 'Phone Number', key: 'phone_number', placeholder: 'e.g. 0803 123 4567', required: false, type: 'tel' },
           ].map(({ label, key, placeholder, required, type }) => (
             <FormField key={key} id={`guest-${key}`} label={label} required={required}>
               {(fieldProps) => (
@@ -1197,6 +1207,9 @@ export default function EventPage() {
               )}
             </FormField>
           ))}
+          {guestFormError && (
+            <p className="text-sm text-tertiary" role="alert">{guestFormError}</p>
+          )}
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="submit"
@@ -1283,6 +1296,12 @@ export default function EventPage() {
             {csvResult.errors.length > 0 && (
               <div className="p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container space-y-1" role="alert" aria-live="assertive">
                 {csvResult.errors.map((e, i) => <p key={i}>{e}</p>)}
+              </div>
+            )}
+
+            {(csvResult.warnings?.length ?? 0) > 0 && (
+              <div className="p-4 bg-surface-container rounded-2xl text-sm text-on-surface-variant space-y-1" role="status">
+                {csvResult.warnings?.map((w, i) => <p key={i}>{w}</p>)}
               </div>
             )}
 
@@ -1418,6 +1437,7 @@ export default function EventPage() {
       <BulkWhatsAppModal
         isOpen={showBulkWhatsAppModal}
         selectedInvitations={selectedInvitations}
+        automatic={Boolean(event?.plan?.auto_send)}
         onConfirm={handleBulkSendWhatsApp}
         onCancel={() => setShowBulkWhatsAppModal(false)}
       />

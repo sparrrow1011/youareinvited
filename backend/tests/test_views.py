@@ -521,7 +521,7 @@ def test_bulk_import_accepts_optional_phone_number(auth_client, user, monkeypatc
     assert response.status_code == 201
     assert response.data["created"] == 2
     assert response.data["errors"] == []
-    assert Invitation.objects.get(event=event, name="Brother Musa").phone_number == "8060681740"
+    assert Invitation.objects.get(event=event, name="Brother Musa").phone_number == "+2348060681740"
 
 
 @pytest.mark.django_db
