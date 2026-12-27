@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Noto_Serif, Manrope, Newsreader, Josefin_Sans } from 'next/font/google';
+import { Noto_Serif, Manrope, Newsreader, Josefin_Sans } from 'next/font/google';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { DialogProvider } from '@/components/DialogProvider';
 import {
@@ -13,8 +13,6 @@ import {
 } from '@/lib/seo';
 import PageTransitions from '@/components/bidden/PageTransitions';
 import './globals.css';
-
-const inter = Inter({ subsets: ['latin'] });
 
 const notoSerif = Noto_Serif({
   subsets: ['latin'],
@@ -116,7 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className={`${inter.className} ${notoSerif.variable} ${manrope.variable} ${newsreader.variable} ${josefin.variable}`}>
+      <body className={`${notoSerif.variable} ${manrope.variable} ${newsreader.variable} ${josefin.variable} font-body bg-lp-background text-on-lp-background`}>
         <PageTransitions />
         <GoogleAuthProvider>
           <DialogProvider>

@@ -2,7 +2,9 @@
 const BACKEND_URL =
   process.env.BACKEND_URL ||
   process.env.NEXT_PUBLIC_BACKEND_URL ||
-  'https://backend.v0.youare-invited.com';
+  (process.env.NODE_ENV === 'development'
+    ? 'http://127.0.0.1:8000'
+    : 'https://backend.v0.youare-invited.com');
 
 const nextConfig = {
   // Prevent Next.js from issuing 308 redirects to strip trailing slashes.

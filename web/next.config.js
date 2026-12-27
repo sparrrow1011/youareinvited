@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const BACKEND_URL =
-  process.env.BACKEND_URL || 'https://backend.v0.youare-invited.com';
+  process.env.BACKEND_URL ||
+  (process.env.NODE_ENV === 'development'
+    ? 'http://127.0.0.1:8000'
+    : 'https://backend.v0.youare-invited.com');
 
 const nextConfig = {
   skipTrailingSlashRedirect: true,
@@ -40,6 +43,11 @@ const nextConfig = {
       {
         source: '/admin',
         destination: '/dashboard',
+        permanent: true,
+      },
+      {
+        source: '/loopwell',
+        destination: '/',
         permanent: true,
       },
     ];
