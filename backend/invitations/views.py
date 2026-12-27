@@ -16,6 +16,7 @@ from django.http import HttpResponse
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
+from .permissions import EventRolePermission
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from django.contrib.auth.hashers import make_password, check_password
@@ -37,7 +38,9 @@ from .serializers import (
 from invitations.twilio_service import TwilioWhatsAppSender
 from . import tasks as jobs
 from . import billing
+from . import members
 from .plans import check_guest_limit, event_plan, shows_watermark
+from . import access
 
 logger = logging.getLogger(__name__)
 
@@ -108,10 +111,10 @@ def _normalise_csv_row(row: dict) -> dict[str, str]:
 
 def _build_invitation_analytics(user):
     events = list(
-        Event.objects.filter(owner=user).order_by('-date', '-created_at')
+        access.managed_events(user).order_by('-date', '-created_at')
     )
     invitations = list(
-        Invitation.objects.filter(event__owner=user)
+        Invitation.objects.filter(event__in=access.managed_events(user))
         .select_related('event')
         .order_by('created_at')
     )
@@ -250,7 +253,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         if self.action in ('admin_undo_check_in', 'regenerate_images'):
             return Invitation.objects.all().select_related('event__owner__profile')
         queryset = Invitation.objects.filter(
-            event__owner=self.request.user
+            event__in=access.managed_events(self.request.user)
         ).select_related('event__owner__profile').order_by('-created_at')
 
         event_id = self.request.query_params.get('event')
@@ -324,7 +327,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         if event_id:
             event_queryset = Invitation.objects.filter(
                 event_id=event_id,
-                event__owner=request.user,
+                event__in=access.managed_events(request.user),
             )
             total = event_queryset.count()
             checked_in = event_queryset.filter(checked_in=True).count()
@@ -437,8 +440,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
     def check_in(self, request, pk=None):
         """
         Check in a guest. Requires either a valid X-Security-Token header
-        (scoped to the invitation's event) or an authenticated organizer who
-        owns the event. Once checked in, cannot be undone by the guest.
+        (scoped to the invitation's event) or a signed-in user with any role
+        on the event (owner, co-host, planner or usher). Once checked in, cannot be undone by the guest.
         Only admin can undo via the admin panel.
         """
         invitation = get_object_or_404(Invitation, pk=pk)
@@ -456,7 +459,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             # organizer_id is included in the token payload for audit purposes
             # but is not enforced here — event_id scope is the security boundary
         elif request.user and request.user.is_authenticated:
-            if invitation.event.owner != request.user:
+            if not access.can_check_in(invitation.event, request.user):
                 return Response({'detail': 'Not your event.'}, status=status.HTTP_403_FORBIDDEN)
         else:
             return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
@@ -533,7 +536,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             batch_size = 10
 
         try:
-            event = Event.objects.get(pk=event_id, owner=request.user)
+            event = access.managed_events(request.user).get(pk=event_id)
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -584,7 +587,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'invitation_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            event = Event.objects.get(pk=event_id, owner=request.user)
+            event = access.managed_events(request.user).get(pk=event_id)
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -620,7 +623,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             )
 
         try:
-            event = Event.objects.get(pk=event_id, owner=request.user)
+            event = access.managed_events(request.user).get(pk=event_id)
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -696,7 +699,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         Get invitation statistics.
         """
         try:
-            qs = Invitation.objects.filter(event__owner=request.user)
+            qs = Invitation.objects.filter(event__in=access.managed_events(request.user))
             total = qs.count()
             checked_in = qs.filter(checked_in=True).count()
         except (OperationalError, ProgrammingError):
@@ -843,7 +846,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             )
 
         try:
-            event = Event.objects.get(pk=event_id, owner=request.user)
+            event = access.managed_events(request.user).get(pk=event_id)
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -945,10 +948,14 @@ class EventViewSet(viewsets.ModelViewSet):
     serializer_class = EventSerializer
 
     def get_queryset(self):
+        # Every event the user has a role on; EventRolePermission decides what
+        # each role may do, and team actions check roles themselves.
+        user = self.request.user
         return (
-            Event.objects.filter(owner=self.request.user)
+            access.with_roles(access.events_for(user), user)
             .select_related('owner__profile', 'plan_tier')
             .prefetch_related('schedule_items', 'gift_links')
+            .order_by('-date', '-created_at')
         )
 
     def perform_create(self, serializer):
@@ -968,7 +975,7 @@ class EventViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('public_info', 'verify_security_pin', 'photos', 'security_guests'):
             return []
-        return [IsAuthenticated()]
+        return [EventRolePermission()]
 
     def create(self, request, *args, **kwargs):
         if any(request.FILES.get(field) for field in ('background_image', 'theme_hero_image', 'theme_secondary_image')):
@@ -1033,21 +1040,38 @@ class EventViewSet(viewsets.ModelViewSet):
         )
         return Response({'token': token})
 
-    @action(detail=True, methods=['get'], url_path='security-guests', permission_classes=[], authentication_classes=[])
+    @action(detail=True, methods=['post'])
+    def gate_token(self, request, pk=None):
+        """POST /api/events/{id}/gate_token/ — the gate token the PIN would give,
+        for anyone signed in with a role on the event (ushers need no PIN)."""
+        event = self.get_object()  # EventRolePermission: any role
+        token = signing.dumps(
+            {'event_id': str(event.id), 'organizer_id': event.owner_id, 'user_id': request.user.id},
+            salt='security-checkin',
+        )
+        return Response({'token': token})
+
+    @action(detail=True, methods=['get'], url_path='security-guests', permission_classes=[])
     def security_guests(self, request, pk=None):
+        """Gate guest list. Open to the shared PIN link (X-Security-Token) and to
+        anyone signed in with a role on the event, ushers included."""
         token = request.headers.get('X-Security-Token')
-        if not token:
+        if token:
+            try:
+                payload = signing.loads(token, salt='security-checkin', max_age=SECURITY_TOKEN_MAX_AGE)
+            except signing.SignatureExpired:
+                return Response({'detail': 'Security session expired. Please re-enter PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
+            except signing.BadSignature:
+                return Response({'detail': 'Invalid security token.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+            if str(payload['event_id']) != str(pk):
+                return Response({'detail': 'Token scoped to wrong event.'}, status=status.HTTP_403_FORBIDDEN)
+        elif request.user and request.user.is_authenticated:
+            event = get_object_or_404(Event, pk=pk)
+            if not access.can_check_in(event, request.user):
+                return Response({'detail': 'Not your event.'}, status=status.HTTP_403_FORBIDDEN)
+        else:
             return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        try:
-            payload = signing.loads(token, salt='security-checkin', max_age=SECURITY_TOKEN_MAX_AGE)
-        except signing.SignatureExpired:
-            return Response({'detail': 'Security session expired. Please re-enter PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
-        except signing.BadSignature:
-            return Response({'detail': 'Invalid security token.'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        if str(payload['event_id']) != str(pk):
-            return Response({'detail': 'Token scoped to wrong event.'}, status=status.HTTP_403_FORBIDDEN)
 
         queryset = Invitation.objects.filter(event_id=pk).order_by('name')
         search = request.query_params.get('search', '').strip()
@@ -1110,11 +1134,9 @@ class EventViewSet(viewsets.ModelViewSet):
         """
         event = get_object_or_404(Event, pk=pk)
 
-        # Owners may list photos using their JWT without an invitation param.
-        is_owner = (
-            request.user.is_authenticated
-            and event.owner_id == request.user.id
-        )
+        # Hosts (owner, co-host, planner) may list photos with their JWT
+        # without an invitation param.
+        is_owner = access.can_manage(event, request.user)
 
         # Non-owners (guests) cannot access if gallery feature is disabled.
         # Owners always have access so they can see their upgrade state.
@@ -1217,8 +1239,8 @@ class EventViewSet(viewsets.ModelViewSet):
         url_path=r'photos/(?P<photo_id>[^/.]+)',
     )
     def delete_photo(self, request, pk=None, photo_id=None):
-        """DELETE /api/events/{id}/photos/{photo_id}/ — owner only."""
-        event = self.get_object()  # raises 404 if not owner (queryset is scoped)
+        """DELETE /api/events/{id}/photos/{photo_id}/ — hosts only."""
+        event = self.get_object()  # EventRolePermission: owner, co-host or planner
         photo = get_object_or_404(EventPhoto, pk=photo_id, event=event)
         photo.image.delete(save=False)
         photo.delete()
@@ -1268,6 +1290,26 @@ class EventViewSet(viewsets.ModelViewSet):
         buf.seek(0)
         return HttpResponse(buf.read(), content_type='image/png')
 
+    @action(detail=True, methods=['get'])
+    def members(self, request, pk=None):
+        """GET /api/events/{id}/members/ — owner, team members and open invite links."""
+        return members.team(request, self.get_object())
+
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'members/(?P<member_id>\d+)')
+    def member_detail(self, request, pk=None, member_id=None):
+        """PATCH changes a member's role; DELETE removes a member (or lets them leave)."""
+        return members.change_member(request, self.get_object(), member_id)
+
+    @action(detail=True, methods=['post'])
+    def invites(self, request, pk=None):
+        """POST /api/events/{id}/invites/ {role, label} — create a team invite link (owner only)."""
+        return members.create_invite(request, self.get_object())
+
+    @action(detail=True, methods=['delete'], url_path=r'invites/(?P<invite_id>[0-9a-f-]+)')
+    def revoke_invite(self, request, pk=None, invite_id=None):
+        """DELETE /api/events/{id}/invites/{invite_id}/ — cancel an unused invite link."""
+        return members.revoke_invite(request, self.get_object(), invite_id)
+
     @action(detail=True, methods=['post'])
     def checkout(self, request, pk=None):
         """POST /api/events/{id}/checkout/ {tier} — start a Paystack checkout to upgrade this event."""
@@ -1275,7 +1317,7 @@ class EventViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'])
     def set_security_pin(self, request, pk=None):
-        event = self.get_object()  # uses scoped queryset (owner=request.user)
+        event = self.get_object()  # hosts only (EventRolePermission)
         serializer = SetSecurityPinSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

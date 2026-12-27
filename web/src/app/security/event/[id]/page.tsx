@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { buildApiUrl, resolveMediaUrl } from '@/lib/api';
+import { getToken } from '@/lib/auth';
+import { isExpiredJwt } from '@/lib/jwt';
 
 type PublicEventInfo = {
   name: string;
@@ -22,12 +24,58 @@ export default function SecurityPinPage() {
   const [error, setError] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState(false);
 
-  // If a token is already saved, skip PIN entry and go straight to check-in
+  const [checkingAccount, setCheckingAccount] = useState(true);
+
+  const startGateSession = async (token: string) => {
+    // Store token in localStorage so the session persists across browser restarts
+    localStorage.setItem(`security_token_${eventId}`, token);
+
+    // Set httpOnly cookie via Next.js API route (for middleware gating only)
+    await fetch('/api/auth/security/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId, token }),
+    });
+
+    router.push(`/security/event/${eventId}/checkin`);
+  };
+
+  // If a token is already saved, skip PIN entry and go straight to check-in.
+  // Signed-in team members (ushers included) get a gate token without a PIN.
   useEffect(() => {
     const stored = localStorage.getItem(`security_token_${eventId}`);
     if (stored) {
       router.replace(`/security/event/${eventId}/checkin`);
+      return;
     }
+    const jwt = getToken();
+    if (!jwt || isExpiredJwt(jwt)) {
+      setCheckingAccount(false);
+      return;
+    }
+    let cancelled = false;
+    // Plain fetch: a 404 here just means "not on this event's team", so show the PIN form.
+    fetch(buildApiUrl(`/events/${eventId}/gate_token/`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${jwt}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(async (data) => {
+        if (cancelled) return;
+        if (data?.token) {
+          await startGateSession(data.token);
+        } else {
+          setCheckingAccount(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCheckingAccount(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // startGateSession only depends on eventId and router.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, router]);
 
   useEffect(() => {
@@ -63,18 +111,7 @@ export default function SecurityPinPage() {
       }
 
       const { token } = await res.json();
-
-      // Store token in localStorage so the session persists across browser restarts
-      localStorage.setItem(`security_token_${eventId}`, token);
-
-      // Set httpOnly cookie via Next.js API route (for middleware gating only)
-      await fetch('/api/auth/security/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventId, token }),
-      });
-
-      router.push(`/security/event/${eventId}/checkin`);
+      await startGateSession(token);
     } catch {
       setError('Network error. Please check your connection.');
     } finally {
@@ -100,6 +137,15 @@ export default function SecurityPinPage() {
           <h1 className="font-headline text-2xl text-on-lp-background mb-2">Event Not Found</h1>
           <p className="text-on-surface-variant text-sm">This event doesn&apos;t exist or the link is invalid.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (checkingAccount) {
+    return (
+      <div className="min-h-screen bg-lp-background flex items-center justify-center px-4 sm:px-6">
+        <Aurora />
+        <p className="text-on-surface-variant text-sm" role="status">Opening the gate…</p>
       </div>
     );
   }

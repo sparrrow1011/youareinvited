@@ -197,6 +197,15 @@ class InvitationCreateSerializer(serializers.ModelSerializer):
             'phone_number': {'required': False, 'allow_blank': True, 'allow_null': True},
         }
 
+    def validate_event(self, event):
+        # Without this, any signed-in user could add guests to someone else's event.
+        from . import access  # avoids a circular import
+
+        request = self.context.get('request')
+        if event is None or request is None or not access.can_manage(event, request.user):
+            raise serializers.ValidationError('Event not found.')
+        return event
+
 
 class CheckInSerializer(serializers.Serializer):
     checked_in = serializers.BooleanField(read_only=True)
@@ -253,6 +262,8 @@ def effective_features(event) -> dict:
 class EventSerializer(serializers.ModelSerializer):
     has_security_pin = serializers.SerializerMethodField()
     plan = serializers.SerializerMethodField()
+    my_role = serializers.SerializerMethodField()
+    owner_name = serializers.SerializerMethodField()
     schedule_items = EventScheduleItemSerializer(many=True, required=False)
     gift_links = EventGiftLinkSerializer(many=True, required=False)
     # ImageFields use default writes for uploads; to_representation converts
@@ -268,13 +279,24 @@ class EventSerializer(serializers.ModelSerializer):
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items',
-            'gift_links', 'features', 'plan',
+            'gift_links', 'features', 'plan', 'my_role', 'owner_name',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features']
 
     def get_has_security_pin(self, obj):
         return obj.security_pin is not None
+
+    def get_my_role(self, obj):
+        """The requesting user's role: owner, co_host, planner or usher."""
+        from .access import role_for  # avoids a circular import
+
+        request = self.context.get('request')
+        return role_for(obj, request.user) if request else None
+
+    def get_owner_name(self, obj):
+        owner = obj.owner
+        return (owner.get_full_name().strip() or owner.email or owner.username) if owner else ''
 
     def get_plan(self, obj):
         from .plans import plan_summary  # avoids a circular import

@@ -7,7 +7,8 @@ const PUBLIC_PATHS = new Set([
 
 const HOME_PAGE_FILE = '/loopwell.html';
 
-const PUBLIC_PREFIXES = ['/invite/', '/security/event/', '/templates/'];
+// /join/ shows what a team invite is for before sign-in; accepting needs an account.
+const PUBLIC_PREFIXES = ['/invite/', '/security/event/', '/templates/', '/join/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,

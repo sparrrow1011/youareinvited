@@ -699,3 +699,86 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.reference} {self.status} ₦{self.amount_kobo // 100:,}"
+
+
+INVITE_LINK_DAYS = 7
+
+
+class EventRole(models.TextChoices):
+    """What a person can do on an event. The owner is Event.owner, not a member row."""
+
+    OWNER = 'owner', 'Owner'
+    CO_HOST = 'co_host', 'Co-host'
+    PLANNER = 'planner', 'Planner'
+    USHER = 'usher', 'Usher'
+
+
+# Roles that can be given to someone else through an invite link.
+MEMBER_ROLES = [EventRole.CO_HOST, EventRole.PLANNER, EventRole.USHER]
+MEMBER_ROLE_CHOICES = [(role.value, role.label) for role in MEMBER_ROLES]
+
+
+class EventMember(models.Model):
+    """A person other than the owner who helps run an event."""
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='event_memberships')
+    role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
+    added_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['event', 'user'], name='unique_event_member'),
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.get_role_display()} of {self.event.name}"
+
+
+def _invite_token():
+    import secrets
+
+    return secrets.token_urlsafe(24)
+
+
+def _invite_expiry():
+    return timezone.now() + timezone.timedelta(days=INVITE_LINK_DAYS)
+
+
+class EventInvite(models.Model):
+    """A single-use link that adds whoever opens it to an event with a role."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='member_invites')
+    token = models.CharField(max_length=64, unique=True, default=_invite_token, editable=False)
+    role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
+    # Who the owner meant it for, so they can tell links apart ("Aunty Bisi").
+    label = models.CharField(max_length=100, blank=True, default='')
+    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(default=_invite_expiry)
+    accepted_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.get_role_display()} invite for {self.event.name}"
+
+    @property
+    def status(self) -> str:
+        if self.accepted_at:
+            return 'accepted'
+        if self.revoked_at:
+            return 'revoked'
+        if self.expires_at <= timezone.now():
+            return 'expired'
+        return 'pending'
