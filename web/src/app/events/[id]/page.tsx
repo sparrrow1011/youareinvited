@@ -1036,6 +1036,15 @@ export default function EventPage() {
           <div className="mb-8 lg:mb-10">
             <div className="flex flex-col gap-4">
               <div>
+                {event?.celebration && (
+                  <Link
+                    href={`/celebrations/${event.celebration.id}`}
+                    className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand/15"
+                  >
+                    <span className="material-symbols-outlined text-sm" aria-hidden="true">celebration</span>
+                    Part of {event.celebration.name}
+                  </Link>
+                )}
                 <h1 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
                   {event?.name}
                 </h1>

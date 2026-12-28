@@ -1000,7 +1000,7 @@ class EventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return (
             access.with_roles(access.events_for(user), user)
-            .select_related('owner__profile', 'plan_tier')
+            .select_related('owner__profile', 'plan_tier', 'celebration')
             .prefetch_related('schedule_items', 'gift_links')
             .order_by('-date', '-created_at')
         )

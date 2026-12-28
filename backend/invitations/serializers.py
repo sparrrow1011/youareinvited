@@ -295,6 +295,7 @@ class EventSerializer(serializers.ModelSerializer):
     plan = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
     owner_name = serializers.SerializerMethodField()
+    celebration = serializers.SerializerMethodField()
     schedule_items = EventScheduleItemSerializer(many=True, required=False)
     gift_links = EventGiftLinkSerializer(many=True, required=False)
     # ImageFields use default writes for uploads; to_representation converts
@@ -311,7 +312,7 @@ class EventSerializer(serializers.ModelSerializer):
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
-            'guest_consent_at',
+            'guest_consent_at', 'celebration',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']
@@ -326,6 +327,10 @@ class EventSerializer(serializers.ModelSerializer):
         if len(tag) > 59:
             raise serializers.ValidationError('Keep the hashtag under 60 characters.')
         return f'#{tag}'
+
+    def get_celebration(self, obj):
+        celebration = obj.celebration
+        return {'id': str(celebration.id), 'name': celebration.name} if celebration else None
 
     def get_has_security_pin(self, obj):
         return obj.security_pin is not None

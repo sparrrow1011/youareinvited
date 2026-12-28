@@ -9,10 +9,12 @@ const HOME_PAGE_FILE = '/loopwell.html';
 
 // /join/ shows what a team invite is for before sign-in; accepting needs an account.
 // /invitation/ is the old guest link; it redirects to /invite/.
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/'];
+// /c/ is a celebration guest's own page (all their events in one link).
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
+  /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {

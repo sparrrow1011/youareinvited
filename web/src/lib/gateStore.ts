@@ -8,6 +8,8 @@
 
 export interface GateGuest {
   id: string;
+  /** Set for celebration guests: their one QR code (for every event in the celebration) holds this id. */
+  celebration_guest_id?: string | null;
   name: string;
   seat_number: string;
   table_number: string;
@@ -154,7 +156,9 @@ export const searchGuests = (guests: GateGuest[], query: string, limit = 50): Ga
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** The invitation id in a scanned QR code or a pasted link, if there is one. */
+/** The invitation id in a scanned QR code or a pasted link, if there is one.
+ *  A celebration guest's QR (/c/<guest id>) returns the guest id; the gate maps it
+ *  to that guest's invitation for this event. */
 export const extractInvitationId = (value: string): string | null => {
   const trimmed = value.trim();
   if (UUID_PATTERN.test(trimmed)) return trimmed;
@@ -162,7 +166,7 @@ export const extractInvitationId = (value: string): string | null => {
     const parsed = new URL(trimmed);
     const fromQuery = parsed.searchParams.get('invitation');
     if (fromQuery && UUID_PATTERN.test(fromQuery)) return fromQuery;
-    const fromPath = parsed.pathname.match(/\/(?:invitation|invite)\/([0-9a-f-]{36})/i);
+    const fromPath = parsed.pathname.match(/\/(?:invitation|invite|c)\/([0-9a-f-]{36})/i);
     if (fromPath && UUID_PATTERN.test(fromPath[1])) return fromPath[1];
   } catch {
     return null;

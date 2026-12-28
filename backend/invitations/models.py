@@ -134,6 +134,52 @@ class PlanTier(models.Model):
         return f"{self.name} (₦{self.price_kobo // 100:,})"
 
 
+class Celebration(models.Model):
+    """Several events that belong together, e.g. a wedding's trad, church and reception.
+
+    It keeps one guest list (CelebrationGuest) and one team (CelebrationMember)
+    for all its events. Each event still has its own invitations, plan and gate.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='celebrations')
+    name = models.CharField(max_length=200)
+    description = models.CharField(max_length=500, blank=True, default='')
+    # The host confirmed once that they may share their guests' details (NDPA);
+    # it covers every event in the celebration.
+    guest_consent_at = models.DateTimeField(null=True, blank=True)
+    guest_consent_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+
+class CelebrationGuest(models.Model):
+    """One person on a celebration's guest list. Their id is their link (/c/<id>)
+    and their QR code, which every gate in the celebration accepts. Each event
+    they're ticked for has an Invitation pointing back here."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    celebration = models.ForeignKey(Celebration, on_delete=models.CASCADE, related_name='guests')
+    name = models.CharField(max_length=200)
+    phone_number = models.CharField(max_length=20, blank=True, default='')
+    party_size = models.PositiveSmallIntegerField(default=1)
+    details_removed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.celebration.name})"
+
+
 class Event(models.Model):
     class GuestAppTemplate(models.TextChoices):
         CLASSIC = 'classic', 'Classic'
@@ -190,6 +236,10 @@ class Event(models.Model):
     guest_consent_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
     )
+    # Set when the event is part of a celebration (roadmap 2.1). Same owner.
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.SET_NULL, related_name='events',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -212,6 +262,10 @@ class Invitation(models.Model):
         'Event',
         on_delete=models.CASCADE,
         related_name='invitations'
+    )
+    # The celebration guest this invitation belongs to, if the event is part of a celebration.
+    celebration_guest = models.ForeignKey(
+        CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='invitations',
     )
     name = models.CharField(max_length=200)
     seat_number = models.CharField(max_length=50, blank=True, default='')
@@ -770,6 +824,27 @@ class EventMember(models.Model):
         return f"{self.user} - {self.get_role_display()} of {self.event.name}"
 
 
+class CelebrationMember(models.Model):
+    """A person who helps run every event in a celebration."""
+
+    celebration = models.ForeignKey(Celebration, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='celebration_memberships')
+    role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
+    added_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['celebration', 'user'], name='unique_celebration_member'),
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.get_role_display()} of {self.celebration.name}"
+
+
 def _invite_token():
     import secrets
 
@@ -781,10 +856,16 @@ def _invite_expiry():
 
 
 class EventInvite(models.Model):
-    """A single-use link that adds whoever opens it to an event with a role."""
+    """A single-use link that adds whoever opens it to an event (or a whole
+    celebration) with a role. Exactly one of event and celebration is set."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='member_invites')
+    event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.CASCADE, related_name='member_invites',
+    )
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='member_invites',
+    )
     token = models.CharField(max_length=64, unique=True, default=_invite_token, editable=False)
     role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
     # Who the owner meant it for, so they can tell links apart ("Aunty Bisi").
@@ -800,9 +881,22 @@ class EventInvite(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(event__isnull=False, celebration__isnull=True)
+                    | models.Q(event__isnull=True, celebration__isnull=False)
+                ),
+                name='invite_for_event_or_celebration',
+            ),
+        ]
+
+    @property
+    def target(self):
+        return self.event if self.event_id else self.celebration
 
     def __str__(self):
-        return f"{self.get_role_display()} invite for {self.event.name}"
+        return f"{self.get_role_display()} invite for {self.target.name}"
 
     @property
     def status(self) -> str:

@@ -9,10 +9,12 @@ interface GuestConsentDialogProps {
   error: string;
   onCancel: () => void;
   onConfirm: () => void;
+  /** What the guests are being added to: "event" (default) or "celebration". */
+  noun?: 'event' | 'celebration';
 }
 
 /** Asked once per event before the first guest is added (Nigeria Data Protection Act). */
-export default function GuestConsentDialog({ open, busy, error, onCancel, onConfirm }: GuestConsentDialogProps) {
+export default function GuestConsentDialog({ open, busy, error, onCancel, onConfirm, noun = 'event' }: GuestConsentDialogProps) {
   return (
     <Dialog
       open={open}
@@ -28,7 +30,7 @@ export default function GuestConsentDialog({ open, busy, error, onCancel, onConf
       </h2>
       <p className="mt-3 text-sm leading-6 text-on-surface-variant">
         We store your guests&apos; names and phone numbers only to send their invitations, reminders and
-        gate passes for this event. Guests can remove their details from their invitation page at any time.
+        gate passes for this {noun}. Guests can remove their details from their invitation page at any time.
       </p>
       <p className="mt-3 rounded-2xl bg-surface-container px-4 py-3 text-sm font-medium text-on-surface">
         I have my guests&apos; permission to share their names and phone numbers with bidden so it can send
@@ -37,7 +39,7 @@ export default function GuestConsentDialog({ open, busy, error, onCancel, onConf
       <p className="mt-3 text-xs text-on-surface-variant">
         Read our{' '}
         <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">Privacy Policy</Link>.
-        We ask once for each event.
+        We ask once for each {noun}.
       </p>
       {error && <p className="mt-3 text-xs text-tertiary">{error}</p>}
       <div className="mt-6 flex justify-end gap-3">

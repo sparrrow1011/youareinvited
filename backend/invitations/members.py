@@ -67,6 +67,18 @@ class ChangeRoleSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=MEMBER_ROLE_CHOICES)
 
 
+def _gone(invite: EventInvite) -> Response:
+    messages = {
+        'accepted': 'This invite link has already been used.',
+        'revoked': 'This invite link was cancelled by the host.',
+        'expired': 'This invite link has expired. Ask the host for a new one.',
+    }
+    return Response(
+        {'detail': messages[invite.status], 'code': f'invite_{invite.status}'},
+        status=status.HTTP_410_GONE,
+    )
+
+
 def _forbidden(detail: str) -> Response:
     return Response({'detail': detail}, status=status.HTTP_403_FORBIDDEN)
 
@@ -150,6 +162,19 @@ def change_member(request, event: Event, member_id) -> Response:
 
 
 def _invite_preview(invite: EventInvite) -> dict:
+    if invite.celebration_id:
+        celebration = invite.celebration
+        events = celebration.events.order_by('date', 'start_time')
+        return {
+            'celebration': {
+                'id': str(celebration.id),
+                'name': celebration.name,
+                'events': [{'id': str(e.id), 'name': e.name, 'date': e.date} for e in events],
+            },
+            'role': invite.role,
+            'invited_by': _display_name(invite.created_by),
+            'status': invite.status,
+        }
     event = invite.event
     return {
         'event': {'id': str(event.id), 'name': event.name, 'date': event.date},
@@ -163,10 +188,15 @@ def _invite_preview(invite: EventInvite) -> dict:
 @permission_classes([AllowAny])
 def invite_detail(request, token):
     """GET /api/member-invites/{token}/ — what the link is for, shown before signing in."""
-    invite = get_object_or_404(EventInvite.objects.select_related('event', 'created_by'), token=token)
+    invite = get_object_or_404(
+        EventInvite.objects.select_related('event', 'celebration', 'created_by'), token=token,
+    )
     payload = _invite_preview(invite)
     if request.user.is_authenticated:
-        payload['your_role'] = access.role_for(invite.event, request.user)
+        payload['your_role'] = (
+            access.celebration_role(invite.celebration, request.user) if invite.celebration_id
+            else access.role_for(invite.event, request.user)
+        )
     return Response(payload)
 
 
@@ -176,8 +206,15 @@ def accept_invite(request, token):
     """POST /api/member-invites/{token}/accept/ — join the event with the link's role."""
     with transaction.atomic():
         invite = get_object_or_404(
-            EventInvite.objects.select_for_update().select_related('event', 'created_by'), token=token,
+            EventInvite.objects.select_for_update().select_related('event', 'celebration', 'created_by'),
+            token=token,
         )
+        if invite.celebration_id:
+            if invite.status != 'pending' and access.celebration_role(invite.celebration, request.user) is None:
+                return _gone(invite)
+            from .celebrations import join_celebration  # avoids a circular import
+
+            return join_celebration(invite, request.user)
         event = invite.event
         existing_role = access.role_for(event, request.user)
         if existing_role is not None:
@@ -188,15 +225,7 @@ def accept_invite(request, token):
                 status=status.HTTP_200_OK,
             )
         if invite.status != 'pending':
-            messages = {
-                'accepted': 'This invite link has already been used.',
-                'revoked': 'This invite link was cancelled by the host.',
-                'expired': 'This invite link has expired. Ask the host for a new one.',
-            }
-            return Response(
-                {'detail': messages[invite.status], 'code': f'invite_{invite.status}'},
-                status=status.HTTP_410_GONE,
-            )
+            return _gone(invite)
         try:
             with transaction.atomic():
                 EventMember.objects.create(
