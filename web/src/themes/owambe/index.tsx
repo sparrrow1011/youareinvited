@@ -70,7 +70,7 @@ export default function OwambeTheme({
         </div>
       </section>
 
-      <section style={{ background: C.cream, color: C.ink, padding: '30px 24px 32px', borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+      <section data-theme-details="" style={{ background: C.cream, color: C.ink, padding: '30px 24px 32px', borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
         {text(note) && (
           <p style={{ margin: '0 0 20px', fontFamily: FONTS.noto, fontSize: 18, lineHeight: 1.55, textAlign: 'center' }}>
             {text(note)}

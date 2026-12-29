@@ -68,7 +68,7 @@ export default function NamingTheme({
         </div>
       </section>
 
-      <section style={{ padding: '30px 24px 34px' }}>
+      <section data-theme-details="" style={{ padding: '30px 24px 34px' }}>
         {text(note) && (
           <p style={{ margin: 0, fontFamily: FONTS.newsreader, fontSize: 18, lineHeight: 1.6, textAlign: 'center' }}>
             {text(note)}

@@ -122,7 +122,7 @@
 
 @media (max-width: 1100px) {
   .ba-app .ba-st { grid-template-columns: 1fr; }
-  .ba-app .ba-st-nav { position: static; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .ba-app .ba-st-nav { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
   .ba-app .ba-st-nav-link { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); white-space: nowrap; }
   .ba-app .ba-st-nav-link.is-muted { margin-top: 0; }
   .ba-app .ba-st-brand { grid-template-columns: 200px minmax(0, 1fr); }

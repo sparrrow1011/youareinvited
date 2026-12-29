@@ -1,0 +1,60 @@
+/* Host preview of the guest page (opened from the Guests tab). */
+
+.fx.ba-app.ba-pv {
+  min-height: 0;
+  width: 100%;
+  max-width: 1040px;
+  height: min(820px, calc(100vh - 48px));
+  margin: 0 auto;
+  border-radius: 28px;
+  background: var(--ground, #f6f3ee);
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / .5);
+  overflow: hidden;
+}
+.ba-app .ba-pv-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100%; }
+
+.ba-app .ba-pv-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 0; padding: 22px 20px 16px; background: radial-gradient(90% 70% at 50% 0%, rgb(115 242 221 / .14), transparent 70%); }
+.ba-app .ba-pv-views { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ba-app .ba-pv-views button { height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1px var(--card-line); font: 600 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--plum); cursor: pointer; }
+.ba-app .ba-pv-views button.on { background: var(--ink); color: var(--cream); box-shadow: none; }
+.ba-app .ba-pv-phone { flex: 1; min-height: 0; aspect-ratio: 9 / 18.5; max-width: 100%; padding: 10px; border-radius: 46px; background: #1d1418; box-shadow: 0 40px 70px -40px rgb(43 28 36 / .6); }
+.ba-app .ba-pv-screen { position: relative; height: 100%; border-radius: 37px; overflow: hidden; background: #f6f3ee; transform: translateZ(0); }
+.ba-app .ba-pv-loading { height: 100%; display: grid; place-items: center; padding: 20px; text-align: center; font-size: 13px; color: var(--plum); }
+.ba-app .ba-pv-note { margin: 0; font-size: 12px; color: var(--plum); text-align: center; }
+
+.ba-app .ba-pv-side { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; padding: 22px; background: var(--card); box-shadow: inset 1px 0 0 var(--card-line); }
+.ba-app .ba-pv-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ba-app .ba-pv-hd .ba-kicker { margin: 0 0 6px; }
+.ba-app .ba-pv-name { margin: 0; font: 300 1.75rem/1.05 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.ba-app .ba-pv-meta { margin: 6px 0 0; font-size: 12px; color: var(--plum); }
+
+.ba-app .ba-pv-status { display: grid; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--card-line); }
+.ba-app .ba-pv-status > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
+.ba-app .ba-pv-status > div + div { border-top: 1px solid var(--card-line); }
+.ba-app .ba-pv-status span { font-size: 10px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-pv-status b { font-size: 13px; font-weight: 600; color: var(--ink); text-align: right; }
+.ba-app .ba-pv-status b.is-yes { color: #006b5f; }
+.ba-app .ba-pv-status b.is-no { color: #9b2c3a; }
+.ba-app .ba-pv-status b.is-wait { color: var(--plum); font-weight: 500; }
+
+.ba-app .ba-pv-block .ba-kicker { margin: 0 0 10px; }
+.ba-app .ba-pv-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ba-app .ba-pv-tl li { display: flex; gap: 12px; align-items: flex-start; }
+.ba-app .ba-pv-tl .material-symbols-outlined { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgb(115 242 221 / .25); color: var(--deep); font-size: 18px; }
+.ba-app .ba-pv-tl b { display: block; font-size: 13px; font-weight: 600; color: var(--ink); }
+.ba-app .ba-pv-tl small { font-size: 12px; color: var(--plum); }
+.ba-app .ba-pv-empty { margin: 8px 0 0; font-size: 12px; color: var(--plum); }
+
+.ba-app .ba-pv-link { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--ground, #f6f3ee); box-shadow: inset 0 0 0 1px var(--card-line); }
+.ba-app .ba-pv-link > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink); }
+.ba-app .ba-pv-link button, .ba-app .ba-pv-acts > * { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font: 600 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ba-app .ba-pv-link .material-symbols-outlined, .ba-app .ba-pv-acts .material-symbols-outlined { font-size: 16px; }
+.ba-app .ba-pv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ba-app .ba-pv-acts .is-dark { background: var(--ink); color: var(--cream); box-shadow: none; }
+
+@media (max-width: 860px) {
+  .fx.ba-app.ba-pv { height: calc(100vh - 24px); overflow-y: auto; }
+  .ba-app .ba-pv-grid { grid-template-columns: 1fr; height: auto; }
+  .ba-app .ba-pv-side { order: -1; overflow: visible; box-shadow: inset 0 -1px 0 var(--card-line); }
+  .ba-app .ba-pv-phone { flex: none; width: min(340px, 100%); height: 640px; aspect-ratio: auto; }
+}
