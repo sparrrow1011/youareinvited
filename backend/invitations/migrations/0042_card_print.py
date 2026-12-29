@@ -23,7 +23,7 @@ class Migration(migrations.Migration):
                 ('tag', models.CharField(blank=True, default='', max_length=100)),
                 ('status', models.CharField(choices=[('queued', 'Queued'), ('running', 'Making the PDF'), ('done', 'Ready'), ('failed', 'Failed')], default='queued', max_length=10)),
                 ('card_count', models.PositiveIntegerField(default=0)),
-                ('file', models.FileField(blank=True, upload_to=invitations.models.card_print_path)),
+                ('file', models.FileField(blank=True, storage=invitations.models.private_storage, upload_to=invitations.models.card_print_path)),
                 ('error', models.CharField(blank=True, default='', max_length=300)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('finished_at', models.DateTimeField(blank=True, null=True)),

@@ -1241,9 +1241,14 @@ class Gift(models.Model):
 
 
 def card_print_path(instance, filename):
-    # Random name: the file holds every guest's gate QR. It is only served
-    # through the signed-in download endpoint, never linked directly.
     return f"card_prints/{instance.event_id}/{instance.id}.pdf"
+
+
+def private_storage():
+    # The PDF holds every guest's gate QR: kept out of public media and only
+    # served through the signed-in download endpoint.
+    from django.core.files.storage import storages
+    return storages['private']
 
 
 class CardPrint(models.Model):
@@ -1266,7 +1271,7 @@ class CardPrint(models.Model):
     tag = models.CharField(max_length=100, blank=True, default='')
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
     card_count = models.PositiveIntegerField(default=0)
-    file = models.FileField(upload_to=card_print_path, blank=True)
+    file = models.FileField(upload_to=card_print_path, storage=private_storage, blank=True)
     error = models.CharField(max_length=300, blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

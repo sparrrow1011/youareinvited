@@ -1159,7 +1159,7 @@ export default function EventPage() {
               onSendWhatsApp={() => setShowBulkWhatsAppModal(true)}
               onBulkDelete={handleBulkDelete}
             />
-            <PrintCardsPanel eventId={id} eventName={event?.name ?? ''} />
+            <PrintCardsPanel eventId={id} eventName={event?.name ?? ''} guestsVersion={invitations} />
             </>
           )}
 

@@ -24,8 +24,18 @@ function working(job?: CardPrint | null) {
 }
 
 /** Guests tab: make and download a PDF of guests' invitation cards to print. */
-export default function PrintCardsPanel({ eventId, eventName }: { eventId: string; eventName: string }) {
+export default function PrintCardsPanel({
+  eventId,
+  eventName,
+  guestsVersion,
+}: {
+  eventId: string;
+  eventName: string;
+  /** Changes whenever the guest list is reloaded, so counts and tags stay current. */
+  guestsVersion?: unknown;
+}) {
   const [data, setData] = useState<CardPrintList | null>(null);
+  const [pollAttempt, setPollAttempt] = useState(0);
   const [layout, setLayout] = useState<CardPrintLayout>('a5');
   const [tag, setTag] = useState('');
   const [starting, setStarting] = useState(false);
@@ -42,7 +52,7 @@ export default function PrintCardsPanel({ eventId, eventName }: { eventId: strin
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, guestsVersion]);
 
   const latest = data?.prints[0] ?? null;
 
@@ -57,11 +67,11 @@ export default function PrintCardsPanel({ eventId, eventName }: { eventId: strin
           prints: current.prints.map((job) => (job.id === fresh.id ? fresh : job)),
         });
       } catch {
-        /* try again on the next tick */
+        setPollAttempt((n) => n + 1); // a failed check still schedules the next one
       }
     }, POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [eventId, latest]);
+  }, [eventId, latest, pollAttempt]);
 
   const start = async () => {
     setStarting(true);

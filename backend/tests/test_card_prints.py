@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.files.storage import FileSystemStorage
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -16,8 +17,10 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def media(settings, tmp_path):
-    settings.MEDIA_ROOT = tmp_path
+def media(settings, tmp_path, monkeypatch):
+    settings.MEDIA_ROOT = tmp_path / 'media'
+    private = FileSystemStorage(location=tmp_path / 'private', base_url=None)
+    monkeypatch.setattr(CardPrint._meta.get_field('file'), 'storage', private)
 
 
 @pytest.fixture
@@ -110,6 +113,13 @@ def test_host_makes_and_downloads_a_pdf(host, event, make):
     assert b''.join(download.streaming_content).startswith(b'%PDF')
 
 
+def test_pdf_is_not_in_public_media(event, make, settings, tmp_path):
+    add_guests(event, 'Bisi')
+    job = CardPrint.objects.get(pk=make(event, layout='a5').data['id'])
+    assert (tmp_path / 'private' / job.file.name).exists()
+    assert not list((tmp_path / 'media').rglob('*.pdf'))
+
+
 def test_tag_filter_prints_only_that_family(host, event, make):
     add_guests(event, 'Bisi', 'Kemi', tag="Bride's family")
     add_guests(event, 'Tolu')
@@ -141,6 +151,7 @@ def test_a_stuck_job_does_not_block(host, event, user):
     add_guests(event, 'Bisi')
     stuck = CardPrint.objects.create(event=event, requested_by=user, status=CardPrint.Status.RUNNING)
     CardPrint.objects.filter(pk=stuck.pk).update(created_at=stuck.created_at - datetime.timedelta(hours=1))
+    assert host.get(url(event)).data['prints'][0]['status'] == 'failed'
     assert host.post(url(event), {'layout': 'a5'}, format='json').status_code == 202
 
 

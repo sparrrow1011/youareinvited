@@ -59,6 +59,8 @@ db.sqlite3
 *.sqlite3-wal
 media/
 **/media/
+private_media/
+**/private_media/
 staticfiles/
 
 # Logs

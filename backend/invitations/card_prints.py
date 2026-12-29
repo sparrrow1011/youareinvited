@@ -37,11 +37,24 @@ def _payload(job: CardPrint) -> dict:
     }
 
 
+WORKING = [CardPrint.Status.QUEUED, CardPrint.Status.RUNNING]
+
+
+def _expire(event) -> None:
+    """A job still working after STALE_AFTER has died: mark it failed so the
+    host can try again (and the page stops waiting on it)."""
+    event.card_prints.filter(
+        status__in=WORKING, created_at__lt=timezone.now() - STALE_AFTER,
+    ).update(
+        status=CardPrint.Status.FAILED,
+        error='Making the PDF took too long. Please try again.',
+        finished_at=timezone.now(),
+    )
+
+
 def _active(event):
-    return event.card_prints.filter(
-        status__in=[CardPrint.Status.QUEUED, CardPrint.Status.RUNNING],
-        created_at__gte=timezone.now() - STALE_AFTER,
-    ).first()
+    _expire(event)
+    return event.card_prints.filter(status__in=WORKING).first()
 
 
 def _prune(event) -> None:
@@ -55,6 +68,7 @@ def _prune(event) -> None:
 
 def list_or_create(request, event):
     if request.method == 'GET':
+        _expire(event)
         guests = Invitation.objects.filter(event=event)
         tags = sorted({t for t in guests.exclude(tag='').values_list('tag', flat=True)}, key=str.lower)
         return Response({
@@ -88,6 +102,7 @@ def list_or_create(request, event):
 
 
 def detail(request, event, print_id):
+    _expire(event)
     job = event.card_prints.filter(pk=print_id).first()
     if not job:
         return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
