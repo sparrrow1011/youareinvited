@@ -22,8 +22,7 @@ function programme(raw: string): { title: string; when: string; where: string }[
     .split('\n')
     .map((line) => line.split('|').map((part) => part.trim()))
     .filter((parts) => parts[0])
-    .map(([title, when = '', where = '']) => ({ title, when, where }))
-    .slice(0, 6);
+    .map(([title, when = '', where = '']) => ({ title, when, where }));
 }
 
 export default function RemembranceTheme({
