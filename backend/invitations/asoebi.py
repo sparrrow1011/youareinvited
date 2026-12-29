@@ -275,6 +275,9 @@ def summary_payload(aso: AsoEbi) -> dict:
         'transfers_to_confirm': pending.filter(transfer_claimed_at__isnull=False).count(),
         'collected': paid.filter(collected_at__isnull=False).count(),
         'paid_kobo': paid.aggregate(total=Sum('subtotal_kobo'))['total'] or 0,
+        'refunds_needed': aso.orders.filter(
+            status=AsoEbiOrder.Status.CANCELLED, payment_method=AsoEbiOrder.Method.ONLINE,
+        ).count(),
         'pending_kobo': pending.aggregate(total=Sum('subtotal_kobo'))['total'] or 0,
     }
 
@@ -404,6 +407,22 @@ def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False) -> As
     return order
 
 
+def check_stock_to_restore(order: AsoEbiOrder) -> None:
+    """Raise OrderProblem if bringing back this cancelled order would oversell.
+    Locks the option rows first (as create_order does) so two restores, or a
+    restore and a new order, can't both take the last pieces. Call inside a
+    transaction and keep it open until the order's new status is saved."""
+    items = list(order.items.all())
+    options = {
+        o.id: o for o in AsoEbiOption.objects.select_for_update().filter(pk__in=[i.option_id for i in items])
+    }
+    sold = sold_quantities(order.aso_ebi)
+    for item in items:
+        option = options[item.option_id]
+        if option.quantity_available is not None and sold.get(option.id, 0) + item.quantity > option.quantity_available:
+            raise OrderProblem(f'Not enough {option.name} left to bring this order back.', 'sold_out')
+
+
 def start_online_payment(order: AsoEbiOrder, email: str) -> str:
     """Start a Paystack checkout for a pending order. Returns the checkout URL."""
     aso = order.aso_ebi
@@ -456,8 +475,8 @@ def fulfill_order_payment(reference: str, transaction_data: dict) -> AsoEbiOrder
         order = AsoEbiOrder.objects.select_for_update().filter(query).first()
         if order is None:
             return None
-        if order.status == AsoEbiOrder.Status.PAID:
-            return order
+        if order.status == AsoEbiOrder.Status.PAID or order.payment_method == AsoEbiOrder.Method.ONLINE:
+            return order  # already recorded
         if transaction_data.get('status') != 'success':
             return order
         amount = transaction_data.get('amount')
@@ -470,7 +489,18 @@ def fulfill_order_payment(reference: str, transaction_data: dict) -> AsoEbiOrder
         if currency != 'NGN' or not isinstance(amount, int) or amount < expected:
             logger.error('Aso-ebi payment %s: expected %s NGN, got %s %s.', reference, expected, amount, currency)
             return order
-        order.status = AsoEbiOrder.Status.PAID
+        if order.status == AsoEbiOrder.Status.CANCELLED:
+            # Paid after the host cancelled it. Bring it back only if the stock is
+            # still there; otherwise record the payment on the cancelled order so
+            # the host sees it needs refunding.
+            try:
+                check_stock_to_restore(order)
+            except OrderProblem:
+                logger.warning('Aso-ebi order %s was paid online after it was cancelled; refund needed.', order.id)
+            else:
+                order.status = AsoEbiOrder.Status.PAID
+        else:
+            order.status = AsoEbiOrder.Status.PAID
         order.payment_method = AsoEbiOrder.Method.ONLINE
         order.paid_at = parse_datetime(transaction_data.get('paid_at') or '') or timezone.now()
         order.paystack_reference = reference
@@ -675,10 +705,32 @@ class AsoEbiViewSet(viewsets.GenericViewSet):
             fields = {'updated_at'}
             new_status = request.data.get('status')
             if new_status is not None and new_status != order.status:
-                if order.payment_method == AsoEbiOrder.Method.ONLINE and order.status == AsoEbiOrder.Status.PAID:
-                    return _error(
-                        'This order was paid in the app. Contact support to refund it.', 'paid_online',
-                    )
+                if order.payment_method == AsoEbiOrder.Method.ONLINE:
+                    if order.status == AsoEbiOrder.Status.PAID:
+                        return _error(
+                            'This order was paid in the app. Contact support to refund it.', 'paid_online',
+                        )
+                    # Cancelled, then paid in the app: it can only come back as paid.
+                    if new_status not in (AsoEbiOrder.Status.PAID, AsoEbiOrder.Status.PENDING):
+                        return _error('Unknown status.', 'invalid_status')
+                    try:
+                        check_stock_to_restore(order)
+                    except OrderProblem as problem:
+                        return _error(problem.detail, problem.code)
+                    order.status = AsoEbiOrder.Status.PAID
+                    order.save(update_fields=['status', 'updated_at'])
+                    return Response(order_payload(order))
+                if order.status == AsoEbiOrder.Status.CANCELLED and new_status in (
+                    AsoEbiOrder.Status.PAID, AsoEbiOrder.Status.PENDING,
+                ):
+                    try:
+                        check_stock_to_restore(order)
+                    except OrderProblem as problem:
+                        return _error(problem.detail, problem.code)
+                if new_status == AsoEbiOrder.Status.CANCELLED and order.paystack_reference:
+                    problem = self._settle_checkout(order)
+                    if problem:
+                        return problem
                 if new_status == AsoEbiOrder.Status.PAID:
                     method = request.data.get('payment_method') or AsoEbiOrder.Method.TRANSFER
                     if method not in (AsoEbiOrder.Method.TRANSFER, AsoEbiOrder.Method.CASH):
@@ -689,11 +741,6 @@ class AsoEbiViewSet(viewsets.GenericViewSet):
                     order.fee_kobo = 0  # no in-app fee on money paid to the host directly
                     fields |= {'payment_method', 'paid_at', 'marked_paid_by', 'fee_kobo'}
                 elif new_status == AsoEbiOrder.Status.PENDING:
-                    if order.status == AsoEbiOrder.Status.CANCELLED:
-                        try:
-                            self._check_stock_for(order)
-                        except OrderProblem as problem:
-                            return _error(problem.detail, problem.code)
                     order.payment_method = ''
                     order.paid_at = None
                     order.marked_paid_by = None
@@ -718,12 +765,22 @@ class AsoEbiViewSet(viewsets.GenericViewSet):
             order.save(update_fields=list(fields))
         return Response(order_payload(order))
 
-    def _check_stock_for(self, order: AsoEbiOrder):
-        sold = sold_quantities(order.aso_ebi)
-        for item in order.items.select_related('option'):
-            option = item.option
-            if option.quantity_available is not None and sold.get(option.id, 0) + item.quantity > option.quantity_available:
-                raise OrderProblem(f'Not enough {option.name} left to bring this order back.', 'sold_out')
+    def _settle_checkout(self, order: AsoEbiOrder) -> Response | None:
+        """Before cancelling an order that started paying in the app, ask Paystack
+        whether that checkout went through. If it did, record it and refuse."""
+        try:
+            data = paystack.verify_transaction(order.paystack_reference)
+        except paystack.PaystackError as exc:
+            return _error(
+                f'This order started paying in the app and we could not check it: {exc}. Try again shortly.',
+                'paystack_error', status.HTTP_502_BAD_GATEWAY,
+            )
+        fulfill_order_payment(order.paystack_reference, data)
+        order.refresh_from_db()
+        if order.status == AsoEbiOrder.Status.PAID:
+            return _error('This order was just paid in the app, so it can\'t be cancelled.', 'paid_online',
+                          status.HTTP_409_CONFLICT)
+        return None
 
     @action(detail=True, methods=['get'], url_path='orders/export')
     def export_orders(self, request, pk=None):

@@ -352,6 +352,14 @@ export default function AsoEbiPage() {
           </dl>
         </header>
 
+        {summary.refunds_needed > 0 && (
+          <p role="alert" className="mt-6 rounded-2xl bg-tertiary/10 px-4 py-3 text-sm text-tertiary">
+            {summary.refunds_needed} cancelled order{summary.refunds_needed === 1 ? ' was' : 's were'} paid in the app
+            afterwards and there isn&apos;t enough stock to bring {summary.refunds_needed === 1 ? 'it' : 'them'} back.
+            Contact support to refund {summary.refunds_needed === 1 ? 'it' : 'them'}.
+          </p>
+        )}
+
         {notice && (
           <p
             role={notice.kind === 'error' ? 'alert' : 'status'}
@@ -597,7 +605,9 @@ export default function AsoEbiPage() {
                         {order.status === 'paid' && (
                           <span className="font-semibold text-brand">Paid · {METHOD_LABEL[order.payment_method] ?? ''}</span>
                         )}
-                        {order.status === 'cancelled' && <span className="text-on-surface-variant">Cancelled</span>}
+                        {order.status === 'cancelled' && (order.payment_method === 'online' ? (
+                          <span className="font-semibold text-tertiary">Cancelled, then paid in the app · refund needed</span>
+                        ) : <span className="text-on-surface-variant">Cancelled</span>)}
                         {order.status === 'pending' && (
                           <div>
                             <span className={order.transfer_claimed_at ? 'font-semibold text-tertiary' : 'text-on-surface-variant'}>

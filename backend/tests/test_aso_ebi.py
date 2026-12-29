@@ -287,7 +287,7 @@ def test_transfer_claim_then_host_marks_paid_and_collected(host, aso, fabric):
     summary = host.get(f'/api/aso-ebi/{aso.id}/').data['summary']
     assert summary == {
         'orders': 1, 'paid_orders': 1, 'pending_orders': 0, 'transfers_to_confirm': 0,
-        'collected': 1, 'paid_kobo': 2500000, 'pending_kobo': 0,
+        'collected': 1, 'paid_kobo': 2500000, 'pending_kobo': 0, 'refunds_needed': 0,
     }
     public = client_for().get(f'/api/aso-ebi-orders/{order_id}/').data
     assert public['status'] == 'paid'
@@ -422,3 +422,91 @@ def test_celebration_guest_page_links_open_aso_ebi(aso, celebration):
     guest = CelebrationGuest.objects.create(celebration=celebration, name='Bisi')
     data = client_for().get(f'/api/celebration-guests/{guest.id}/').data
     assert data['aso_ebis'] == [{'id': str(aso.id), 'title': "Bride's family"}]
+
+
+# ── review fixes ──────────────────────────────────────────────────────────
+
+
+def test_cancel_checks_a_started_checkout_first(online, host, aso, fabric):
+    order_id = place(aso, (fabric, 1), pay_online=True, buyer_email='b@example.com').data['id']
+    order = AsoEbiOrder.objects.get(pk=order_id)
+    online.paid(order)  # Paystack already has the money
+    response = host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'cancelled'}, format='json')
+    assert response.status_code == 409
+    order.refresh_from_db()
+    assert order.status == 'paid'
+
+
+def test_cancel_allowed_when_checkout_not_paid(online, host, aso, fabric):
+    order_id = place(aso, (fabric, 1), pay_online=True, buyer_email='b@example.com').data['id']
+    order = AsoEbiOrder.objects.get(pk=order_id)
+    online.paid(order, status='abandoned')
+    response = host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'cancelled'}, format='json')
+    assert response.data['status'] == 'cancelled'
+
+
+def test_late_payment_on_cancelled_order_never_oversells(online, host, aso, gele):
+    first_id = place(aso, (gele, 2), pay_online=True, buyer_email='b@example.com').data['id']
+    first = AsoEbiOrder.objects.get(pk=first_id)
+    online.paid(first, status='abandoned')
+    host.patch(f'/api/aso-ebi/{aso.id}/orders/{first_id}/', {'status': 'cancelled'}, format='json')
+    assert place(aso, (gele, 2)).status_code == 201  # the stock went to someone else
+
+    first.refresh_from_db()
+    signed_webhook({'event': 'charge.success', 'data': online.paid(first)})
+    first.refresh_from_db()
+    assert first.status == 'cancelled'
+    assert first.payment_method == 'online'
+    assert host.get(f'/api/aso-ebi/{aso.id}/').data['summary']['refunds_needed'] == 1
+    response = host.patch(f'/api/aso-ebi/{aso.id}/orders/{first_id}/', {'status': 'pending'}, format='json')
+    assert response.data['code'] == 'sold_out'
+
+
+def test_late_payment_brings_cancelled_order_back_when_stock_allows(online, host, aso, gele):
+    order_id = place(aso, (gele, 1), pay_online=True, buyer_email='b@example.com').data['id']
+    order = AsoEbiOrder.objects.get(pk=order_id)
+    online.paid(order, status='abandoned')
+    host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'cancelled'}, format='json')
+    order.refresh_from_db()
+    signed_webhook({'event': 'charge.success', 'data': online.paid(order)})
+    order.refresh_from_db()
+    assert order.status == 'paid'
+
+
+def test_marking_a_cancelled_order_paid_checks_stock(host, aso, gele):
+    order_id = place(aso, (gele, 2)).data['id']
+    host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'cancelled'}, format='json')
+    place(aso, (gele, 2))
+    response = host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'paid'}, format='json')
+    assert response.data['code'] == 'sold_out'
+
+
+def test_restore_locks_the_option_rows(host, aso, gele, monkeypatch):
+    order_id = place(aso, (gele, 1)).data['id']
+    host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'cancelled'}, format='json')
+    locked = []
+    original = AsoEbiOption.objects.select_for_update
+
+    def spy(*args, **kwargs):
+        locked.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(AsoEbiOption.objects, 'select_for_update', spy)
+    assert host.patch(f'/api/aso-ebi/{aso.id}/orders/{order_id}/', {'status': 'pending'}, format='json').status_code == 200
+    assert locked
+
+
+def test_multipart_update_can_clear_stock_limit(host, aso, gele):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from io import BytesIO
+    from PIL import Image
+    buffer = BytesIO()
+    Image.new('RGB', (4, 4), 'red').save(buffer, 'PNG')
+    photo = SimpleUploadedFile('gele.png', buffer.getvalue(), content_type='image/png')
+    response = host.patch(
+        f'/api/aso-ebi/{aso.id}/options/{gele.id}/', {'quantity_available': '', 'image': photo}, format='multipart',
+    )
+    assert response.status_code == 200, response.data
+    gele.refresh_from_db()
+    assert gele.quantity_available is None
+    gele.image.delete(save=False)

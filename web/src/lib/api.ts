@@ -1273,6 +1273,7 @@ export interface AsoEbiSummary {
   collected: number;
   paid_kobo: number;
   pending_kobo: number;
+  refunds_needed: number;
 }
 
 export interface AsoEbi {
@@ -1383,12 +1384,13 @@ export const asoEbiFee = (subtotalKobo: number, percent: number, flatKobo: numbe
 
 const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
 
-/** JSON, or multipart when a photo is attached. Empty values are left out of multipart forms. */
+/** JSON, or multipart when a photo is attached. In multipart, null is sent as an
+ * empty value, which the API reads as null (e.g. clearing a stock limit). */
 const optionBody = (data: Record<string, unknown>, image?: File | null): [FormData | Record<string, unknown>, object | undefined] => {
   if (!image) return [data, undefined];
   const form = new FormData();
   Object.entries(data).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) form.append(key, String(value));
+    if (value !== undefined) form.append(key, value === null ? '' : String(value));
   });
   form.append('image', image);
   return [form, MULTIPART];
