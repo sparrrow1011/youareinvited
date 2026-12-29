@@ -76,7 +76,9 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
     """
     with transaction.atomic():
         payment = (
-            Payment.objects.select_for_update()
+            # Lock only the payment row: PostgreSQL can't lock the nullable side of
+            # the outer join select_related adds for tier.
+            Payment.objects.select_for_update(of=('self',))
             .select_related('tier')
             .filter(reference=reference)
             .first()
@@ -119,7 +121,7 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
             from .planner import activate_pass
             activate_pass(payment)
         elif payment.event_id:
-            event = Event.objects.select_for_update().select_related('plan_tier').get(pk=payment.event_id)
+            event = Event.objects.select_for_update(of=('self',)).select_related('plan_tier').get(pk=payment.event_id)
             # Never downgrade: if another payment already moved the event higher, keep it.
             if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
                 event.plan_tier = payment.tier

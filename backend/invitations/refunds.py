@@ -45,6 +45,22 @@ def refundable_kobo(payment: Payment) -> int:
     return max(payment.amount_kobo - refunded_kobo(payment), 0)
 
 
+def _remaining_tier(event: Event, *, excluding: Payment):
+    """The best tier the event still has paid for once `excluding` is refunded:
+    the highest of its other paid upgrades that were not fully refunded."""
+    best = None
+    others = (
+        Payment.objects.filter(event=event, kind=Payment.Kind.EVENT_PLAN, status=Payment.Status.SUCCESS)
+        .exclude(pk=excluding.pk).select_related('tier').prefetch_related('refunds')
+    )
+    for other in others:
+        if other.tier is None or refunded_kobo(other) >= other.amount_kobo:
+            continue
+        if best is None or other.tier.price_kobo > best.price_kobo:
+            best = other.tier
+    return best
+
+
 def _undo_purchase(payment: Payment) -> bool:
     if payment.kind == Payment.Kind.PLANNER_PASS:
         if not payment.planner_plan_id:
@@ -58,7 +74,7 @@ def _undo_purchase(payment: Payment) -> bool:
     # Only if nothing later moved the event to another tier.
     if event.plan_tier_id != payment.tier_id:
         return False
-    event.plan_tier_id = payment.previous_tier_id
+    event.plan_tier = _remaining_tier(event, excluding=payment)
     event.save(update_fields=['plan_tier'])
     event_id = str(event.id)
     transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
@@ -71,7 +87,7 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
     if not reason:
         raise RefundError('Say why you are refunding.')
     with transaction.atomic():
-        payment = Payment.objects.select_for_update().select_related('planner_plan').get(pk=payment.pk)
+        payment = Payment.objects.select_for_update(of=('self',)).select_related('planner_plan').get(pk=payment.pk)
         left = refundable_kobo(payment)
         if left <= 0:
             raise RefundError('Nothing left to refund on this payment.')

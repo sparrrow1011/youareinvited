@@ -66,8 +66,12 @@ def event_limit(profile: UserProfile) -> int:
 
 
 def covered_count(user) -> int:
-    """Upcoming events this planner's pass covers. Past events free their place."""
-    return PlannerEvent.objects.filter(_upcoming(), planner=user, covered=True).count()
+    """Upcoming events this planner's pass covers. Past events free their place,
+    and so do events they no longer run (removed from the team)."""
+    return PlannerEvent.objects.filter(
+        _upcoming(), planner=user, covered=True,
+        event__in=access.events_for(user, access.PLANNER_COVER_ROLES),
+    ).count()
 
 
 def pass_summary(user) -> dict:

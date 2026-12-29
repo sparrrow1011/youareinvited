@@ -313,3 +313,17 @@ def test_expiry_reminder_goes_once(planner):
 def test_no_reminder_far_from_expiry(planner):
     give_pass(planner, days=20)
     assert send_expiry_reminders() == 0
+
+
+def test_an_event_the_planner_was_removed_from_frees_its_place(api, planner, host):
+    give_pass(planner)
+    PlannerPlan.objects.filter(code='planner-monthly').update(event_limit=1)
+    theirs = make_event(host, 'Removed me', 10)
+    member = EventMember.objects.create(event=theirs, user=planner, role='planner')
+    PlannerEvent.objects.create(planner=planner, event=theirs, covered=True)
+    mine = make_event(planner, 'Mine', 20)
+    assert api.patch(f'/api/planner/events/{mine.id}/', {'covered': True}, format='json').status_code == 400
+
+    member.delete()
+    assert api.get('/api/planner/').data['covered_count'] == 0
+    assert api.patch(f'/api/planner/events/{mine.id}/', {'covered': True}, format='json').status_code == 200

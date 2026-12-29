@@ -226,3 +226,33 @@ def test_guest_payments_and_payouts(staff, host):
     assert row['to_host_kobo'] == 40_000_00
     assert row['fees_kobo'] == 800_00
     assert payouts['totals']['accounts'] == 1
+
+
+def test_refunding_both_upgrades_leaves_the_event_free(boss, upgrade, refunds):
+    """Celebration, then upgraded to Grand: refund Celebration, then Grand."""
+    event = Event.objects.get(pk=upgrade.event_id)
+    grand = PlanTier.objects.get(code='grand')
+    second = Payment.objects.create(
+        user=upgrade.user, event=event, event_name=event.name, tier=grand, previous_tier=upgrade.tier,
+        amount_kobo=grand.price_kobo - upgrade.tier.price_kobo, reference='bid_up2',
+    )
+    fulfill_payment(second.reference, {'status': 'success', 'amount': second.amount_kobo, 'currency': 'NGN', 'id': 3})
+    assert Event.objects.get(pk=event.pk).plan_tier_id == grand.id
+
+    as_user(boss).post(f'/api/superadmin/payments/{upgrade.id}/refund/', {'reason': 'first'}, format='json')
+    assert Event.objects.get(pk=event.pk).plan_tier_id == grand.id  # Grand is still paid for
+
+    as_user(boss).post(f'/api/superadmin/payments/{second.id}/refund/', {'reason': 'second'}, format='json')
+    assert Event.objects.get(pk=event.pk).plan_tier is None
+
+
+def test_refunding_the_upgrade_keeps_the_earlier_paid_tier(boss, upgrade, refunds):
+    event = Event.objects.get(pk=upgrade.event_id)
+    grand = PlanTier.objects.get(code='grand')
+    second = Payment.objects.create(
+        user=upgrade.user, event=event, event_name=event.name, tier=grand, previous_tier=upgrade.tier,
+        amount_kobo=grand.price_kobo - upgrade.tier.price_kobo, reference='bid_up3',
+    )
+    fulfill_payment(second.reference, {'status': 'success', 'amount': second.amount_kobo, 'currency': 'NGN', 'id': 4})
+    as_user(boss).post(f'/api/superadmin/payments/{second.id}/refund/', {'reason': 'downgrade'}, format='json')
+    assert Event.objects.get(pk=event.pk).plan_tier_id == upgrade.tier_id
