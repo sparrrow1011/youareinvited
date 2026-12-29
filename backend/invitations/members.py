@@ -206,7 +206,9 @@ def accept_invite(request, token):
     """POST /api/member-invites/{token}/accept/ — join the event with the link's role."""
     with transaction.atomic():
         invite = get_object_or_404(
-            EventInvite.objects.select_for_update().select_related('event', 'celebration', 'created_by'),
+            # Lock only the invite row: PostgreSQL can't lock the nullable side of the
+            # outer joins that select_related adds for event/celebration.
+            EventInvite.objects.select_for_update(of=('self',)).select_related('event', 'celebration', 'created_by'),
             token=token,
         )
         if invite.celebration_id:

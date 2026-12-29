@@ -325,3 +325,45 @@ def test_gate_knows_the_celebration_guest(owner_client, celebration, events):
     assert state['celebration_guest_id'] == guest['id']
     plain = Invitation.objects.create(event=trad, name='Walk-in')
     assert gate.guest_state(plain)['celebration_guest_id'] is None
+
+
+def test_removing_details_on_one_invitation_covers_the_whole_guest(owner_client, celebration, events):
+    trad, church = events
+    guest = owner_client.post(url(celebration, 'guests/'), {
+        'name': 'Bisi', 'phone_number': '08031234567', 'events': [str(trad.id)],
+    }, format='json').data
+    invitation = Invitation.objects.get(celebration_guest_id=guest['id'])
+
+    # The guest removes their details from the single-event invitation page.
+    assert APIClient().post(f'/api/invitations/{invitation.id}/remove-my-details/').status_code == 200
+    shared = CelebrationGuest.objects.get(pk=guest['id'])
+    assert shared.phone_number == ''
+    assert shared.details_removed_at is not None
+
+    # The host can't write the number back, and a newly ticked event gets no number.
+    response = owner_client.patch(url(celebration, f"guests/{guest['id']}/"), {
+        'phone_number': '08031234567', 'events': [str(trad.id), str(church.id)],
+    }, format='json')
+    assert response.data['code'] == 'details_removed'
+    owner_client.patch(url(celebration, f"guests/{guest['id']}/"), {
+        'events': [str(trad.id), str(church.id)],
+    }, format='json')
+    assert not Invitation.objects.filter(celebration_guest_id=guest['id'], phone_number__isnull=False).exists()
+    assert Invitation.objects.filter(celebration_guest_id=guest['id']).count() == 2
+
+
+def test_accept_locks_only_the_invite_row(owner_client, celebration, monkeypatch):
+    """PostgreSQL rejects FOR UPDATE on the nullable side of the joins to event/celebration."""
+    from invitations.models import EventInvite as Invite
+    seen = {}
+    original = Invite.objects.select_for_update
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(Invite.objects, 'select_for_update', spy)
+    token = owner_client.post(url(celebration, 'invites/'), {'role': 'co_host'}, format='json').data['url'].rsplit('/', 1)[-1]
+    response = client_for(make_user('joiner2@example.com')).post(f'/api/member-invites/{token}/accept/')
+    assert response.status_code == 201
+    assert seen.get('of') == ('self',)
