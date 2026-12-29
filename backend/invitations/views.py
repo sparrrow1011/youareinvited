@@ -430,7 +430,13 @@ class InvitationViewSet(viewsets.ModelViewSet):
             ),
             pk=pk,
         )
-        privacy.remove_guest_details(invitation)
+        if invitation.celebration_guest_id:
+            # Same person on the celebration's other events: remove it there too.
+            with transaction.atomic():
+                privacy.remove_celebration_guest_details(invitation.celebration_guest)
+            invitation.refresh_from_db()
+        else:
+            privacy.remove_guest_details(invitation)
         return Response(InvitationSerializer(invitation, context={'request': request}).data)
 
     @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])
@@ -1000,7 +1006,7 @@ class EventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return (
             access.with_roles(access.events_for(user), user)
-            .select_related('owner__profile', 'plan_tier')
+            .select_related('owner__profile', 'plan_tier', 'celebration')
             .prefetch_related('schedule_items', 'gift_links')
             .order_by('-date', '-created_at')
         )

@@ -292,6 +292,8 @@ export interface Event {
   /** The signed-in user's role on this event. */
   my_role?: EventRole | null;
   owner_name?: string;
+  /** Set when the event is part of a celebration (several events, one guest list). */
+  celebration?: { id: string; name: string } | null;
 }
 
 export interface EventScheduleItem {
@@ -1059,7 +1061,9 @@ export interface EventTeam {
 }
 
 export interface InvitePreview {
-  event: { id: string; name: string; date: string };
+  /** Exactly one of event and celebration is set. */
+  event?: { id: string; name: string; date: string };
+  celebration?: { id: string; name: string; events: { id: string; name: string; date: string }[] };
   role: MemberRole;
   invited_by: string;
   status: TeamInvite['status'];
@@ -1069,7 +1073,8 @@ export interface InvitePreview {
 export interface AcceptInviteResult {
   detail: string;
   code: 'joined' | 'already_member';
-  event_id: string;
+  event_id?: string;
+  celebration_id?: string;
   role?: EventRole;
 }
 
@@ -1116,3 +1121,122 @@ export const teamService = {
 };
 
 export default invitationService;
+
+// Celebrations (roadmap 2.1): several events with one guest list and one team.
+
+export interface CelebrationEventSummary {
+  id: string;
+  name: string;
+  date: string;
+  start_time?: string | null;
+  venue_name?: string;
+  invited?: number;
+  rsvp_yes?: number;
+  rsvp_no?: number;
+  arrived?: number;
+}
+
+export interface Celebration {
+  id: string;
+  name: string;
+  description: string;
+  guest_consent_at: string | null;
+  created_at: string;
+  owner_name: string;
+  my_role: EventRole | null;
+  guest_count: number;
+  events: CelebrationEventSummary[];
+}
+
+export interface CelebrationGuestEvent {
+  invitation_id: string;
+  rsvp: 'yes' | 'no' | null;
+  arrived_count: number;
+}
+
+export interface CelebrationGuest {
+  id: string;
+  name: string;
+  phone_number: string;
+  party_size: number;
+  details_removed_at: string | null;
+  /** Keyed by event id: the events this guest is ticked for. */
+  events: Record<string, CelebrationGuestEvent>;
+}
+
+export interface CelebrationGuestInput {
+  name?: string;
+  phone_number?: string;
+  party_size?: number;
+  events?: string[];
+}
+
+export interface PublicCelebrationEvent {
+  event_id: string;
+  name: string;
+  date: string;
+  start_time: string | null;
+  venue_name: string;
+  venue_address: string;
+  google_maps_url: string;
+  invitation_id: string;
+  rsvp: 'yes' | 'no' | null;
+  rsvp_guest_count: number;
+  party_size: number;
+}
+
+export interface PublicCelebrationGuest {
+  celebration: { name: string; description: string };
+  guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
+  events: PublicCelebrationEvent[];
+}
+
+export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
+  ['owner', 'co_host', 'planner'].includes(celebration?.my_role ?? '');
+
+export const celebrationService = {
+  list: async (): Promise<Celebration[]> => (await api.get('/celebrations/')).data,
+  get: async (id: string): Promise<Celebration> => (await api.get(`/celebrations/${id}/`)).data,
+  create: async (name: string, description = ''): Promise<Celebration> =>
+    (await api.post('/celebrations/', { name, description })).data,
+  update: async (id: string, data: Partial<Pick<Celebration, 'name' | 'description'>>): Promise<Celebration> =>
+    (await api.patch(`/celebrations/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/`);
+  },
+  addEvent: async (id: string, eventId: string): Promise<Celebration> =>
+    (await api.post(`/celebrations/${id}/events/`, { event_id: eventId })).data,
+  removeEvent: async (id: string, eventId: string): Promise<Celebration> =>
+    (await api.delete(`/celebrations/${id}/events/${eventId}/`)).data,
+
+  guests: async (id: string): Promise<CelebrationGuest[]> => (await api.get(`/celebrations/${id}/guests/`)).data,
+  addGuest: async (id: string, data: CelebrationGuestInput): Promise<CelebrationGuest> =>
+    (await api.post(`/celebrations/${id}/guests/`, data)).data,
+  updateGuest: async (id: string, guestId: string, data: CelebrationGuestInput): Promise<CelebrationGuest> =>
+    (await api.patch(`/celebrations/${id}/guests/${guestId}/`, data)).data,
+  removeGuest: async (id: string, guestId: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/guests/${guestId}/`);
+  },
+  importGuests: async (id: string, eventId: string): Promise<{ created: number; linked: number }> =>
+    (await api.post(`/celebrations/${id}/guests/import/`, { event_id: eventId })).data,
+  giveGuestConsent: async (id: string): Promise<{ guest_consent_at: string; consent_text: string }> =>
+    (await api.post(`/celebrations/${id}/guest-consent/`)).data,
+
+  team: async (id: string): Promise<EventTeam> => (await api.get(`/celebrations/${id}/members/`)).data,
+  createInvite: async (id: string, role: MemberRole, label = ''): Promise<TeamInvite> =>
+    (await api.post(`/celebrations/${id}/invites/`, { role, label })).data,
+  revokeInvite: async (id: string, inviteId: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/invites/${inviteId}/`);
+  },
+  changeRole: async (id: string, memberId: number, role: MemberRole): Promise<void> => {
+    await api.patch(`/celebrations/${id}/members/${memberId}/`, { role });
+  },
+  removeMember: async (id: string, memberId: number): Promise<void> => {
+    await api.delete(`/celebrations/${id}/members/${memberId}/`);
+  },
+
+  publicGuest: async (guestId: string): Promise<PublicCelebrationGuest> =>
+    (await api.get(`/celebration-guests/${guestId}/`)).data,
+  removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
+    (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
+};

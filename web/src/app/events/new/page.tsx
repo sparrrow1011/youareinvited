@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { eventService, authService, AuthUser } from '@/lib/api';
+import { eventService, authService, celebrationService, AuthUser } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 import Wordmark from '@/components/bidden/Wordmark';
 
@@ -22,9 +22,17 @@ export default function NewEventPage() {
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Opened from a celebration page (?celebration=<id>): the new event joins that celebration.
+  const [celebration, setCelebration] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     authService.me().then(setUser).catch(() => {});
+    const celebrationId = new URLSearchParams(window.location.search).get('celebration');
+    if (celebrationId) {
+      celebrationService.get(celebrationId)
+        .then((found) => setCelebration({ id: found.id, name: found.name }))
+        .catch(() => setCelebration(null));
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,6 +41,11 @@ export default function NewEventPage() {
     setLoading(true);
     try {
       const event = await eventService.create({ name, date, description });
+      if (celebration) {
+        await celebrationService.addEvent(celebration.id, event.id);
+        router.push(`/celebrations/${celebration.id}`);
+        return;
+      }
       router.push(`/events/${event.id}`);
     } catch {
       setError('Failed to create event. Please try again.');
@@ -62,7 +75,9 @@ export default function NewEventPage() {
 
             <div className="text-center mb-6">
               <h1 className="font-headline text-2xl text-on-lp-background">Create event</h1>
-              <p className="text-on-surface-variant text-sm mt-1">Fill in the details below</p>
+              <p className="text-on-surface-variant text-sm mt-1">
+                {celebration ? <>Part of <span className="font-semibold text-on-surface">{celebration.name}</span></> : 'Fill in the details below'}
+              </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
