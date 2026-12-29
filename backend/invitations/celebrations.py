@@ -14,7 +14,7 @@ A celebration has one guest list and one team for all its events:
 from __future__ import annotations
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, IntegerField, OuterRef, Subquery, Sum, Value
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -28,7 +28,7 @@ from . import access, privacy
 from . import tasks as jobs
 from .members import InviteSerializer, MAX_PENDING_INVITES, _display_name
 from .models import (
-    MAX_PARTY_SIZE, MEMBER_ROLE_CHOICES, AsoEbiOrder, Celebration, CelebrationGuest, CelebrationMember,
+    MAX_PARTY_SIZE, MEMBER_ROLE_CHOICES, AsoEbiOrder, Celebration, Gift, GiftPage, CelebrationGuest, CelebrationMember,
     Event, EventInvite, EventRole, Invitation,
 )
 from .phones import InvalidPhoneNumber, digits_only, normalize_phone
@@ -372,6 +372,13 @@ class CelebrationViewSet(viewsets.GenericViewSet):
                 'This celebration has aso-ebi orders, so it can\'t be deleted. Close the aso-ebi instead.',
                 'has_aso_ebi_orders', status.HTTP_409_CONFLICT,
             )
+        if Gift.objects.filter(
+            Q(gift_page__celebration=celebration) | Q(gift_page__event__celebration=celebration)
+        ).exists():
+            return _error(
+                'This celebration has gifts, so it can\'t be deleted. Close the gift page instead.',
+                'has_gifts', status.HTTP_409_CONFLICT,
+            )
         celebration.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -612,6 +619,9 @@ def join_celebration(invite: EventInvite, user) -> Response:
     invite.accepted_by = user
     invite.accepted_at = timezone.now()
     invite.save(update_fields=['accepted_by', 'accepted_at'])
+    if invite.role == EventRole.PLANNER:
+        from .planner import auto_cover  # avoids a circular import
+        auto_cover(user, list(celebration.events.all()))
     return Response(
         {'detail': 'You joined the celebration.', 'code': 'joined',
          'celebration_id': str(celebration.id), 'role': invite.role},
@@ -658,6 +668,18 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
             {'id': str(aso.id), 'title': aso.title}
             for aso in celebration.aso_ebis.filter(is_open=True)
         ],
+        'gift_page': _open_gift_page(celebration),
+    }
+
+
+def _open_gift_page(celebration) -> dict | None:
+    page = GiftPage.objects.filter(celebration=celebration, is_open=True).first()
+    if not page:
+        return None
+    return {
+        'id': str(page.id),
+        'title': page.title,
+        'remembrance': celebration.events.filter(occasion='remembrance').exists(),
     }
 
 

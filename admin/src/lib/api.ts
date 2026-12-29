@@ -97,4 +97,114 @@ export const eventsApi = {
       .then((r) => r.data),
 };
 
+// ── Money (roadmap 2.7) ───────────────────────────────────────────────────────
+
+export interface AdminRefund {
+  id: string;
+  amount_kobo: number;
+  reason: string;
+  status: 'pending' | 'processed' | 'failed';
+  failure_reason: string;
+  undid_purchase: boolean;
+  requested_by: string;
+  created_at: string;
+  processed_at: string | null;
+}
+
+export interface AdminPayment {
+  id: string;
+  reference: string;
+  kind: 'event_plan' | 'planner_pass';
+  label: string;
+  user: { id: number; email: string };
+  event: { id: string; name: string } | null;
+  event_name: string;
+  amount_kobo: number;
+  refunded_kobo: number;
+  refundable_kobo: number;
+  status: 'pending' | 'success' | 'failed';
+  channel: string;
+  failure_reason: string;
+  paid_at: string | null;
+  created_at: string;
+  refunds: AdminRefund[];
+}
+
+export interface AdminPaymentList {
+  results: AdminPayment[];
+  count: number;
+  page: number;
+  page_size: number;
+  totals: {
+    paid_count: number;
+    gross_kobo: number;
+    refunded_kobo: number;
+    net_kobo: number;
+    pending_refunds: number;
+  };
+  can_refund: boolean;
+}
+
+export interface PaymentFilters {
+  status?: string;
+  kind?: string;
+  q?: string;
+  page?: number;
+}
+
+export interface GuestPayment {
+  type: 'asoebi' | 'gift';
+  id: string;
+  payer: string;
+  host: string;
+  for: string;
+  amount_kobo: number;
+  fee_kobo: number;
+  status: string;
+  paid: boolean;
+  channel: string;
+  reference: string;
+  date: string;
+}
+
+export interface GuestPaymentList {
+  results: GuestPayment[];
+  totals: { paid_count: number; to_hosts_kobo: number; fees_kobo: number };
+}
+
+export interface PayoutRow {
+  id: number;
+  host: { id: number; email: string };
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  ready: boolean;
+  updated_at: string;
+  count: number;
+  to_host_kobo: number;
+  fees_kobo: number;
+}
+
+export interface PayoutList {
+  results: PayoutRow[];
+  online_payments_on: boolean;
+  totals: { accounts: number; ready: number; to_hosts_kobo: number; fees_kobo: number };
+}
+
+const clean = (params: Record<string, string | number | undefined>) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+
+export const moneyApi = {
+  payments: (filters: PaymentFilters = {}) =>
+    api.get<AdminPaymentList>('/superadmin/payments/', { params: clean({ ...filters }) }).then((r) => r.data),
+  refund: (id: string, data: { reason: string; amount_kobo?: number }) =>
+    api.post<AdminPayment>(`/superadmin/payments/${id}/refund/`, data).then((r) => r.data),
+  guestPayments: (params: { type?: string; q?: string } = {}) =>
+    api.get<GuestPaymentList>('/superadmin/guest-payments/', { params: clean(params) }).then((r) => r.data),
+  payouts: () => api.get<PayoutList>('/superadmin/payouts/').then((r) => r.data),
+};
+
+const NAIRA = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 });
+export const naira = (kobo: number) => NAIRA.format(kobo / 100);
+
 export default api;

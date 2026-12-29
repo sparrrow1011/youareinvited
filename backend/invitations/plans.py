@@ -1,11 +1,13 @@
 """
 What each event is allowed to do, based on its plan.
 
-Three ways an event gets its plan, in order:
+Four ways an event gets its plan, in order:
   1. The owner has account-level Pro (set by staff): every paid feature,
-     no guest limit, nothing to buy. This is the future planner plan.
-  2. The event has a paid PlanTier.
-  3. Otherwise it's free: FREE_GUEST_LIMIT guests, watermark, no auto-send.
+     no guest limit, nothing to buy.
+  2. A planner with an active planner pass covers it (roadmap 2.6): every
+     paid feature while the pass lasts and they still run the event.
+  3. The event has a paid PlanTier.
+  4. Otherwise it's free: FREE_GUEST_LIMIT guests, watermark, no auto-send.
 
 Staff overrides still apply on top: `UserProfile.watermark_override` removes
 the watermark, and the per-event `features['gallery']` flag turns the
@@ -17,11 +19,14 @@ All feature checks should go through `event_plan()` rather than reading
 
 from dataclasses import dataclass
 
-from .models import FREE_GUEST_LIMIT, Invitation, PlanTier
+from django.utils import timezone
+
+from .models import FREE_GUEST_LIMIT, Invitation, PlannerEvent, PlanTier
 
 SOURCE_FREE = 'free'
 SOURCE_PAID = 'paid'
 SOURCE_ACCOUNT_PRO = 'account_pro'
+SOURCE_PLANNER = 'planner'
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,43 @@ def _profile(event):
         return None
 
 
+def cover_hint():
+    """Annotation for event lists: could a planner pass cover this event? When it
+    is False, planner_cover() needs no query."""
+    from django.db.models import Exists, OuterRef
+
+    return Exists(PlannerEvent.objects.filter(
+        event=OuterRef('pk'), covered=True, planner__profile__planner_until__gt=timezone.now(),
+    ))
+
+
+def planner_cover(event):
+    """The planner whose active pass covers this event, or None. Cached on the event."""
+    if hasattr(event, '_planner_cover'):
+        return event._planner_cover
+    if getattr(event, 'may_be_covered', None) is False:
+        event._planner_cover = None
+        return None
+    from . import access  # access imports models; keep plans importable on its own
+
+    cover = None
+    if event.pk:
+        links = (
+            PlannerEvent.objects.filter(
+                event_id=event.pk, covered=True, planner__profile__planner_until__gt=timezone.now(),
+            )
+            .select_related('planner')
+            .order_by('created_at')
+        )
+        for link in links:
+            # Lost their place on the team: the pass no longer applies here.
+            if access.role_for(event, link.planner) in access.PLANNER_COVER_ROLES:
+                cover = link.planner
+                break
+    event._planner_cover = cover
+    return cover
+
+
 def event_plan(event) -> EventPlan:
     profile = _profile(event)
     watermark_override = bool(profile and profile.watermark_override)
@@ -57,6 +99,9 @@ def event_plan(event) -> EventPlan:
 
     if profile and profile.plan == 'pro':
         return EventPlan(SOURCE_ACCOUNT_PRO, None, None, watermark=False, auto_send=True, gallery=True)
+
+    if planner_cover(event) is not None:
+        return EventPlan(SOURCE_PLANNER, None, None, watermark=False, auto_send=True, gallery=True)
 
     tier = event.plan_tier
     if tier is not None:
@@ -121,6 +166,9 @@ def upgrade_price_kobo(event, tier: PlanTier) -> int:
     return max(tier.price_kobo - current, 0)
 
 
+_SOURCE_NAMES = {SOURCE_ACCOUNT_PRO: 'Pro', SOURCE_PLANNER: 'Planner plan'}
+
+
 def plan_summary(event) -> dict:
     """The event's plan as the API returns it."""
     plan = event_plan(event)
@@ -128,7 +176,7 @@ def plan_summary(event) -> dict:
         'source': plan.source,
         'is_paid': plan.is_paid,
         'tier': plan.tier.code if plan.tier else None,
-        'tier_name': plan.tier.name if plan.tier else ('Pro' if plan.source == SOURCE_ACCOUNT_PRO else 'Free'),
+        'tier_name': plan.tier.name if plan.tier else _SOURCE_NAMES.get(plan.source, 'Free'),
         'guest_limit': plan.guest_limit,
         'guest_count': guest_count(event),
         'watermark': plan.watermark,

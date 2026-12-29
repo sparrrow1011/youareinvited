@@ -310,11 +310,11 @@ export default function BirthdayTheme({
 }: ThemeProps) {
   const { dayNumber, dayLabel, monthLabel, yearLabel } = parseEventDate(eventDate || '2026-01-01');
   const displayAgeNumber = typeof ageNumber === 'string' || typeof ageNumber === 'number'
-    ? String(ageNumber)
-    : '30';
+    ? String(ageNumber).trim()
+    : '';
   const displayAgeWord = typeof ageWord === 'string' || typeof ageWord === 'number'
-    ? String(ageWord)
-    : 'thirty';
+    ? String(ageWord).trim()
+    : '';
 
   return (
     <div style={styles.body}>
@@ -332,21 +332,23 @@ export default function BirthdayTheme({
           <span>{yearLabel}</span>
         </div>
 
-        <div style={styles.ageWrap}>
-          <div style={styles.ageNumber}>{displayAgeNumber}</div>
-          {displayAgeWord && <div style={styles.ageWord}>{displayAgeWord}</div>}
-        </div>
+        {(displayAgeNumber || displayAgeWord) && (
+          <div style={styles.ageWrap}>
+            {displayAgeNumber && <div style={styles.ageNumber}>{displayAgeNumber}</div>}
+            {displayAgeWord && <div style={styles.ageWord}>{displayAgeWord}</div>}
+          </div>
+        )}
 
         <div style={styles.titleBlock}>
           <div style={styles.invitationLabel}>Birthday Celebration</div>
-          <div style={styles.celebrant}>{eventName || 'Aurelia at Thirty'}</div>
+          <div style={styles.celebrant}>{eventName}</div>
         </div>
       </section>
 
       <section style={styles.content}>
         <div style={styles.leadCard}>
           <div style={styles.script}>celebrate with us</div>
-          <div style={styles.leadText}>An intimate evening of music, dinner, and champagne</div>
+          <div style={styles.leadText}>Join us for a day to remember</div>
         </div>
 
         <div style={styles.datePanel}>
@@ -358,11 +360,13 @@ export default function BirthdayTheme({
           </div>
         </div>
 
-        <div style={styles.venueCard}>
-          <div style={styles.label}>Venue</div>
-          <div style={styles.venueName}>{location || 'The Grand Ballroom, Lagos'}</div>
-          <div style={styles.timeText}>{time || '4PM Prompt'}</div>
-        </div>
+        {(location || time) && (
+          <div style={styles.venueCard}>
+            <div style={styles.label}>Venue</div>
+            {location && <div style={styles.venueName}>{location}</div>}
+            {time && <div style={styles.timeText}>{time}</div>}
+          </div>
+        )}
 
         {themeSecondaryImage ? (
           <div style={{ ...styles.secondaryImage, backgroundImage: `url("${themeSecondaryImage}")` }} />

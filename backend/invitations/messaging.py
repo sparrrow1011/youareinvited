@@ -28,6 +28,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from . import invite_message
 from .models import Invitation, MessageLog
 from .phones import digits_only, try_normalize_phone
 
@@ -299,12 +300,7 @@ def usable_channel(preferred: str, channels: dict) -> str | None:
 # ── Sending to one guest ──────────────────────────────────────────────────────
 
 def render(template: str, invitation: Invitation) -> str:
-    return (
-        template
-        .replace('{name}', invitation.name)
-        .replace('{event}', invitation.event.name)
-        .replace('{link}', invitation.get_invitation_url())
-    )
+    return invite_message.render(template, invitation, default='')
 
 
 # The GSM-7 alphabet plain SMS uses. Anything else (emoji, curly quotes) would

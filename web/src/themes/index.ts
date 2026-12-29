@@ -1,14 +1,50 @@
 import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
+import NamingTheme from './naming';
+import OwambeTheme from './owambe';
+import RemembranceTheme from './remembrance';
+import ThanksgivingTheme from './thanksgiving';
+import TradTheme from './trad';
 import WeddingTheme from './wedding';
 
 export const THEMES: ThemeMeta[] = [
+  {
+    id: 'wedding',
+    name: 'Wedding',
+    description: 'Editorial wedding invitation with custom photography and formal guest pass details',
+    accentColor: '#B9975B',
+    component: WeddingTheme,
+    occasions: ['wedding'],
+    extraFields: [
+      { key: 'location', label: 'Venue', placeholder: 'Chateau du Lac' },
+      { key: 'time', label: 'Time', placeholder: '4PM Prompt' },
+      { key: 'dressCode', label: 'Dress Code', placeholder: 'Garden formal in soft neutrals' },
+      { key: 'note', label: 'Invitation Note', placeholder: 'Celebrate this day of joy and devotion with us.' },
+    ],
+  },
+  {
+    id: 'trad',
+    name: 'Traditional Engagement',
+    description: 'Woven aso-oke colours, both families named, and the colours of the day for your guests',
+    accentColor: '#B8432B',
+    component: TradTheme,
+    occasions: ['trad', 'wedding'],
+    extraFields: [
+      { key: 'families', label: 'Families', placeholder: 'The families of Okafor & Adeyemi' },
+      { key: 'location', label: 'Venue', placeholder: "The bride's family house, Enugu" },
+      { key: 'time', label: 'Time', placeholder: '11:00 am prompt' },
+      { key: 'colours', label: 'Colours of the day', placeholder: 'Wine & Gold', hint: 'Colour names like wine, gold, emerald or royal blue show as swatches.' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Traditional attire. Aso-ebi available from the families.' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Two families, one joy. Come and witness the knocking of the door, the prayers and the dancing.' },
+    ],
+  },
   {
     id: 'birthday',
     name: 'Birthday',
     description: 'Luxury birthday soirée with portrait-led editorial styling',
     accentColor: '#D8B15F',
     component: BirthdayTheme,
+    occasions: ['birthday'],
     extraFields: [
       { key: 'ageNumber', label: 'Age (number)', placeholder: '30' },
       { key: 'ageWord',   label: 'Age (in words)', placeholder: 'thirty' },
@@ -17,20 +53,85 @@ export const THEMES: ThemeMeta[] = [
     ],
   },
   {
-    id: 'wedding',
-    name: 'Wedding',
-    description: 'Editorial wedding invitation with custom photography and formal guest pass details',
-    accentColor: '#B9975B',
-    component: WeddingTheme,
+    id: 'owambe',
+    name: 'Owambe',
+    description: 'Loud, gold and full of life: for milestone birthdays, anniversaries and big parties',
+    accentColor: '#E0218A',
+    component: OwambeTheme,
+    occasions: ['owambe', 'birthday'],
     extraFields: [
-      { key: 'location', label: 'Venue', placeholder: 'Chateau du Lac' },
-      { key: 'time', label: 'Time', placeholder: '4PM Prompt' },
-      { key: 'dressCode', label: 'Dress Code', placeholder: 'Garden formal in soft neutrals' },
-      { key: 'note', label: 'Invitation Note', placeholder: 'Celebrate this day of joy and devotion with us.' },
+      { key: 'celebrating', label: 'What we are celebrating', placeholder: 'Sixty years of grace and good living' },
+      { key: 'location', label: 'Venue', placeholder: 'Eko Hotel Convention Centre, Victoria Island' },
+      { key: 'time', label: 'Time', placeholder: '2:00 pm till late' },
+      { key: 'music', label: 'Music', placeholder: 'Live band & DJ' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Aso-ebi: royal blue and gold. Gele high, agbada flowing.' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Come and celebrate with us! Food dey, drinks dey, music dey.' },
+    ],
+  },
+  {
+    id: 'naming',
+    name: 'Naming Ceremony',
+    description: "Soft and airy, with the baby's names and what they mean",
+    accentColor: '#7F9C86',
+    component: NamingTheme,
+    occasions: ['naming'],
+    extraFields: [
+      { key: 'parents', label: 'Parents', placeholder: 'Mr & Mrs Adewale' },
+      { key: 'babyNames', label: 'Names and meanings', placeholder: 'Oluwatobiloba - God is great\nAdaeze - The king\'s daughter', multiline: true, hint: 'One name per line: the name, a dash, then what it means.' },
+      { key: 'location', label: 'Venue', placeholder: 'Our home, 12 Allen Avenue, Ikeja' },
+      { key: 'time', label: 'Time', placeholder: '10:00 am' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Come and rejoice with us as we give our little one their names.' },
+    ],
+  },
+  {
+    id: 'thanksgiving',
+    name: 'Thanksgiving Service',
+    description: 'A church order of service with a scripture, the service and the reception after',
+    accentColor: '#17284A',
+    component: ThanksgivingTheme,
+    occasions: ['thanksgiving'],
+    extraFields: [
+      { key: 'reason', label: 'Giving thanks for', placeholder: "giving thanks for 70 years of God's faithfulness" },
+      { key: 'location', label: 'Church', placeholder: 'Cathedral Church of Christ, Marina, Lagos' },
+      { key: 'time', label: 'Service time', placeholder: '10:00 am' },
+      { key: 'scripture', label: 'Scripture', placeholder: 'O give thanks unto the Lord, for he is good.', multiline: true },
+      { key: 'scriptureRef', label: 'Scripture reference', placeholder: 'Psalm 136:1' },
+      { key: 'reception', label: 'Reception', placeholder: 'Immediately after, at the church hall' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Please join us in church, and stay for lunch afterwards.' },
+    ],
+  },
+  {
+    id: 'remembrance',
+    name: 'Celebration of Life',
+    description: 'Calm and dignified, with a portrait, years of life and the order of events',
+    accentColor: '#8C7FA6',
+    component: RemembranceTheme,
+    occasions: ['remembrance'],
+    extraFields: [
+      { key: 'years', label: 'Years', placeholder: '1941 – 2026' },
+      { key: 'tribute', label: 'A few words', placeholder: 'A loving mother, grandmother and friend, who lived a full life of faith and kindness.', multiline: true },
+      { key: 'programme', label: 'Order of events', placeholder: "Service of songs | Friday 6pm | Family house\nFuneral service | Saturday 10am | St. Paul's Church\nReception | Afterwards | Family compound", multiline: true, hint: 'One event per line: what | when | where.' },
+      { key: 'location', label: 'Main venue', placeholder: "St. Paul's Anglican Church, Ibadan" },
+      { key: 'time', label: 'Main time', placeholder: '10:00 am' },
     ],
   },
 ];
 
 export function getTheme(id: string): ThemeMeta | undefined {
   return THEMES.find((t) => t.id === id);
+}
+
+/** Occasions guests and hosts can filter templates by, in display order. */
+export const OCCASION_FILTERS: { id: string; label: string }[] = [
+  { id: 'wedding', label: 'Weddings' },
+  { id: 'trad', label: 'Traditional engagements' },
+  { id: 'birthday', label: 'Birthdays' },
+  { id: 'owambe', label: 'Owambe' },
+  { id: 'naming', label: 'Naming ceremonies' },
+  { id: 'thanksgiving', label: 'Thanksgiving' },
+  { id: 'remembrance', label: 'Remembrance' },
+];
+
+export function themesFor(occasion: string): ThemeMeta[] {
+  return occasion ? THEMES.filter((t) => t.occasions.includes(occasion)) : THEMES;
 }

@@ -10,7 +10,6 @@ export interface EventDesignSectionProps {
   backgroundImageUrl: string | null;
   templateSuccess: string;
   onTemplateFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  isPro: boolean;
   selectedTheme: string;
   themeData: Record<string, unknown>;
   onThemeSave: (theme: string, data: Record<string, unknown>) => Promise<void>;
@@ -23,18 +22,19 @@ export interface EventDesignSectionProps {
   eventDate?: string;
   themeHeroImage: string | null;
   themeSecondaryImage: string | null;
+  /** The event's occasion, so matching templates are listed first. */
+  occasion?: string;
 }
 
 /**
  * Organizer Design tab: custom invitation artwork upload, template zone
- * guidance, and pro theme pairing.
+ * guidance, and the themed invitation page (open to every event).
  */
 export default function EventDesignSection({
   hasBackgroundImage,
   backgroundImageUrl,
   templateSuccess,
   onTemplateFileChange,
-  isPro,
   selectedTheme,
   themeData,
   onThemeSave,
@@ -47,6 +47,7 @@ export default function EventDesignSection({
   eventDate,
   themeHeroImage,
   themeSecondaryImage,
+  occasion,
 }: EventDesignSectionProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
@@ -115,33 +116,30 @@ export default function EventDesignSection({
             <p>Use a portrait graphic for the cleanest result on guest devices.</p>
             <p>Zone placement controls exactly where the QR code, guest name, and tag appear.</p>
             <p>
-              {isPro
-                ? 'Your plan includes themed invitation pages in addition to the uploaded invitation artwork.'
-                : 'Upgrade to Pro if you want to pair the uploaded template with a themed invitation page.'}
+              Pick a themed invitation page below. You can use it on its own or with your uploaded artwork.
             </p>
           </div>
         </div>
       </div>
 
-      {isPro && (
-        <div className="lg:col-span-2">
-          <ThemePicker
-            selectedTheme={selectedTheme}
-            themeData={themeData}
-            onSave={onThemeSave}
-            onImageUpload={onThemeImageUpload}
-            onImageClear={onThemeImageClear}
-            saving={savingTheme}
-            saved={themeSaved}
-            imageSavingField={themeImageSavingField}
-            eventName={eventName}
-            eventDate={eventDate}
-            themeHeroImage={themeHeroImage}
-            themeSecondaryImage={themeSecondaryImage}
-            hasTemplate={hasBackgroundImage}
-          />
+      <div className="lg:col-span-2">
+        <ThemePicker
+          selectedTheme={selectedTheme}
+          themeData={themeData}
+          onSave={onThemeSave}
+          onImageUpload={onThemeImageUpload}
+          onImageClear={onThemeImageClear}
+          saving={savingTheme}
+          saved={themeSaved}
+          imageSavingField={themeImageSavingField}
+          eventName={eventName}
+          eventDate={eventDate}
+          themeHeroImage={themeHeroImage}
+          themeSecondaryImage={themeSecondaryImage}
+          occasion={occasion}
+          hasTemplate={hasBackgroundImage}
+        />
         </div>
-      )}
     </div>
   );
 }

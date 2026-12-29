@@ -80,6 +80,7 @@ services:
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
+      - private_files:/app/private_media
     command: >
       sh -c "python manage.py collectstatic --noinput &&
              gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4 --timeout 60"
@@ -100,6 +101,7 @@ services:
         condition: service_healthy
     volumes:
       - media_files:/app/media
+      - private_files:/app/private_media
     command: python manage.py db_worker
     # On stop the worker finishes its current job, then exits. Docker's default
     # of 10s would kill a long WhatsApp send or image run partway through.
@@ -126,6 +128,7 @@ volumes:
   postgres_data:
   static_files:
   media_files:
+  private_files:
 
 networks:
   default:

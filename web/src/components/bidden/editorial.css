@@ -417,3 +417,13 @@ textarea.fx-input { resize: vertical; min-height: 96px; }
 .fx-steps-sm > li p { grid-column: 2; font-size: 1rem; }
 .fx-steps-sm > li:last-child { border-bottom: 0; }
 .fx-legal-extra { margin: 0 0 clamp(36px, 4vw, 56px); }
+
+/* ───── template filters ───── */
+.fx-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: clamp(40px, 5vw, 72px); }
+.fx-filter {
+  display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--plum);
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.fx-filter:hover { border-color: var(--plum); }
+.fx-filter.is-on { background: var(--ink); border-color: var(--ink); color: #fff3e6; }

@@ -225,6 +225,21 @@ export default function CelebrationGuestPage() {
           </section>
         )}
 
+        {data.gift_page && (
+          <section className="mt-5 rounded-3xl border border-white/50 bg-white/80 p-5 shadow-sm sm:p-6" aria-labelledby="guest-gifts">
+            <h2 id="guest-gifts" className="font-headline text-2xl">{data.gift_page.title}</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              {data.gift_page.remembrance
+                ? 'Make a contribution to the family, with a message.'
+                : 'Send a gift or chip in towards the wishlist, with a message.'}
+            </p>
+            <Link href={`/g/${data.gift_page.id}?guest=${guestId}`} className="mt-4 inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
+              {data.gift_page.remembrance ? 'Support the family' : 'Send a gift'}
+              <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+            </Link>
+          </section>
+        )}
+
         <section className="mt-10 rounded-3xl border border-white/40 bg-white/70 p-5 text-sm shadow-sm sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-brand">Your details</p>
           {removed ? (

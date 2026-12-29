@@ -243,6 +243,9 @@ def accept_invite(request, token):
         invite.accepted_by = request.user
         invite.accepted_at = timezone.now()
         invite.save(update_fields=['accepted_by', 'accepted_at'])
+        if invite.role == EventRole.PLANNER:
+            from .planner import on_event_joined  # avoids a circular import
+            on_event_joined(event, request.user)
 
     return Response(
         {'detail': 'You joined the event.', 'code': 'joined', 'event_id': str(event.id), 'role': invite.role},

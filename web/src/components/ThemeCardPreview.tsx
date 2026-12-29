@@ -1,3 +1,5 @@
+import ScaledThemePreview from '@/components/ScaledThemePreview';
+
 type ThemeCardPreviewProps = {
   themeId: string;
   themeName: string;
@@ -141,6 +143,10 @@ export default function ThemeCardPreview({
 
   if (themeId === 'wedding') {
     return <WeddingPreview eventName={previewEventName} />;
+  }
+
+  if (['trad', 'owambe', 'naming', 'thanksgiving', 'remembrance'].includes(themeId)) {
+    return <ScaledThemePreview themeId={themeId} eventName={previewEventName} themeData={previewThemeData} />;
   }
 
   return (

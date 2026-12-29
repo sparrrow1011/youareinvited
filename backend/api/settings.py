@@ -266,6 +266,27 @@ STORAGES = {
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
     },
+    # Files only the app may hand out (card PDFs hold every guest's gate QR).
+    # Never under MEDIA_ROOT, which /media/ serves to anyone; on S3 the
+    # objects are private and any URL is signed.
+    'private': (
+        {
+            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+            'OPTIONS': {
+                'location': 'private',
+                'default_acl': 'private',
+                'querystring_auth': True,
+                'custom_domain': None,
+                'file_overwrite': False,
+                'object_parameters': {'CacheControl': 'private, no-store'},
+            },
+        }
+        if USE_S3_STORAGE
+        else {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+            'OPTIONS': {'location': str(BASE_DIR / 'private_media'), 'base_url': None},
+        }
+    ),
 }
 
 
@@ -299,15 +320,22 @@ TASKS = {
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
 PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')
 
-# Aso-ebi paid in the app goes straight to the host's bank through a Paystack
-# subaccount. Off until host bank checks and payout terms are ready; hosts can
-# still collect by bank transfer and mark orders paid.
-ASO_EBI_ONLINE_PAYMENTS = config('ASO_EBI_ONLINE_PAYMENTS', default=False, cast=bool)
-# Fee the buyer pays on top of in-app payments: a percentage plus a flat amount
+# Aso-ebi and gifts paid in the app go straight to the host's bank through a
+# Paystack subaccount. Off until host bank checks and payout terms are ready;
+# hosts can still collect by bank transfer and mark payments received.
+# (The ASO_EBI_* names are the earlier names and still work.)
+HOST_PAYMENTS_ONLINE = config(
+    'HOST_PAYMENTS_ONLINE', default=config('ASO_EBI_ONLINE_PAYMENTS', default=False, cast=bool), cast=bool,
+)
+# Fee the payer adds on top of in-app payments: a percentage plus a flat amount
 # (kobo). It must cover Paystack's own fee (1.5% + ₦100, capped at ₦2,000),
-# which comes out of bidden's share so the host gets the full price.
-ASO_EBI_FEE_PERCENT = config('ASO_EBI_FEE_PERCENT', default=3.0, cast=float)
-ASO_EBI_FEE_FLAT_KOBO = config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int)
+# which comes out of bidden's share so the host gets the full amount.
+HOST_PAYMENTS_FEE_PERCENT = config(
+    'HOST_PAYMENTS_FEE_PERCENT', default=config('ASO_EBI_FEE_PERCENT', default=3.0, cast=float), cast=float,
+)
+HOST_PAYMENTS_FEE_FLAT_KOBO = config(
+    'HOST_PAYMENTS_FEE_FLAT_KOBO', default=config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int), cast=int,
+)
 
 # Messaging. Termii can send both WhatsApp (approved templates) and SMS, billed in
 # naira. Each Termii account has its own base URL (shown on the dashboard).

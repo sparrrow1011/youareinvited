@@ -3,7 +3,7 @@
 Roles:
   owner    Event.owner. Everything, including deleting the event and managing the team.
   co_host  Runs the event: details, guests, sending, analytics, upgrades.
-  planner  Same as co_host for now; the planner workspace (roadmap 2.6) builds on it.
+  planner  Same as co_host, plus their planner plan (roadmap 2.6) can cover the event.
   usher    Gate only: sees the guest list and checks guests in.
 
 A member of a celebration (CelebrationMember) has their role on every event in
@@ -19,6 +19,8 @@ from .models import Celebration, CelebrationMember, Event, EventMember, EventRol
 
 MANAGER_ROLES = frozenset({EventRole.OWNER.value, EventRole.CO_HOST.value, EventRole.PLANNER.value})
 ALL_ROLES = frozenset(role.value for role in EventRole)
+# Whose planner pass can cover an event: someone running it as owner or planner.
+PLANNER_COVER_ROLES = frozenset({EventRole.OWNER.value, EventRole.PLANNER.value})
 
 _RANK = {EventRole.USHER.value: 1, EventRole.CO_HOST.value: 2, EventRole.PLANNER.value: 2, EventRole.OWNER.value: 3}
 

@@ -15,6 +15,7 @@ import InvitationPreviewModal from '@/components/InvitationPreviewModal';
 import BulkWhatsAppModal from '@/components/BulkWhatsAppModal';
 import Dialog from '@/components/Dialog';
 import EventDesignSection from '@/components/EventDesignSection';
+import PrintCardsPanel from '@/components/PrintCardsPanel';
 import FormField from '@/components/FormField';
 import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
@@ -27,10 +28,12 @@ import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
 import EventHomeSection from '@/components/EventHomeSection';
 import AsoEbiList from '@/components/AsoEbiList';
+import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
+  { icon: 'work', label: 'Planner', href: '/planner' },
   { icon: 'group', label: 'Guest List', href: '#', active: true },
   // { icon: 'brush', label: 'Design Studio', href: '#' },
   // { icon: 'card_giftcard', label: 'Registry', href: '#' },
@@ -85,6 +88,12 @@ const EVENT_TABS = [
     label: 'Aso-ebi',
     icon: 'checkroom',
     description: 'Fabric orders, payments and the collection list.',
+  },
+  {
+    id: 'gifts',
+    label: 'Gifts',
+    icon: 'redeem',
+    description: 'Cash gifts, the wishlist and your thank-you list.',
   },
   {
     id: 'team',
@@ -1119,6 +1128,7 @@ export default function EventPage() {
           )}
 
           {activeTab === 'guests' && (
+            <>
             <EventGuestsSection
               invitations={invitations}
               invitationsLoading={invitationsLoading}
@@ -1150,6 +1160,8 @@ export default function EventPage() {
               onSendWhatsApp={() => setShowBulkWhatsAppModal(true)}
               onBulkDelete={handleBulkDelete}
             />
+            <PrintCardsPanel eventId={id} eventName={event?.name ?? ''} guestsVersion={invitations} />
+            </>
           )}
 
           {activeTab === 'design' && (
@@ -1158,7 +1170,7 @@ export default function EventPage() {
               backgroundImageUrl={event?.background_image ? resolveMediaUrl(event.background_image) : null}
               templateSuccess={templateSuccess}
               onTemplateFileChange={handleTemplateFileChange}
-              isPro={user?.plan === 'pro'}
+              occasion={event?.occasion}
               selectedTheme={selectedTheme}
               themeData={themeData}
               onThemeSave={handleSaveTheme}
@@ -1215,6 +1227,24 @@ export default function EventPage() {
               <AsoEbiList
                 target={{ event: event.id }}
                 intro={event.celebration ? 'Aso-ebi just for this event.' : undefined}
+              />
+            </div>
+          )}
+
+          {activeTab === 'gifts' && event && (
+            <div className="-mt-12">
+              {event.celebration && (
+                <p className="mt-12 rounded-3xl border border-white/50 bg-white/70 px-5 py-4 text-sm text-on-surface-variant">
+                  This event is part of{' '}
+                  <Link href={`/celebrations/${event.celebration.id}`} className="font-semibold text-brand hover:underline">
+                    {event.celebration.name}
+                  </Link>
+                  . Gifts for the whole celebration live there, and guests of this event see them.
+                </p>
+              )}
+              <GiftPageCard
+                target={{ event: event.id }}
+                intro={event.celebration ? 'A separate gift page just for this event. Guests see this one instead of the celebration\'s.' : undefined}
               />
             </div>
           )}

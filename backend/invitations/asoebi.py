@@ -7,7 +7,7 @@ Two ways to pay:
 
 - Bank transfer or cash (always available). The buyer sees the host's bank
   details, can say "I've sent it", and the host marks the order paid.
-- In the app (when ASO_EBI_ONLINE_PAYMENTS is on, Paystack is configured,
+- In the app (when HOST_PAYMENTS_ONLINE is on, Paystack is configured,
   the owner has a payout account and turned it on). Paystack settles the
   fabric price straight to the host's bank through a subaccount; the buyer
   pays bidden's fee on top. bidden never holds the host's money.
@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import csv
 import logging
-import math
 import uuid
 
 from django.conf import settings
@@ -34,9 +33,10 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from . import access, paystack
+from .hostpay import fee_for, online_switched_on, payout_account_for
 from .members import _display_name
 from .models import (
-    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, Event, PayoutAccount,
+    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, Event,
 )
 from .phones import InvalidPhoneNumber, normalize_phone
 
@@ -63,27 +63,11 @@ def is_owner(aso: AsoEbi, user) -> bool:
     return bool(user and user.is_authenticated and aso.owner.id == user.id)
 
 
-def online_switched_on() -> bool:
-    return bool(settings.ASO_EBI_ONLINE_PAYMENTS) and paystack.is_configured()
-
-
-def payout_account_for(user) -> PayoutAccount | None:
-    return PayoutAccount.objects.filter(user=user).first()
-
-
 def can_pay_online(aso: AsoEbi) -> bool:
     if not (aso.online_payments and online_switched_on()):
         return False
     account = payout_account_for(aso.owner)
     return bool(account and account.is_ready)
-
-
-def fee_for(subtotal_kobo: int) -> int:
-    """bidden's fee for an in-app payment, paid by the buyer on top."""
-    if subtotal_kobo <= 0:
-        return 0
-    percent = math.ceil(subtotal_kobo * settings.ASO_EBI_FEE_PERCENT / 100)
-    return percent + settings.ASO_EBI_FEE_FLAT_KOBO
 
 
 def accepting_orders(aso: AsoEbi) -> bool:
@@ -116,16 +100,18 @@ def _image_url(option: AsoEbiOption, request=None) -> str | None:
 
 def _target_payload(aso: AsoEbi) -> dict:
     if aso.celebration_id:
-        dates = [d for d in aso.celebration.events.values_list('date', flat=True) if d]
+        events = list(aso.celebration.events.values_list('date', 'occasion'))
+        dates = [d for d, _ in events if d]
+        kinds = {o for _, o in events}
         return {
             'type': 'celebration', 'id': str(aso.celebration_id), 'name': aso.celebration.name,
             'date': min(dates) if dates else None,
+            'occasion': 'remembrance' if 'remembrance' in kinds else '',
         }
-    return {'type': 'event', 'id': str(aso.event_id), 'name': aso.event.name, 'date': aso.event.date}
-
-
-def _mask(number: str) -> str:
-    return f"······{number[-4:]}" if number else ''
+    return {
+        'type': 'event', 'id': str(aso.event_id), 'name': aso.event.name, 'date': aso.event.date,
+        'occasion': aso.event.occasion,
+    }
 
 
 # Serializers -----------------------------------------------------------------
@@ -308,8 +294,8 @@ def aso_payload(aso: AsoEbi, user, request=None, full=True) -> dict:
             'switched_on': online_switched_on(),
             'payout_ready': bool(account and account.is_ready),
             'active': can_pay_online(aso),
-            'fee_percent': settings.ASO_EBI_FEE_PERCENT,
-            'fee_flat_kobo': settings.ASO_EBI_FEE_FLAT_KOBO,
+            'fee_percent': settings.HOST_PAYMENTS_FEE_PERCENT,
+            'fee_flat_kobo': settings.HOST_PAYMENTS_FEE_FLAT_KOBO,
         }
     return data
 
@@ -327,8 +313,8 @@ def public_aso_payload(aso: AsoEbi, request=None) -> dict:
         'host_name': _display_name(aso.owner),
         'options': [option_payload(o, sold, request, public=True) for o in aso.options.filter(is_active=True)],
         'can_pay_online': can_pay_online(aso),
-        'fee_percent': settings.ASO_EBI_FEE_PERCENT,
-        'fee_flat_kobo': settings.ASO_EBI_FEE_FLAT_KOBO,
+        'fee_percent': settings.HOST_PAYMENTS_FEE_PERCENT,
+        'fee_flat_kobo': settings.HOST_PAYMENTS_FEE_FLAT_KOBO,
     }
 
 
@@ -810,75 +796,6 @@ def _safe_cell(value: str) -> str:
     """Stop spreadsheet apps treating buyer-typed text as a formula."""
     value = value or ''
     return f"'{value}" if value[:1] in ('=', '+', '-', '@', '\t', '\r') else value
-
-
-# Payout account (owner) ----------------------------------------------------------
-
-
-def payout_payload(account: PayoutAccount | None) -> dict:
-    return {
-        'switched_on': online_switched_on(),
-        'account': None if account is None else {
-            'bank_code': account.bank_code,
-            'bank_name': account.bank_name,
-            'account_number': _mask(account.account_number),
-            'account_name': account.account_name,
-            'ready': account.is_ready,
-        },
-    }
-
-
-@api_view(['GET', 'PUT'])
-@permission_classes([IsAuthenticated])
-def payout_account(request):
-    """GET / PUT {bank_code, account_number} /api/payout-account/"""
-    account = payout_account_for(request.user)
-    if request.method == 'GET':
-        return Response(payout_payload(account))
-    if not online_switched_on():
-        return _error('Paying in the app is not available yet.', 'online_payments_off', status.HTTP_503_SERVICE_UNAVAILABLE)
-    bank_code = str(request.data.get('bank_code') or '').strip()
-    account_number = str(request.data.get('account_number') or '').strip()
-    if not bank_code:
-        return _error('Choose your bank.', 'bank_required')
-    if not (account_number.isdigit() and len(account_number) == 10):
-        return _error('Enter the 10-digit account number (NUBAN).', 'invalid_account_number')
-    try:
-        banks = {bank['code']: bank['name'] for bank in paystack.list_banks()}
-        if bank_code not in banks:
-            return _error('Choose your bank.', 'bank_required')
-        account_name = paystack.resolve_account(account_number, bank_code)
-        if not account_name:
-            return _error('We could not find that account. Check the number and bank.', 'account_not_found')
-        business_name = _display_name(request.user) or account_name
-        if account and account.subaccount_code:
-            code = paystack.update_subaccount(
-                account.subaccount_code, business_name=business_name, bank_code=bank_code, account_number=account_number,
-            )
-        else:
-            code = paystack.create_subaccount(business_name=business_name, bank_code=bank_code, account_number=account_number)
-    except paystack.PaystackError as exc:
-        return _error(f'Could not check that account: {exc}', 'paystack_error', status.HTTP_502_BAD_GATEWAY)
-    account, _ = PayoutAccount.objects.update_or_create(user=request.user, defaults={
-        'bank_code': bank_code,
-        'bank_name': banks[bank_code],
-        'account_number': account_number,
-        'account_name': account_name,
-        'subaccount_code': code,
-    })
-    return Response(payout_payload(account))
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def payout_banks(request):
-    """GET /api/payout-account/banks/"""
-    if not online_switched_on():
-        return Response([])
-    try:
-        return Response(paystack.list_banks())
-    except paystack.PaystackError as exc:
-        return _error(f'Could not load banks: {exc}', 'paystack_error', status.HTTP_502_BAD_GATEWAY)
 
 
 # Public (buyers) -----------------------------------------------------------------

@@ -17,7 +17,7 @@ import Wordmark from '@/components/bidden/Wordmark';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
-  // { icon: 'group', label: 'Guest List', href: '#' },
+  { icon: 'work', label: 'Planner', href: '/planner' },
   { icon: 'leaderboard', label: 'Analytics', href: '/analytics', active: true },
 ];
 
