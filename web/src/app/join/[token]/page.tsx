@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { teamService, ROLE_DESCRIPTIONS, ROLE_LABELS, type InvitePreview } from '@/lib/api';
-import { getToken } from '@/lib/auth';
-import { isExpiredJwt } from '@/lib/jwt';
+import { hasSession } from '@/lib/auth';
 
 const DEAD_LINK_TEXT: Record<string, string> = {
   accepted: 'This invite link has already been used.',
@@ -39,8 +38,7 @@ export default function JoinEventPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const jwt = getToken();
-    setSignedIn(Boolean(jwt && !isExpiredJwt(jwt)));
+    setSignedIn(hasSession());
     teamService
       .previewInvite(token)
       .then(setPreview)

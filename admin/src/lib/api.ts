@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { clearAdminToken, getAdminToken } from './auth';
+import { freshAdminToken, logoutAdmin, refreshAdminSession } from './auth';
 
 const api = axios.create({
   baseURL: '/api',
@@ -7,9 +7,10 @@ const api = axios.create({
 
 let hasRedirectedForAuthFailure = false;
 
-// Attach JWT as Bearer token on every request
-api.interceptors.request.use((config) => {
-  const token = getAdminToken();
+// Attach JWT as Bearer token on every request, renewing it first when it is
+// about to run out (the 1-hour token is swapped quietly; see lib/auth.ts).
+api.interceptors.request.use(async (config) => {
+  const token = freshAdminToken() ?? (typeof window !== 'undefined' ? await refreshAdminSession() : null);
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
   }
@@ -18,11 +19,22 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
+    const config = error.config as (typeof error.config & { _renewed?: boolean }) | undefined;
+
+    // Refused early (a password change elsewhere, a fast clock): renew once and retry.
+    if (typeof window !== 'undefined' && status === 401 && config && !config._renewed) {
+      config._renewed = true;
+      const token = await refreshAdminSession();
+      if (token) {
+        config.headers['Authorization'] = `Bearer ${token}`;
+        return api.request(config);
+      }
+    }
 
     if (typeof window !== 'undefined' && (status === 401 || status === 403)) {
-      clearAdminToken();
+      await logoutAdmin();
 
       if (!hasRedirectedForAuthFailure) {
         hasRedirectedForAuthFailure = true;

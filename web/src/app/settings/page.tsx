@@ -63,6 +63,8 @@ export default function SettingsPage() {
   const [brandStatus, setBrandStatus] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -243,6 +245,19 @@ export default function SettingsPage() {
       setPageError(getErrorMessage(error, 'Failed to export your account data.'));
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleSignOutEverywhere = async () => {
+    setSigningOutAll(true);
+    setPageError('');
+    try {
+      await authService.logoutEverywhere();
+      window.location.href = '/login?reason=signed-out-everywhere';
+    } catch (error) {
+      setPageError(getErrorMessage(error, 'Could not sign out your other devices. Try again.'));
+      setSigningOutAll(false);
+      setConfirmSignOutAll(false);
     }
   };
 
@@ -570,6 +585,45 @@ export default function SettingsPage() {
               >
                 {profileSaving ? 'Saving…' : 'Save Profile'}
               </button>
+            </div>
+
+            <div className="mt-6 pt-6 border-t border-outline-variant/15 flex flex-wrap items-center justify-between gap-3">
+              <div className="max-w-md">
+                <p className="text-sm font-semibold text-on-surface">Sign out of all devices</p>
+                <p className="text-sm text-on-surface-variant">
+                  Signs you out everywhere you use bidden, including phones, other browsers and this one. Changing your password does this too.
+                </p>
+              </div>
+              {confirmSignOutAll ? (
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm signing out of all devices">
+                  <span className="text-sm text-on-surface-variant">Sign out everywhere?</span>
+                  <button
+                    type="button"
+                    onClick={handleSignOutEverywhere}
+                    disabled={signingOutAll}
+                    className="inline-flex items-center justify-center px-5 py-3 rounded-full bg-tertiary text-white text-sm font-semibold disabled:opacity-60"
+                  >
+                    {signingOutAll ? 'Signing out…' : 'Yes, sign out'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSignOutAll(false)}
+                    disabled={signingOutAll}
+                    className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOutAll(true)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
+                >
+                  <span className="material-symbols-outlined text-base">devices</span>
+                  Sign out of all devices
+                </button>
+              )}
             </div>
           </form>
 

@@ -67,7 +67,11 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(
-    reason === 'session-expired' ? 'Your session expired. Sign in again.' : ''
+    reason === 'session-expired'
+      ? 'Your session expired. Sign in again.'
+      : reason === 'signed-out-everywhere'
+        ? 'You are signed out on every device. Sign in again to continue.'
+        : ''
   );
   const [loading, setLoading] = useState(false);
 
