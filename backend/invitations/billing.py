@@ -31,7 +31,7 @@ from . import access
 from . import asoebi, gifts, paystack
 from . import tasks as jobs
 from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
-from .plans import SOURCE_ACCOUNT_PRO, event_plan, plan_summary, upgrade_price_kobo
+from .plans import SOURCE_ACCOUNT_PRO, SOURCE_PLANNER, event_plan, plan_summary, upgrade_price_kobo
 
 logger = logging.getLogger(__name__)
 
@@ -47,15 +47,21 @@ class PlanTierSerializer(serializers.ModelSerializer):
 
 class PaymentSerializer(serializers.ModelSerializer):
     event = serializers.UUIDField(source='event_id', read_only=True)
-    tier = serializers.CharField(source='tier.code', read_only=True)
-    tier_name = serializers.CharField(source='tier.name', read_only=True)
+    tier = serializers.CharField(source='tier.code', read_only=True, default=None)
+    # What was bought: the tier's name, or the planner plan's.
+    tier_name = serializers.CharField(source='label', read_only=True)
+    refunded_kobo = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
         fields = [
-            'id', 'reference', 'event', 'event_name', 'tier', 'tier_name',
-            'amount_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
+            'id', 'reference', 'kind', 'event', 'event_name', 'tier', 'tier_name',
+            'amount_kobo', 'refunded_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
         ]
+
+    def get_refunded_kobo(self, payment) -> int:
+        from .refunds import refunded_kobo
+        return refunded_kobo(payment)
 
 
 # ── Fulfilment ────────────────────────────────────────────────
@@ -70,7 +76,9 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
     """
     with transaction.atomic():
         payment = (
-            Payment.objects.select_for_update()
+            # Lock only the payment row: PostgreSQL can't lock the nullable side of
+            # the outer join select_related adds for tier.
+            Payment.objects.select_for_update(of=('self',))
             .select_related('tier')
             .filter(reference=reference)
             .first()
@@ -109,8 +117,11 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
         payment.failure_reason = ''
         payment.save()
 
-        if payment.event_id:
-            event = Event.objects.select_for_update().select_related('plan_tier').get(pk=payment.event_id)
+        if payment.kind == Payment.Kind.PLANNER_PASS:
+            from .planner import activate_pass
+            activate_pass(payment)
+        elif payment.event_id:
+            event = Event.objects.select_for_update(of=('self',)).select_related('plan_tier').get(pk=payment.event_id)
             # Never downgrade: if another payment already moved the event higher, keep it.
             if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
                 event.plan_tier = payment.tier
@@ -121,7 +132,7 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
             event_id = str(event.id)
             transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
 
-    logger.info('Payment %s fulfilled: event %s → %s.', reference, payment.event_id, payment.tier.code)
+    logger.info('Payment %s fulfilled: %s (%s).', reference, payment.label, payment.event_id or payment.user_id)
     return payment
 
 
@@ -159,11 +170,13 @@ def start_checkout(request, event: Event) -> Response:
     if not paystack.is_configured():
         return Response({'detail': 'Payments are not available right now.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    if event_plan(event).source == SOURCE_ACCOUNT_PRO:
-        return Response(
-            {'detail': 'Your account already includes every paid feature.', 'code': 'already_unlocked'},
-            status=status.HTTP_400_BAD_REQUEST,
+    source = event_plan(event).source
+    if source in (SOURCE_ACCOUNT_PRO, SOURCE_PLANNER):
+        detail = (
+            'Your account already includes every paid feature.' if source == SOURCE_ACCOUNT_PRO
+            else 'A planner plan already covers this event.'
         )
+        return Response({'detail': detail, 'code': 'already_unlocked'}, status=status.HTTP_400_BAD_REQUEST)
 
     tier = PlanTier.objects.filter(code=request.data.get('tier'), is_active=True).first()
     if tier is None:
@@ -226,7 +239,9 @@ def verify_payment(request):
     with Paystack (if not already confirmed by the webhook).
     """
     reference = (request.data.get('reference') or '').strip()
-    payment = get_object_or_404(Payment.objects.select_related('tier', 'event'), reference=reference, user=request.user)
+    payment = get_object_or_404(
+        Payment.objects.select_related('tier', 'planner_plan', 'event'), reference=reference, user=request.user,
+    )
 
     if payment.status == Payment.Status.PENDING:
         try:
@@ -235,7 +250,10 @@ def verify_payment(request):
             return Response({'detail': f'Could not confirm payment yet: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
 
     response = {'payment': PaymentSerializer(payment).data}
-    if payment.event_id:
+    if payment.kind == Payment.Kind.PLANNER_PASS:
+        from .planner import pass_summary
+        response['planner'] = pass_summary(request.user)
+    elif payment.event_id:
         event = Event.objects.select_related('plan_tier', 'owner__profile').get(pk=payment.event_id)
         response['event_plan'] = plan_summary(event)
     return Response(response)
@@ -245,7 +263,7 @@ def verify_payment(request):
 @permission_classes([IsAuthenticated])
 def list_payments(request):
     """GET /api/payments/ — the organizer's purchase history."""
-    payments = Payment.objects.filter(user=request.user).select_related('tier')
+    payments = Payment.objects.filter(user=request.user).select_related('tier', 'planner_plan').prefetch_related('refunds')
     return Response(PaymentSerializer(payments, many=True).data)
 
 
@@ -268,7 +286,11 @@ def paystack_webhook(request):
     except ValueError:
         return Response({'detail': 'Invalid JSON.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    if payload.get('event') == 'charge.success':
+    event_name = payload.get('event') or ''
+    if event_name.startswith('refund.'):
+        from .refunds import apply_refund_webhook
+        apply_refund_webhook(event_name, payload.get('data') or {})
+    elif event_name == 'charge.success':
         data = payload.get('data') or {}
         reference = data.get('reference')
         if (

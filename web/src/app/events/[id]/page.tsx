@@ -33,6 +33,7 @@ import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
+  { icon: 'work', label: 'Planner', href: '/planner' },
   { icon: 'group', label: 'Guest List', href: '#', active: true },
   // { icon: 'brush', label: 'Design Studio', href: '#' },
   // { icon: 'card_giftcard', label: 'Registry', href: '#' },

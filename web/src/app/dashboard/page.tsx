@@ -23,7 +23,7 @@ const eventTabHref = (eventId: string, tab: string) => (
 
 const NAV_LINKS = [
   { icon: 'dashboard', label: 'Dashboard', href: '/dashboard', active: true },
-  // { icon: 'group', label: 'Guest List', href: '#' },
+  { icon: 'work', label: 'Planner', href: '/planner' },
   { icon: 'leaderboard', label: 'Analytics', href: '/analytics' },
 ];
 

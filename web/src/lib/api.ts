@@ -948,7 +948,7 @@ export const reminderService = {
 // ── Plans & payments (Paystack) ───────────────────────────────
 
 export interface EventPlan {
-  source: 'free' | 'paid' | 'account_pro';
+  source: 'free' | 'paid' | 'account_pro' | 'planner';
   is_paid: boolean;
   tier: string | null;
   tier_name: string;
@@ -984,11 +984,14 @@ export interface PlansResponse {
 export interface PaymentRecord {
   id: string;
   reference: string;
+  kind: 'event_plan' | 'planner_pass';
   event: string | null;
   event_name: string;
-  tier: string;
+  tier: string | null;
+  /** What was bought: the event tier's name or the planner plan's. */
   tier_name: string;
   amount_kobo: number;
+  refunded_kobo: number;
   currency: string;
   status: 'pending' | 'success' | 'failed';
   channel: string;
@@ -1649,4 +1652,90 @@ export const cardPrintService = {
   /** The finished PDF. Signed-in only: it holds every guest's gate QR. */
   download: async (eventId: string, printId: string): Promise<Blob> =>
     (await api.get(`/events/${eventId}/card-prints/${printId}/download/`, { responseType: 'blob' })).data,
+};
+
+// ── Planner workspace (roadmap 2.6) ───────────────────────────
+
+export interface PlannerPlan {
+  code: string;
+  name: string;
+  days: number;
+  price_kobo: number;
+  event_limit: number;
+}
+
+export interface PlannerPass {
+  active: boolean;
+  plan: PlannerPlan | null;
+  until: string | null;
+  days_left: number | null;
+  event_limit: number;
+  covered_count: number;
+  plans: PlannerPlan[];
+  payments_enabled: boolean;
+}
+
+export interface PlannerBoardEvent {
+  id: string;
+  name: string;
+  date: string;
+  start_time: string | null;
+  venue_name: string;
+  days_to_go: number;
+  role: 'owner' | 'co_host' | 'planner' | 'usher' | null;
+  celebration: { id: string; name: string } | null;
+  can_cover: boolean;
+  client: { id: string; name: string } | null;
+  covered: boolean;
+  plan: { source: EventPlan['source']; tier_name: string; is_paid: boolean };
+  guests: number;
+  sent: number;
+  replied: number;
+  attending: number;
+  arrived: number;
+  collected_kobo: number;
+  failed_messages: number;
+  progress: { done: number; total: number };
+  next_step: { key: string; title: string; tab: string } | null;
+}
+
+export interface PlannerBoard {
+  upcoming: PlannerBoardEvent[];
+  past: PlannerBoardEvent[];
+  totals: { upcoming: number; this_month: number; guests: number; collected_kobo: number };
+  planner: PlannerPass;
+}
+
+export interface PlannerClient {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  events: { id: string; name: string; date: string }[];
+  created_at: string;
+}
+
+export type PlannerClientInput = Pick<PlannerClient, 'name' | 'phone' | 'email' | 'notes'>;
+
+export const plannerService = {
+  getPass: async (): Promise<PlannerPass> => (await api.get('/planner/')).data,
+  /** Starts a Paystack checkout for a pass; send the browser to `authorization_url`. */
+  checkout: async (plan: string): Promise<{ authorization_url: string; reference: string }> =>
+    (await api.post('/planner/checkout/', { plan })).data,
+  verify: async (reference: string): Promise<{ payment: PaymentRecord; planner?: PlannerPass }> =>
+    (await api.post('/payments/verify/', { reference })).data,
+  getBoard: async (): Promise<PlannerBoard> => (await api.get('/planner/events/')).data,
+  updateEvent: async (
+    eventId: string,
+    data: { client?: string | null; covered?: boolean },
+  ): Promise<PlannerBoardEvent> => (await api.patch(`/planner/events/${eventId}/`, data)).data,
+  listClients: async (): Promise<PlannerClient[]> => (await api.get('/planner/clients/')).data,
+  createClient: async (data: PlannerClientInput): Promise<PlannerClient> =>
+    (await api.post('/planner/clients/', data)).data,
+  updateClient: async (id: string, data: Partial<PlannerClientInput>): Promise<PlannerClient> =>
+    (await api.patch(`/planner/clients/${id}/`, data)).data,
+  deleteClient: async (id: string): Promise<void> => {
+    await api.delete(`/planner/clients/${id}/`);
+  },
 };
