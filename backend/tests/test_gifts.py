@@ -424,3 +424,22 @@ def test_late_online_payment_counts_even_after_cancel(host, online, page):
     assert host.patch(f'/api/gift-pages/{page.id}/gifts/{gift.id}/', {'status': 'cancelled'}, format='json').status_code == 200
     signed_webhook({'event': 'charge.success', 'data': online.paid(gift)})
     assert Gift.objects.get(pk=gift.id).status == Gift.Status.RECEIVED
+
+
+def test_gift_update_locks_only_the_gift_row(host, page, fridge, monkeypatch):
+    """PostgreSQL refuses FOR UPDATE on the nullable side of the item join."""
+    from django.db.models import QuerySet
+
+    gift_id = give(page, item=str(fridge.id)).data['id']
+    calls = []
+    original = QuerySet.select_for_update
+
+    def spy(self, *args, **kwargs):
+        if self.model is Gift:
+            calls.append(kwargs.get('of'))
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(QuerySet, 'select_for_update', spy)
+    response = host.patch(f'/api/gift-pages/{page.id}/gifts/{gift_id}/', {'status': 'received'}, format='json')
+    assert response.status_code == 200
+    assert calls == [('self',)]

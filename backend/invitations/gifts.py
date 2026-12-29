@@ -567,7 +567,7 @@ class GiftPageViewSet(viewsets.GenericViewSet):
         if isinstance(page, Response):
             return page
         with transaction.atomic():
-            gift = get_object_or_404(Gift.objects.select_for_update().select_related('item'), pk=gift_id, gift_page=page)
+            gift = get_object_or_404(Gift.objects.select_for_update(of=('self',)).select_related('item'), pk=gift_id, gift_page=page)
             fields = {'updated_at'}
             new_status = request.data.get('status')
             if new_status is not None and new_status != gift.status:
