@@ -24,8 +24,8 @@ SECRET = 'sk_test_unit_tests_only'
 def setup(settings, monkeypatch):
     cache.clear()  # anonymous requests are throttled across tests
     settings.FRONTEND_URL = 'https://app.example.test'
-    settings.ASO_EBI_FEE_PERCENT = 3.0
-    settings.ASO_EBI_FEE_FLAT_KOBO = 10000
+    settings.HOST_PAYMENTS_FEE_PERCENT = 3.0
+    settings.HOST_PAYMENTS_FEE_FLAT_KOBO = 10000
     # Django 5.0 on Python 3.14 crashes logging 5xx responses locally.
     monkeypatch.setattr(logging.getLogger('django.request'), 'disabled', True)
     yield
@@ -116,7 +116,7 @@ class FakePaystack:
 @pytest.fixture
 def online(settings, monkeypatch, user, aso):
     settings.PAYSTACK_SECRET_KEY = SECRET
-    settings.ASO_EBI_ONLINE_PAYMENTS = True
+    settings.HOST_PAYMENTS_ONLINE = True
     fake = FakePaystack(monkeypatch)
     PayoutAccount.objects.create(
         user=user, bank_code='058', bank_name='GTBank', account_number='0123456789',
@@ -381,7 +381,7 @@ def test_online_paid_order_cannot_be_cancelled_by_host(online, host, aso, fabric
 
 
 def test_online_unavailable_when_switched_off(settings, aso, fabric):
-    settings.ASO_EBI_ONLINE_PAYMENTS = False
+    settings.HOST_PAYMENTS_ONLINE = False
     aso.online_payments = True
     aso.save()
     assert place(aso, (fabric, 1), pay_online=True, buyer_email='b@example.com').data['code'] == 'online_unavailable'
@@ -390,7 +390,7 @@ def test_online_unavailable_when_switched_off(settings, aso, fabric):
 
 def test_turning_on_online_needs_owner_and_payout_account(settings, monkeypatch, host, user, aso, celebration):
     settings.PAYSTACK_SECRET_KEY = SECRET
-    settings.ASO_EBI_ONLINE_PAYMENTS = True
+    settings.HOST_PAYMENTS_ONLINE = True
     FakePaystack(monkeypatch)
     response = host.patch(f'/api/aso-ebi/{aso.id}/', {'online_payments': True}, format='json')
     assert response.data['code'] == 'payout_account_required'
@@ -412,7 +412,7 @@ def test_turning_on_online_needs_owner_and_payout_account(settings, monkeypatch,
 
 
 def test_payout_account_refused_while_switched_off(host, settings):
-    settings.ASO_EBI_ONLINE_PAYMENTS = False
+    settings.HOST_PAYMENTS_ONLINE = False
     response = host.put('/api/payout-account/', {'bank_code': '058', 'account_number': '0123456789'}, format='json')
     assert response.status_code == 503
 

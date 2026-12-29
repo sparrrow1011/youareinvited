@@ -299,15 +299,22 @@ TASKS = {
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
 PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')
 
-# Aso-ebi paid in the app goes straight to the host's bank through a Paystack
-# subaccount. Off until host bank checks and payout terms are ready; hosts can
-# still collect by bank transfer and mark orders paid.
-ASO_EBI_ONLINE_PAYMENTS = config('ASO_EBI_ONLINE_PAYMENTS', default=False, cast=bool)
-# Fee the buyer pays on top of in-app payments: a percentage plus a flat amount
+# Aso-ebi and gifts paid in the app go straight to the host's bank through a
+# Paystack subaccount. Off until host bank checks and payout terms are ready;
+# hosts can still collect by bank transfer and mark payments received.
+# (The ASO_EBI_* names are the earlier names and still work.)
+HOST_PAYMENTS_ONLINE = config(
+    'HOST_PAYMENTS_ONLINE', default=config('ASO_EBI_ONLINE_PAYMENTS', default=False, cast=bool), cast=bool,
+)
+# Fee the payer adds on top of in-app payments: a percentage plus a flat amount
 # (kobo). It must cover Paystack's own fee (1.5% + ₦100, capped at ₦2,000),
-# which comes out of bidden's share so the host gets the full price.
-ASO_EBI_FEE_PERCENT = config('ASO_EBI_FEE_PERCENT', default=3.0, cast=float)
-ASO_EBI_FEE_FLAT_KOBO = config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int)
+# which comes out of bidden's share so the host gets the full amount.
+HOST_PAYMENTS_FEE_PERCENT = config(
+    'HOST_PAYMENTS_FEE_PERCENT', default=config('ASO_EBI_FEE_PERCENT', default=3.0, cast=float), cast=float,
+)
+HOST_PAYMENTS_FEE_FLAT_KOBO = config(
+    'HOST_PAYMENTS_FEE_FLAT_KOBO', default=config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int), cast=int,
+)
 
 # Messaging. Termii sends both WhatsApp (approved templates) and SMS, billed in
 # naira. Each Termii account has its own base URL (shown on the dashboard).

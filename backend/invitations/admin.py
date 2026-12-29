@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift
 
 
 @admin.register(Invitation)
@@ -239,4 +239,41 @@ class PayoutAccountAdmin(admin.ModelAdmin):
     readonly_fields = ['user', 'bank_code', 'bank_name', 'account_number', 'account_name', 'subaccount_code']
 
     def has_add_permission(self, request):
+        return False
+
+
+class WishlistItemInline(admin.TabularInline):
+    model = WishlistItem
+    extra = 0
+    fields = ['name', 'price_kobo', 'allow_partial', 'is_active', 'sort_order']
+
+
+@admin.register(GiftPage)
+class GiftPageAdmin(admin.ModelAdmin):
+    list_display = ['title', 'celebration', 'event', 'accepts_cash', 'is_open', 'online_payments', 'created_at']
+    list_filter = ['is_open', 'online_payments', 'accepts_cash']
+    search_fields = ['title', 'celebration__name', 'event__name']
+    raw_id_fields = ['celebration', 'event', 'created_by']
+    inlines = [WishlistItemInline]
+
+
+@admin.register(Gift)
+class GiftAdmin(admin.ModelAdmin):
+    """Read-only. Hosts manage gifts in the app; in-app gifts only through Paystack."""
+    list_display = ['giver_name', 'gift_page', 'amount_naira', 'fee_kobo', 'status', 'payment_method', 'received_at', 'created_at']
+    list_filter = ['status', 'payment_method', 'created_at']
+    search_fields = ['giver_name', 'giver_phone', 'paystack_reference', 'gift_page__title']
+    date_hierarchy = 'created_at'
+
+    @admin.display(description='Amount (₦)', ordering='amount_kobo')
+    def amount_naira(self, obj):
+        return f"{obj.amount_kobo / 100:,.0f}"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

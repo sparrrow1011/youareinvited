@@ -1224,3 +1224,134 @@ class AsoEbiOrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} × {self.option_name}"
+
+
+# ── Digital gifts (roadmap 2.3) ───────────────────────────────
+
+
+def wishlist_item_image_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'jpg'
+    owner = instance.gift_page.owner
+    return f"{_safe_username(owner)}/gifts/{instance.gift_page_id}/{instance.id}.{ext}"
+
+
+class GiftPage(models.Model):
+    """Where guests give a celebration's or an event's hosts money: any amount,
+    or towards something on the wishlist. One per celebration or event."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # public link
+    celebration = models.OneToOneField(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='gift_page',
+    )
+    event = models.OneToOneField(Event, null=True, blank=True, on_delete=models.CASCADE, related_name='gift_page')
+    title = models.CharField(max_length=120, default='Gifts')
+    message = models.TextField(blank=True, default='')
+    accepts_cash = models.BooleanField(default=True, help_text='Guests can give any amount, not just wishlist items.')
+    # Shown to guests who give by bank transfer.
+    bank_name = models.CharField(max_length=100, blank=True, default='')
+    account_number = models.CharField(max_length=10, blank=True, default='')
+    account_name = models.CharField(max_length=150, blank=True, default='')
+    is_open = models.BooleanField(default=True)
+    online_payments = models.BooleanField(default=False, help_text='Guests can give in the app (Paystack).')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(celebration__isnull=False, event__isnull=True)
+                    | models.Q(celebration__isnull=True, event__isnull=False)
+                ),
+                name='gift_page_for_celebration_or_event',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} · {self.target.name}"
+
+    @property
+    def target(self):
+        return self.celebration or self.event
+
+    @property
+    def owner(self):
+        return self.target.owner
+
+
+class WishlistItem(models.Model):
+    """Something the hosts would like. Several guests can chip in towards it."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    gift_page = models.ForeignKey(GiftPage, on_delete=models.CASCADE, related_name='items')
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=300, blank=True, default='')
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    allow_partial = models.BooleanField(default=True, help_text='Guests can give part of the price.')
+    image = models.ImageField(upload_to=wishlist_item_image_path, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.gift_page.title})"
+
+
+class Gift(models.Model):
+    """One guest's gift. The id is the giver's private link to it."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting to be received'
+        RECEIVED = 'received', 'Received'
+        CANCELLED = 'cancelled', 'Not received'
+
+    class Method(models.TextChoices):
+        TRANSFER = 'transfer', 'Bank transfer'
+        CASH = 'cash', 'Cash'
+        ONLINE = 'online', 'Given in the app'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    gift_page = models.ForeignKey(GiftPage, on_delete=models.PROTECT, related_name='gifts')
+    item = models.ForeignKey(WishlistItem, null=True, blank=True, on_delete=models.PROTECT, related_name='gifts')
+    # Who gave it, when they came from their own invitation link.
+    invitation = models.ForeignKey(
+        Invitation, null=True, blank=True, on_delete=models.SET_NULL, related_name='gifts',
+    )
+    celebration_guest = models.ForeignKey(
+        CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='gifts',
+    )
+    giver_name = models.CharField(max_length=120)
+    giver_phone = models.CharField(max_length=20, blank=True, default='')
+    giver_email = models.EmailField(blank=True, default='')
+    message = models.TextField(blank=True, default='', max_length=1000)
+    amount_kobo = models.PositiveIntegerField()
+    # Added on top for in-app gifts only; the host receives the amount.
+    fee_kobo = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=12, choices=Method.choices, blank=True, default='')
+    transfer_claimed_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    thanked_at = models.DateTimeField(null=True, blank=True)
+    paystack_reference = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    paystack_transaction_id = models.CharField(max_length=32, blank=True, default='')
+    channel = models.CharField(max_length=32, blank=True, default='')
+    added_by_host = models.BooleanField(default=False)
+    consent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['gift_page', 'status'])]
+
+    def __str__(self):
+        return f"{self.giver_name} · {self.amount_kobo / 100:,.0f} NGN · {self.get_status_display()}"
+
+    @property
+    def total_kobo(self) -> int:
+        return self.amount_kobo + self.fee_kobo

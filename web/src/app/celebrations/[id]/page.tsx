@@ -17,6 +17,7 @@ import {
   type MemberRole,
 } from '@/lib/api';
 import AsoEbiList from '@/components/AsoEbiList';
+import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const formatDate = (iso: string): string =>
@@ -672,6 +673,8 @@ export default function CelebrationPage() {
         )}
 
         {canManage && <AsoEbiList target={{ celebration: id }} />}
+
+        {canManage && <GiftPageCard target={{ celebration: id }} />}
 
         {/* Team */}
         {canManage && team && (

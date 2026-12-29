@@ -11,13 +11,16 @@ const HOME_PAGE_FILE = '/loopwell.html';
 // /invitation/ is the old guest link; it redirects to /invite/.
 // /c/ is a celebration guest's own page (all their events in one link).
 // /a/ is an aso-ebi order page anyone with the link can use; /o/ is a buyer's own order.
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/'];
+// /g/ is a gift page anyone with the link can give on; /gift/ is a giver's own gift.
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
   /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
   /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
   /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
+  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {

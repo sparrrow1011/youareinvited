@@ -27,6 +27,7 @@ import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
 import EventHomeSection from '@/components/EventHomeSection';
 import AsoEbiList from '@/components/AsoEbiList';
+import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const NAV_LINKS = [
@@ -85,6 +86,12 @@ const EVENT_TABS = [
     label: 'Aso-ebi',
     icon: 'checkroom',
     description: 'Fabric orders, payments and the collection list.',
+  },
+  {
+    id: 'gifts',
+    label: 'Gifts',
+    icon: 'redeem',
+    description: 'Cash gifts, the wishlist and your thank-you list.',
   },
   {
     id: 'team',
@@ -1215,6 +1222,24 @@ export default function EventPage() {
               <AsoEbiList
                 target={{ event: event.id }}
                 intro={event.celebration ? 'Aso-ebi just for this event.' : undefined}
+              />
+            </div>
+          )}
+
+          {activeTab === 'gifts' && event && (
+            <div className="-mt-12">
+              {event.celebration && (
+                <p className="mt-12 rounded-3xl border border-white/50 bg-white/70 px-5 py-4 text-sm text-on-surface-variant">
+                  This event is part of{' '}
+                  <Link href={`/celebrations/${event.celebration.id}`} className="font-semibold text-brand hover:underline">
+                    {event.celebration.name}
+                  </Link>
+                  . Gifts for the whole celebration live there, and guests of this event see them.
+                </p>
+              )}
+              <GiftPageCard
+                target={{ event: event.id }}
+                intro={event.celebration ? 'A separate gift page just for this event. Guests see this one instead of the celebration\'s.' : undefined}
               />
             </div>
           )}
