@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import NavBar from '@/components/NavBar';
 import PublicSiteFooter from '@/components/PublicSiteFooter';
-import { createPageMetadata } from '@/lib/seo';
+import { absoluteUrl, createPageMetadata } from '@/lib/seo';
 import { Arrow, Lines } from '@/components/bidden/Editorial';
 
 export const metadata = createPageMetadata({
@@ -126,7 +126,7 @@ export default function FeaturesPage() {
               <small>Seat</small>Table 4
             </span>
             <span className="fx-zone fx-zone-qr">
-              <QRCodeSVG value="https://youare-invited.com/" size={64} bgColor="transparent" fgColor="#2b1c24" />
+              <QRCodeSVG value={absoluteUrl('/')} size={64} bgColor="transparent" fgColor="#2b1c24" />
             </span>
           </figure>
         </section>
@@ -200,7 +200,7 @@ export default function FeaturesPage() {
           </div>
           <figure className="fx-ch-art fx-door" aria-label="A check-in screen showing a guest checked in and 118 of 142 guests arrived">
             <div className="fx-door-scan">
-              <QRCodeSVG value="https://youare-invited.com/" size={120} bgColor="transparent" fgColor="#2b1c24" />
+              <QRCodeSVG value={absoluteUrl('/')} size={120} bgColor="transparent" fgColor="#2b1c24" />
               <span className="fx-door-ok">
                 <svg viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3 8.5 6.5 12 13 4.5" />

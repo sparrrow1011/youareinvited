@@ -5,7 +5,7 @@ const PUBLIC_PATHS = new Set([
   '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates', '/support', '/support/status', '/experience', '/occasions',
 ]);
 
-const HOME_PAGE_FILE = '/loopwell.html';
+const HOME_PAGE_ROUTE = '/home-page';
 
 // /join/ shows what a team invite is for before sign-in; accepting needs an account.
 // /invitation/ is the old guest link; it redirects to /invite/.
@@ -59,12 +59,12 @@ export function middleware(req: NextRequest) {
   };
 
   // Homepage: signed-in users go to their dashboard; everyone else gets the
-  // bidden landing page (static file in public/, see public/loopwell.html).
+  // bidden landing page (public/loopwell.html, served by app/home-page).
   if (pathname === '/') {
     if (signedIn) {
       return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
     }
-    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_FILE}${search}`, req.url));
+    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_ROUTE}${search}`, req.url));
     res.headers.set('Vary', 'Cookie');
     return addSecurityHeaders(res);
   }

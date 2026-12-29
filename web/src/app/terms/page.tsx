@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
+import { supportEmail } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -78,7 +79,7 @@ const TERMS_SECTIONS = [
   {
     title: 'Contact',
     paragraphs: [
-      'Questions about these terms can be sent to support@youare-invited.com. Continued use of the platform after changes take effect means you accept the updated terms.',
+      `Questions about these terms can be sent to ${supportEmail}. Continued use of the platform after changes take effect means you accept the updated terms.`,
     ],
   },
 ] as const;

@@ -30,6 +30,10 @@ const nextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'api.bidden.live',
+      },
+      {
+        protocol: 'https',
         hostname: 'res.cloudinary.com',
       },
       {
