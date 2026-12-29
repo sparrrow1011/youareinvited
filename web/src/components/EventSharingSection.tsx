@@ -147,6 +147,7 @@ export default function EventSharingSection({
             Customise the message sent when sharing via WhatsApp. Use{' '}
             <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{brand_name}}'}</code>{', '}
             <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{name}}'}</code>{', '}
+            <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{event}}'}</code>{', '}
             <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{seat_number}}'}</code>{', '}
             <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{tag}}'}</code>{', '}
             <code className="bg-surface-container px-1 py-0.5 rounded font-mono text-brand">{'{{link}}'}</code>{' '}as placeholders.

@@ -1165,7 +1165,7 @@ export default function EventPage() {
               backgroundImageUrl={event?.background_image ? resolveMediaUrl(event.background_image) : null}
               templateSuccess={templateSuccess}
               onTemplateFileChange={handleTemplateFileChange}
-              isPro={user?.plan === 'pro'}
+              occasion={event?.occasion}
               selectedTheme={selectedTheme}
               themeData={themeData}
               onThemeSave={handleSaveTheme}

@@ -5,6 +5,10 @@ export interface ThemeField {
   key: string;
   label: string;
   placeholder?: string;
+  /** A few lines of text instead of one */
+  multiline?: boolean;
+  /** Shown under the field */
+  hint?: string;
 }
 
 /** Standard props every theme receives */
@@ -34,4 +38,6 @@ export interface ThemeMeta {
   component: React.ComponentType<ThemeProps>;
   /** Extra fields the host must fill in — saved to event.theme_data */
   extraFields: ThemeField[];
+  /** Occasions (event.occasion values) this template is made for */
+  occasions: string[];
 }

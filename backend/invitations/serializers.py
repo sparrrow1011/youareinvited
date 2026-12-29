@@ -50,6 +50,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_travel_note = serializers.CharField(source='event.travel_note', read_only=True)
     event_theme = serializers.CharField(source='event.theme', read_only=True)
     event_hashtag = serializers.CharField(source='event.hashtag', read_only=True)
+    event_occasion = serializers.CharField(source='event.occasion', read_only=True)
     event_theme_data = serializers.JSONField(source='event.theme_data', read_only=True)
     event_theme_hero_image = serializers.SerializerMethodField()
     event_theme_secondary_image = serializers.SerializerMethodField()
@@ -81,6 +82,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_travel_note',
             'event_theme',
             'event_hashtag',
+            'event_occasion',
             'event_theme_data',
             'event_theme_hero_image',
             'event_theme_secondary_image',
@@ -177,15 +179,10 @@ class InvitationSerializer(serializers.ModelSerializer):
         template = obj.event.whatsapp_message_template if obj.event_id else ''
         profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
         brand_payload = _public_brand_payload(profile)
-        if template:
-            message = (
-                template
-                .replace('{{brand_name}}', brand_payload['brand_name'])
-                .replace('{{name}}', obj.name)
-                .replace('{{seat_number}}', obj.seat_number)
-                .replace('{{tag}}', obj.tag)
-                .replace('{{link}}', invitation_url)
-            )
+        if template.strip():
+            from .invite_message import render
+
+            message = render(template, obj, brand_name=brand_payload['brand_name'])
         else:
             greeting = (
                 f"{brand_payload['brand_name']} invited you! 🎉"
@@ -318,7 +315,7 @@ class EventSerializer(serializers.ModelSerializer):
             'background_image', 'theme_hero_image', 'theme_secondary_image',
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',
-            'theme', 'theme_data', 'guest_app_template', 'schedule_items',
+            'theme', 'theme_data', 'guest_app_template', 'schedule_items', 'occasion',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
             'guest_consent_at', 'celebration',
         ]

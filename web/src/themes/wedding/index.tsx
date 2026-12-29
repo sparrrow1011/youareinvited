@@ -302,7 +302,7 @@ export default function WeddingTheme({
   note,
 }: ThemeProps) {
   const { dayNumber, monthLabel, yearLabel } = parseEventDate(eventDate || '2026-01-01');
-  const displayName = eventName || 'Alina & Andrew';
+  const displayName = eventName || '';
   const displayDressCode =
     typeof dressCode === 'string' && dressCode.trim()
       ? dressCode
@@ -349,16 +349,20 @@ export default function WeddingTheme({
             <div style={styles.detailLabel}>Date</div>
             <div style={styles.detailValue}>{`${dayNumber} ${monthLabel}`}</div>
           </div>
-          <div style={styles.detailCard}>
-            <div style={styles.detailLabel}>Time</div>
-            <div style={styles.detailValue}>{time || '4PM Prompt'}</div>
-          </div>
+          {time && (
+            <div style={styles.detailCard}>
+              <div style={styles.detailLabel}>Time</div>
+              <div style={styles.detailValue}>{time}</div>
+            </div>
+          )}
         </div>
 
-        <div style={styles.venueCard}>
-          <div style={styles.sectionKicker}>Ceremony & Reception</div>
-          <div style={styles.venueName}>{location || 'Chateau du Lac'}</div>
-        </div>
+        {location && (
+          <div style={styles.venueCard}>
+            <div style={styles.sectionKicker}>Ceremony & Reception</div>
+            <div style={styles.venueName}>{location}</div>
+          </div>
+        )}
 
         {themeSecondaryImage ? (
           <div style={{ ...styles.secondaryImage, backgroundImage: `url("${themeSecondaryImage}")` }} />

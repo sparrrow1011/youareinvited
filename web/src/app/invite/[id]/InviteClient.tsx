@@ -15,6 +15,10 @@ const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
 });
 const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
 
+function themeText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 export default function InviteClient({ id }: { id: string }) {
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -295,7 +299,7 @@ export default function InviteClient({ id }: { id: string }) {
           ['#rsvp', 'event_available', 'RSVP'],
           ['#location', 'location_on', 'Location'],
           ['#schedule', 'calendar_month', 'Schedule'],
-          ['#gifts', 'card_giftcard', 'Gifts'],
+          ['#gifts', 'card_giftcard', invitation.event_occasion === 'remembrance' ? 'Support' : 'Gifts'],
           ['#memories', 'add_a_photo', 'Memories'],
         ].map(([href, icon, label]) => (
           <a key={href} href={href} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-surface-container px-3 py-2 text-xs font-semibold text-on-surface">
@@ -344,11 +348,14 @@ export default function InviteClient({ id }: { id: string }) {
   ) : null;
 
   const giftPage = invitation.gift_page;
+  // A celebration of life asks guests to support the family, not to send gifts.
+  const remembrance = invitation.event_occasion === 'remembrance';
+  const giftsLabel = remembrance ? 'Support the family' : 'Gifts';
   const giftSection = invitation.event_gift_links.length > 0 || giftPage ? (
     <div id="gifts" className="w-full bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
-      <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest mb-3">Gifts</p>
+      <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest mb-3">{giftsLabel}</p>
       <h2 className="font-headline text-xl text-on-lp-background">
-        {giftPage && invitation.event_gift_links.length === 0 ? giftPage.title : 'Gift and contribution links'}
+        {giftPage && invitation.event_gift_links.length === 0 ? giftPage.title : remembrance ? 'Ways to support the family' : 'Gift and contribution links'}
       </h2>
       {giftPage && (
         <a
@@ -356,8 +363,10 @@ export default function InviteClient({ id }: { id: string }) {
           className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand px-4 py-3 text-white transition hover:opacity-90"
         >
           <span className="min-w-0">
-            <span className="block text-sm font-semibold">Send a gift</span>
-            <span className="mt-1 block text-xs leading-5 text-white/80">Cash or towards the wishlist, with a message</span>
+            <span className="block text-sm font-semibold">{remembrance ? 'Support the family' : 'Send a gift'}</span>
+            <span className="mt-1 block text-xs leading-5 text-white/80">
+              {remembrance ? 'A contribution, with a message for the family' : 'Cash or towards the wishlist, with a message'}
+            </span>
           </span>
           <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">arrow_forward</span>
         </a>
@@ -523,7 +532,7 @@ export default function InviteClient({ id }: { id: string }) {
               ['#rsvp', 'event_available', 'RSVP'],
               ['#location', 'location_on', 'Location'],
               ['#schedule', 'calendar_month', 'Schedule'],
-              ['#gifts', 'card_giftcard', 'Gifts'],
+              ['#gifts', 'card_giftcard', invitation.event_occasion === 'remembrance' ? 'Support' : 'Gifts'],
               ['#memories', 'add_a_photo', 'Memories'],
             ].map(([href, icon, label]) => (
               <a
@@ -581,6 +590,10 @@ export default function InviteClient({ id }: { id: string }) {
             themeSecondaryImage: resolveMediaUrl(invitation.event_theme_secondary_image),
             qrContent,
             ...invitation.event_theme_data,
+            // The template's own venue and time win; otherwise use what the event already says.
+            location: themeText(invitation.event_theme_data?.location)
+              || [invitation.event_venue_name, invitation.event_venue_address].filter(Boolean).join(', '),
+            time: themeText(invitation.event_theme_data?.time) || eventTimeLabel,
           }}
         />
         <div className="w-full max-w-lg px-4 sm:px-5 pb-10 flex flex-col gap-5">

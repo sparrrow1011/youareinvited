@@ -2,18 +2,22 @@ import Link from 'next/link';
 import { Arrow, Lines, PageHead, PageShell } from '@/components/bidden/Editorial';
 import ThemeCardPreview from '@/components/ThemeCardPreview';
 import { createPageMetadata } from '@/lib/seo';
-import { THEMES } from '@/themes';
+import { OCCASION_FILTERS, themesFor } from '@/themes';
 import { getThemeSampleData, getThemeSampleProps } from '@/themes/samples';
 
 export const metadata = createPageMetadata({
   title: 'Digital Invitation Templates',
   description:
-    'Browse digital invitation templates for weddings, birthdays, and private events, then create a personalized guest invite experience.',
+    'Digital invitation templates for weddings, traditional engagements, owambe parties, naming ceremonies, thanksgiving services and celebrations of life.',
   path: '/templates',
   image: '/img/theme.png',
 });
 
-export default function TemplatesPage() {
+export default function TemplatesPage({ searchParams }: { searchParams?: { occasion?: string } }) {
+  const wanted = searchParams?.occasion ?? '';
+  const occasion = OCCASION_FILTERS.some((o) => o.id === wanted) ? wanted : '';
+  const themes = themesFor(occasion);
+
   return (
     <PageShell>
       <PageHead
@@ -32,8 +36,24 @@ export default function TemplatesPage() {
       />
 
       <section className="fx-sec" aria-label="Themes">
+        <nav className="fx-filters" aria-label="Filter templates by occasion">
+          <Link href="/templates" className={`fx-filter${occasion ? '' : ' is-on'}`} aria-current={occasion ? undefined : 'page'} scroll={false}>
+            All
+          </Link>
+          {OCCASION_FILTERS.map((item) => (
+            <Link
+              key={item.id}
+              href={`/templates?occasion=${item.id}`}
+              className={`fx-filter${occasion === item.id ? ' is-on' : ''}`}
+              aria-current={occasion === item.id ? 'page' : undefined}
+              scroll={false}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
         <div className="fx-tpls">
-          {THEMES.map((theme, i) => {
+          {themes.map((theme, i) => {
             const sample = getThemeSampleProps(theme.id);
             return (
               <article key={theme.id} className="fx-tpl">

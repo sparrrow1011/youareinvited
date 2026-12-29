@@ -143,7 +143,7 @@ def test_host_creates_aso_ebi_for_celebration_and_event(host, user, celebration)
     response = host.post('/api/aso-ebi/', {'celebration': str(celebration.id), 'title': "Groom's family"}, format='json')
     assert response.status_code == 201
     assert response.data['target'] == {
-        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None,
+        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '',
     }
     assert response.data['options'] == []
     assert response.data['online']['active'] is False
