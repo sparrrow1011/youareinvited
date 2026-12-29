@@ -213,6 +213,7 @@ def test_register_sends_verification_email(api_client):
     assert response.status_code == 201
     assert len(mail.outbox) == 1
     assert 'emailtest@example.com' in mail.outbox[0].to
+    assert mail.outbox[0].subject == 'Verify your email for bidden'
     assert 'verify' in mail.outbox[0].subject.lower()
 
 

@@ -85,7 +85,7 @@ def send_verification_email(user):
     token = signing.dumps({'user_id': user.id}, salt='email-verification')
     link = f"{settings.FRONTEND_URL}/verify-email?token={token}"
     send_mail(
-        subject='Verify your YouAreInvited email',
+        subject='Verify your email for bidden',
         message=(
             f'Hi,\n\n'
             f'Please verify your email address by clicking the link below:\n\n'
@@ -259,7 +259,7 @@ def export_account_data(request):
     }
     response = Response(payload)
     response['Content-Disposition'] = (
-        f'attachment; filename="youareinvited-account-export-{request.user.id}.json"'
+        f'attachment; filename="bidden-account-export-{request.user.id}.json"'
     )
     return response
 

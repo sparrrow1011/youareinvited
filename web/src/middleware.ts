@@ -2,15 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { isExpiredJwt } from '@/lib/jwt';
 
 const PUBLIC_PATHS = new Set([
-  '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates',
+  '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates', '/support', '/support/status', '/experience', '/occasions',
 ]);
+
+const HOME_PAGE_FILE = '/loopwell.html';
 
 // /join/ shows what a team invite is for before sign-in; accepting needs an account.
 // /invitation/ is the old guest link; it redirects to /invite/.
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/'];
+// /c/ is a celebration guest's own page (all their events in one link).
+// /a/ is an aso-ebi order page anyone with the link can use; /o/ is a buyer's own order.
+// /g/ is a gift page anyone with the link can give on; /gift/ is a giver's own gift.
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
+  /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
+  /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
+  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
+  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {
@@ -41,6 +51,17 @@ export function middleware(req: NextRequest) {
     res.cookies.delete('access_token');
     return addSecurityHeaders(res);
   };
+
+  // Homepage: signed-in users go to their dashboard; everyone else gets the
+  // bidden landing page (static file in public/, see public/loopwell.html).
+  if (pathname === '/') {
+    if (jwt && !hasExpiredJwt) {
+      return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
+    }
+    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_FILE}${search}`, req.url));
+    res.headers.set('Vary', 'Cookie');
+    return addSecurityHeaders(res);
+  }
 
   if (PUBLIC_PATHS.has(pathname) || isPublicAsset(pathname)) {
     return addSecurityHeaders(NextResponse.next());

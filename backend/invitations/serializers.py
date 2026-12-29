@@ -50,6 +50,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_travel_note = serializers.CharField(source='event.travel_note', read_only=True)
     event_theme = serializers.CharField(source='event.theme', read_only=True)
     event_hashtag = serializers.CharField(source='event.hashtag', read_only=True)
+    event_occasion = serializers.CharField(source='event.occasion', read_only=True)
     event_theme_data = serializers.JSONField(source='event.theme_data', read_only=True)
     event_theme_hero_image = serializers.SerializerMethodField()
     event_theme_secondary_image = serializers.SerializerMethodField()
@@ -57,6 +58,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_features = serializers.SerializerMethodField()
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
+    gift_page = serializers.SerializerMethodField()
     event_has_template = serializers.SerializerMethodField()
     invitation_url = serializers.SerializerMethodField()
     whatsapp_share_url = serializers.SerializerMethodField()
@@ -80,6 +82,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_travel_note',
             'event_theme',
             'event_hashtag',
+            'event_occasion',
             'event_theme_data',
             'event_theme_hero_image',
             'event_theme_secondary_image',
@@ -87,6 +90,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_features',
             'event_schedule_items',
             'event_gift_links',
+            'gift_page',
             'event_has_template',
             'name',
             'seat_number',
@@ -152,6 +156,12 @@ class InvitationSerializer(serializers.ModelSerializer):
         links = [link for link in obj.event.gift_links.all() if link.is_active]
         return EventGiftLinkSerializer(links, many=True).data
 
+    def get_gift_page(self, obj):
+        from .gifts import open_gift_page_for_event
+
+        page = open_gift_page_for_event(obj.event)
+        return {'id': str(page.id), 'title': page.title} if page else None
+
     def get_event_features(self, obj):
         return effective_features(obj.event)
 
@@ -169,15 +179,10 @@ class InvitationSerializer(serializers.ModelSerializer):
         template = obj.event.whatsapp_message_template if obj.event_id else ''
         profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
         brand_payload = _public_brand_payload(profile)
-        if template:
-            message = (
-                template
-                .replace('{{brand_name}}', brand_payload['brand_name'])
-                .replace('{{name}}', obj.name)
-                .replace('{{seat_number}}', obj.seat_number)
-                .replace('{{tag}}', obj.tag)
-                .replace('{{link}}', invitation_url)
-            )
+        if template.strip():
+            from .invite_message import render
+
+            message = render(template, obj, brand_name=brand_payload['brand_name'])
         else:
             greeting = (
                 f"{brand_payload['brand_name']} invited you! 🎉"
@@ -295,6 +300,7 @@ class EventSerializer(serializers.ModelSerializer):
     plan = serializers.SerializerMethodField()
     my_role = serializers.SerializerMethodField()
     owner_name = serializers.SerializerMethodField()
+    celebration = serializers.SerializerMethodField()
     schedule_items = EventScheduleItemSerializer(many=True, required=False)
     gift_links = EventGiftLinkSerializer(many=True, required=False)
     # ImageFields use default writes for uploads; to_representation converts
@@ -309,9 +315,9 @@ class EventSerializer(serializers.ModelSerializer):
             'background_image', 'theme_hero_image', 'theme_secondary_image',
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',
-            'theme', 'theme_data', 'guest_app_template', 'schedule_items',
+            'theme', 'theme_data', 'guest_app_template', 'schedule_items', 'occasion',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
-            'guest_consent_at',
+            'guest_consent_at', 'celebration',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']
@@ -326,6 +332,10 @@ class EventSerializer(serializers.ModelSerializer):
         if len(tag) > 59:
             raise serializers.ValidationError('Keep the hashtag under 60 characters.')
         return f'#{tag}'
+
+    def get_celebration(self, obj):
+        celebration = obj.celebration
+        return {'id': str(celebration.id), 'name': celebration.name} if celebration else None
 
     def get_has_security_pin(self, obj):
         return obj.security_pin is not None

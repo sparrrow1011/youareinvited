@@ -22,7 +22,6 @@ from .plans import shows_watermark
 logger = logging.getLogger(__name__)
 
 IMAGE_BATCH_SIZE = 25
-DEFAULT_WHATSAPP_TEMPLATE = "{name} invited you! 🎉\nView your invitation: {link}"
 
 
 def uses_job_queue() -> bool:
@@ -133,6 +132,59 @@ def generate_event_images(*, event_id: str, limit: int | None = None) -> dict:
     return {'processed': processed, 'failed': failed}
 
 
+def print_guests(event, tag: str = ''):
+    """The guests a card PDF covers, in the order a family would hand cards out."""
+    guests = Invitation.objects.filter(event=event)
+    if tag:
+        guests = guests.filter(tag=tag)
+    return guests.order_by('tag', 'table_number', 'seat_number', 'name', 'created_at')
+
+
+@task()
+def build_card_pdf(*, event_id: str, print_id: str) -> dict:
+    """Draw every guest's card and save them as one PDF (roadmap 2.5)."""
+    import tempfile
+
+    from django.core.files import File
+
+    from . import card_pdf
+    from .models import CardPrint
+
+    try:
+        job = CardPrint.objects.select_related('event__owner__profile', 'event__plan_tier').get(pk=print_id)
+    except CardPrint.DoesNotExist:
+        return {'cards': 0}
+    event = job.event
+    CardPrint.objects.filter(pk=job.pk).update(status=CardPrint.Status.RUNNING)
+    show_watermark = _shows_watermark(event)
+
+    def cards_in_order():
+        for invitation in print_guests(event, job.tag).iterator(chunk_size=50):
+            invitation.event = event  # reuse the loaded event, owner and plan
+            if not invitation.qr_code:
+                invitation.generate_qr_code()
+                invitation.save(update_fields=['qr_code'])
+            yield card_pdf.card_for(invitation, show_watermark=show_watermark)
+
+    try:
+        with tempfile.TemporaryFile() as out:
+            count = card_pdf.write_pdf(out, cards_in_order(), job.layout)
+            out.seek(0)
+            job.file.save(f'{job.id}.pdf', File(out), save=False)
+        job.status = CardPrint.Status.DONE
+        job.card_count = count
+        job.finished_at = timezone.now()
+        job.save(update_fields=['file', 'status', 'card_count', 'finished_at'])
+    except Exception:
+        logger.exception('Card PDF %s failed.', job.id)
+        CardPrint.objects.filter(pk=job.pk).update(
+            status=CardPrint.Status.FAILED, finished_at=timezone.now(),
+            error='Could not make the PDF. Please try again.',
+        )
+        return {'cards': 0}
+    return {'cards': count}
+
+
 @task()
 def refresh_event_cards(*, event_id: str) -> dict:
     """
@@ -167,12 +219,9 @@ def refresh_event_cards(*, event_id: str) -> dict:
 
 
 def build_whatsapp_message(template: str, invitation) -> str:
-    message = (template or '').strip() or DEFAULT_WHATSAPP_TEMPLATE
-    return (
-        message
-        .replace('{name}', invitation.name)
-        .replace('{link}', invitation.get_invitation_url())
-    )
+    from .invite_message import render
+
+    return render(template, invitation)
 
 
 @task()

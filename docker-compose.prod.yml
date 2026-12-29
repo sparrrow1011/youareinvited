@@ -32,6 +32,16 @@ services:
       FRONTEND_URL: ${FRONTEND_URL}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      # Email is only written to the log until EMAIL_BACKEND is set in .env.
+      # DigitalOcean blocks ports 465 and 587, so use Resend's 2465.
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.resend.com}
+      EMAIL_PORT: ${EMAIL_PORT:-2465}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-False}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-True}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-resend}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-noreply@youare-invited.com}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
       PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
@@ -61,6 +71,7 @@ services:
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
+      - private_files:/app/private_media
     command: >
       sh -c "python manage.py collectstatic --noinput &&
              gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4 --timeout 60"
@@ -81,7 +92,11 @@ services:
         condition: service_healthy
     volumes:
       - media_files:/app/media
+      - private_files:/app/private_media
     command: python manage.py db_worker
+    # On stop the worker finishes its current job, then exits. Docker's default
+    # of 10s would kill a long WhatsApp send or image run partway through.
+    stop_grace_period: 5m
     restart: unless-stopped
 
   # Queues RSVP reminders that are due, every 5 minutes; the worker sends them.
@@ -104,6 +119,7 @@ volumes:
   postgres_data:
   static_files:
   media_files:
+  private_files:
 
 networks:
   default:

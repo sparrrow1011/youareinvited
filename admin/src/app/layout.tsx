@@ -3,7 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'YouAreInvited Admin',
+  title: 'bidden Admin',
   description: 'Platform super-admin',
 };
 

@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  eventService, authService, Event, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS,
-  type Attention, type AttentionItem, type ChecklistTab, type EventChecklist,
+  eventService, authService, celebrationService, Event, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS,
+  type Attention, type AttentionItem, type ChecklistTab, type EventChecklist, type Celebration,
 } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 import AppTopBar from '@/components/bidden/AppTopBar';
 import { Arrow } from '@/components/bidden/Editorial';
 import '@/components/bidden/home.css';
+import '@/components/bidden/guestpage.css';
 
 const NEEDS_ICONS: Record<AttentionItem['kind'], string> = {
   countdown: 'event_upcoming',
@@ -98,6 +99,11 @@ export default function DashboardPage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [eventSearch, setEventSearch] = useState('');
+  const [celebrations, setCelebrations] = useState<Celebration[]>([]);
+  const [newCelebrationOpen, setNewCelebrationOpen] = useState(false);
+  const [newCelebrationName, setNewCelebrationName] = useState('');
+  const [creatingCelebration, setCreatingCelebration] = useState(false);
+  const [celebrationError, setCelebrationError] = useState('');
 
   useEffect(() => {
     Promise.all([authService.me(), eventService.getAll()])
@@ -109,7 +115,22 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
     // Loaded on its own so a slow checklist never holds up the event list.
     eventService.attention().then(setAttention).catch(console.error);
+    celebrationService.list().then(setCelebrations).catch(console.error);
   }, []);
+
+  const handleCreateCelebration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCelebrationName.trim()) return;
+    setCreatingCelebration(true);
+    setCelebrationError('');
+    try {
+      const celebration = await celebrationService.create(newCelebrationName.trim());
+      router.push(`/celebrations/${celebration.id}`);
+    } catch {
+      setCelebrationError('Could not create the celebration. Try again.');
+      setCreatingCelebration(false);
+    }
+  };
 
   // The soonest upcoming event the user runs leads the page.
   const nextUp = events
@@ -139,9 +160,25 @@ export default function DashboardPage() {
   const summaries = new Map((attention?.events ?? []).map((s) => [s.id, s]));
 
   const query = eventSearch.trim().toLowerCase();
+  const matchesSearch = (e: Event) => !query
+    || e.name.toLowerCase().includes(query)
+    || (e.venue_name || '').toLowerCase().includes(query)
+    || (e.celebration?.name.toLowerCase() ?? '').includes(query);
+  // Events in a celebration the user can open show inside that celebration's card, not again in the list.
+  const celebrationIds = new Set(celebrations.map((c) => c.id));
+  const inCelebration = (e: Event) => Boolean(e.celebration && celebrationIds.has(e.celebration.id));
+  const eventsByCelebration = new Map<string, Event[]>();
+  events.forEach((e) => {
+    if (e.celebration && inCelebration(e)) {
+      eventsByCelebration.set(e.celebration.id, [...(eventsByCelebration.get(e.celebration.id) ?? []), e]);
+    }
+  });
+  const visibleCelebrations = celebrations.filter((c) =>
+    !query || c.name.toLowerCase().includes(query) || (eventsByCelebration.get(c.id) ?? []).some(matchesSearch),
+  );
   const others = events
-    .filter((e) => e.id !== nextUp?.id)
-    .filter((e) => !query || e.name.toLowerCase().includes(query) || (e.venue_name || '').toLowerCase().includes(query))
+    .filter((e) => e.id !== nextUp?.id && !inCelebration(e))
+    .filter(matchesSearch)
     .sort((a, b) => {
       // Upcoming soonest first, then past events newest first.
       const da = daysUntil(a.date) ?? 9999;
@@ -300,6 +337,119 @@ export default function DashboardPage() {
             </aside>
           )}
         </div>
+
+        {/* ── Celebrations: several events with one guest list ── */}
+        <section className="ba-celebs" aria-labelledby="celebs-title">
+          <div className="ba-list-hd">
+            <div>
+              <h2 id="celebs-title" className="ba-h2"><em>Celebrations</em></h2>
+              <p className="ba-celebs-lead">A wedding with a trad, a church service and a reception? Group them: one guest list, one link per guest.</p>
+            </div>
+            {!newCelebrationOpen && (
+              <button type="button" onClick={() => setNewCelebrationOpen(true)} className="ba-ghost">
+                <span className="material-symbols-outlined" aria-hidden="true">add</span>
+                New celebration
+              </button>
+            )}
+          </div>
+
+          {newCelebrationOpen && (
+            <form onSubmit={handleCreateCelebration} className="ba-card ba-celeb-form">
+              <label className="min-w-0 flex-1">
+                <span className="ba-gp-lbl">Name your celebration</span>
+                <input
+                  autoFocus
+                  value={newCelebrationName}
+                  onChange={(e) => setNewCelebrationName(e.target.value)}
+                  placeholder="e.g. Ada & Tolu's wedding"
+                  maxLength={200}
+                  className="ba-in"
+                />
+              </label>
+              <div className="ba-celeb-form-acts">
+                <button
+                  type="button"
+                  onClick={() => { setNewCelebrationOpen(false); setNewCelebrationName(''); setCelebrationError(''); }}
+                  className="ba-ghost"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={creatingCelebration || !newCelebrationName.trim()} className="fx-pill">
+                  {creatingCelebration ? 'Creating…' : 'Create'}
+                </button>
+              </div>
+              {celebrationError && <p className="ba-celeb-err" role="alert">{celebrationError}</p>}
+            </form>
+          )}
+
+          {visibleCelebrations.length === 0 && !newCelebrationOpen ? (
+            <p className="ba-celebs-empty">
+              {query ? 'No celebrations match your search.' : 'No celebrations yet. Your separate events still work on their own.'}
+            </p>
+          ) : (
+            <div className="ba-celeb-grid">
+              {visibleCelebrations.map((celebration) => {
+                const celebrationEvents = (eventsByCelebration.get(celebration.id) ?? [])
+                  .slice()
+                  .sort((a, b) => a.date.localeCompare(b.date));
+                const sharedRole = celebration.my_role && celebration.my_role !== 'owner' ? celebration.my_role : null;
+                const manages = sharedRole !== 'usher';
+                return (
+                  <article key={celebration.id} className="ba-card ba-celeb">
+                    <div className="ba-celeb-hd">
+                      <div className="min-w-0">
+                        <p className="ba-kicker !m-0">
+                          {plural(celebration.events.length, 'event', 'events')} · {plural(celebration.guest_count, 'guest', 'guests')}
+                        </p>
+                        <h3 className="ba-celeb-name">{celebration.name}</h3>
+                        {sharedRole && (
+                          <p className="ba-celeb-role">
+                            <span className="material-symbols-outlined" aria-hidden="true">group</span>
+                            {ROLE_LABELS[sharedRole]} · {celebration.owner_name}&apos;s celebration
+                          </p>
+                        )}
+                      </div>
+                      {manages && (
+                        <Link href={`/celebrations/${celebration.id}`} className="ba-icon-btn" aria-label={`Open ${celebration.name}`}>
+                          <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    <ul className="ba-celeb-events">
+                      {celebrationEvents.length === 0 && (
+                        <li className="ba-celeb-none">No events yet. Add them from the celebration page.</li>
+                      )}
+                      {celebrationEvents.map((event) => {
+                        const days = daysUntil(event.date);
+                        const past = days !== null && days < 0;
+                        return (
+                          <li key={event.id}>
+                            <Link href={eventHref(event)}>
+                              <span className="ba-celeb-dot" style={{ background: past ? 'var(--plum)' : 'var(--accent)' }} aria-hidden="true" />
+                              <span className="min-w-0 flex-1">
+                                <b>{event.name}</b>
+                                <span>{formatDay(event.date)}</span>
+                              </span>
+                              <span className="ba-celeb-go">{canManageEvent(event) ? 'Manage' : 'Open gate'}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+
+                    {manages && (
+                      <Link href={`/celebrations/${celebration.id}`} className="ba-celeb-more">
+                        Guest list &amp; team
+                        <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                      </Link>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* ── Other events ── */}
         {(others.length > 0 || query) && (

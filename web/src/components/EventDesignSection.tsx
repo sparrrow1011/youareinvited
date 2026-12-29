@@ -11,7 +11,6 @@ export interface EventDesignSectionProps {
   backgroundImageUrl: string | null;
   templateSuccess: string;
   onTemplateFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  isPro: boolean;
   selectedTheme: string;
   themeData: Record<string, unknown>;
   onThemeSave: (theme: string, data: Record<string, unknown>) => Promise<void>;
@@ -24,6 +23,8 @@ export interface EventDesignSectionProps {
   eventDate?: string;
   themeHeroImage: string | null;
   themeSecondaryImage: string | null;
+  /** The event's occasion, so matching templates are listed first. */
+  occasion?: string;
 }
 
 /**
@@ -35,7 +36,6 @@ export default function EventDesignSection({
   backgroundImageUrl,
   templateSuccess,
   onTemplateFileChange,
-  isPro,
   selectedTheme,
   themeData,
   onThemeSave,
@@ -48,6 +48,7 @@ export default function EventDesignSection({
   eventDate,
   themeHeroImage,
   themeSecondaryImage,
+  occasion,
 }: EventDesignSectionProps) {
   return (
     <div className="ba-d">
@@ -99,17 +100,14 @@ export default function EventDesignSection({
             <li>Use a portrait graphic for the cleanest result on phones.</li>
             <li>Placing the zones decides exactly where the QR code, guest name and tag appear.</li>
             <li>
-              {isPro
-                ? 'Your plan also lets you style the page guests open from their link, below.'
-                : 'Upgrade to Pro to pair your card with a themed page for guests.'}
+              Pick a themed page for guests below. Use it on its own or with your card.
             </li>
           </ol>
         </div>
       </section>
 
-      {/* ── Guest page theme (Pro) ── */}
-      {isPro && (
-        <ThemePicker
+      {/* ── Guest page theme (open to every event) ── */}
+      <ThemePicker
           selectedTheme={selectedTheme}
           themeData={themeData}
           onSave={onThemeSave}
@@ -122,9 +120,9 @@ export default function EventDesignSection({
           eventDate={eventDate}
           themeHeroImage={themeHeroImage}
           themeSecondaryImage={themeSecondaryImage}
+          occasion={occasion}
           hasTemplate={hasBackgroundImage}
         />
-      )}
     </div>
   );
 }

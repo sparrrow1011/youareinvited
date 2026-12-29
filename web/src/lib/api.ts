@@ -3,21 +3,30 @@ import { getToken, setToken, clearToken } from './auth';
 import { isExpiredJwt } from './jwt';
 import { readSignupSource, clearSignupSource } from './signupSource';
 
+// Local runs must never fall back to production: in `next dev` (and in a
+// browser on localhost) the default is the local Django server. Set
+// BACKEND_URL / NEXT_PUBLIC_API_URL explicitly to point somewhere else.
 const PRODUCTION_BACKEND_URL = 'https://backend.v0.youare-invited.com';
+const LOCAL_BACKEND_PORT = 8000;
+const DEFAULT_SERVER_BACKEND_URL =
+  process.env.NODE_ENV === 'development'
+    ? `http://127.0.0.1:${LOCAL_BACKEND_PORT}`
+    : PRODUCTION_BACKEND_URL;
 const PRODUCTION_DIRECT_API_BASE_URL = `${PRODUCTION_BACKEND_URL}/api`;
-const DIRECT_BROWSER_API_HOSTS = new Set([
-  'youare-invited.com',
-  'www.youare-invited.com',
-  'localhost',
-  '127.0.0.1',
-]);
+const PRODUCTION_BROWSER_API_HOSTS = new Set(['youare-invited.com', 'www.youare-invited.com']);
+const LOCAL_BROWSER_API_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 const getDefaultApiBaseUrl = (): string => {
   if (typeof window === 'undefined') {
-    return `${(process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '')}/api`;
+    return `${(process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '')}/api`;
   }
 
-  if (DIRECT_BROWSER_API_HOSTS.has(window.location.hostname)) {
+  const { hostname } = window.location;
+  if (LOCAL_BROWSER_API_HOSTS.has(hostname)) {
+    return `http://${hostname}:${LOCAL_BACKEND_PORT}/api`;
+  }
+
+  if (PRODUCTION_BROWSER_API_HOSTS.has(hostname)) {
     return PRODUCTION_DIRECT_API_BASE_URL;
   }
 
@@ -54,13 +63,13 @@ const API_ORIGIN = (() => {
     if (typeof window !== 'undefined') {
       return window.location.origin;
     }
-    return (process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '');
+    return (process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '');
   }
 
   try {
     return new URL(API_BASE_URL).origin;
   } catch {
-    return (process.env.BACKEND_URL || PRODUCTION_BACKEND_URL).replace(/\/$/, '');
+    return (process.env.BACKEND_URL || DEFAULT_SERVER_BACKEND_URL).replace(/\/$/, '');
   }
 })();
 
@@ -95,8 +104,15 @@ const isAuthFreePath = (url?: string): boolean => {
   return AUTH_FREE_PATHS.some((path) => url.includes(path));
 };
 
+// Guest pages work without an account. Someone who once signed in on this
+// browser and whose session has expired should still see them, not the login.
+const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
+
+const onGuestPage = (): boolean =>
+  typeof window !== 'undefined' && GUEST_PAGE_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix));
+
 const redirectToSessionExpiredLogin = (): void => {
-  if (typeof window === 'undefined' || hasRedirectedForExpiredSession) {
+  if (typeof window === 'undefined' || hasRedirectedForExpiredSession || onGuestPage()) {
     return;
   }
 
@@ -114,6 +130,7 @@ api.interceptors.request.use((config) => {
 
   if (isExpiredJwt(token)) {
     clearToken();
+    if (onGuestPage()) return config;  // carry on signed out
     redirectToSessionExpiredLogin();
     return Promise.reject(new axios.CanceledError('Session expired.'));
   }
@@ -246,6 +263,20 @@ export const authService = {
 };
 
 // Event types
+export type Occasion = 'wedding' | 'trad' | 'birthday' | 'owambe' | 'naming' | 'thanksgiving' | 'remembrance' | 'other';
+
+/** Same list and order as the backend's Occasion choices. */
+export const OCCASIONS: { id: Occasion; label: string; icon: string }[] = [
+  { id: 'wedding', label: 'Wedding', icon: 'favorite' },
+  { id: 'trad', label: 'Traditional engagement', icon: 'diversity_1' },
+  { id: 'birthday', label: 'Birthday', icon: 'cake' },
+  { id: 'owambe', label: 'Owambe party', icon: 'celebration' },
+  { id: 'naming', label: 'Naming ceremony', icon: 'child_care' },
+  { id: 'thanksgiving', label: 'Thanksgiving service', icon: 'church' },
+  { id: 'remembrance', label: 'Celebration of life', icon: 'local_florist' },
+  { id: 'other', label: 'Something else', icon: 'event' },
+];
+
 export interface Event {
   id: string;
   owner: number;
@@ -274,6 +305,8 @@ export interface Event {
   gift_links: EventGiftLink[];
   /** Shown on the guest page, e.g. "#AdeAndTolu2027". Empty means none. */
   hashtag?: string;
+  /** What kind of event: picks the starting template and invite wording. */
+  occasion?: Occasion | '';
   /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
   guest_consent_at?: string | null;
   created_at: string;
@@ -283,6 +316,8 @@ export interface Event {
   /** The signed-in user's role on this event. */
   my_role?: EventRole | null;
   owner_name?: string;
+  /** Set when the event is part of a celebration (several events, one guest list). */
+  celebration?: { id: string; name: string } | null;
 }
 
 export interface EventScheduleItem {
@@ -314,6 +349,7 @@ export interface EventCreate {
   hotel_info?: string;
   travel_note?: string;
   hashtag?: string;
+  occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
   theme_secondary_image?: File | string | null;
   theme?: string;
@@ -487,7 +523,9 @@ export interface Invitation {
   event_guest_app_template: 'classic' | 'spotlight';
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
+  gift_page?: { id: string; title: string } | null;
   event_hashtag?: string;
+  event_occasion?: Occasion | '';
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;
   event_has_template: boolean;
@@ -1050,7 +1088,9 @@ export interface EventTeam {
 }
 
 export interface InvitePreview {
-  event: { id: string; name: string; date: string };
+  /** Exactly one of event and celebration is set. */
+  event?: { id: string; name: string; date: string };
+  celebration?: { id: string; name: string; events: { id: string; name: string; date: string }[] };
   role: MemberRole;
   invited_by: string;
   status: TeamInvite['status'];
@@ -1060,7 +1100,8 @@ export interface InvitePreview {
 export interface AcceptInviteResult {
   detail: string;
   code: 'joined' | 'already_member';
-  event_id: string;
+  event_id?: string;
+  celebration_id?: string;
   role?: EventRole;
 }
 
@@ -1107,3 +1148,505 @@ export const teamService = {
 };
 
 export default invitationService;
+
+// Celebrations (roadmap 2.1): several events with one guest list and one team.
+
+export interface CelebrationEventSummary {
+  id: string;
+  name: string;
+  date: string;
+  start_time?: string | null;
+  venue_name?: string;
+  invited?: number;
+  rsvp_yes?: number;
+  rsvp_no?: number;
+  arrived?: number;
+}
+
+export interface Celebration {
+  id: string;
+  name: string;
+  description: string;
+  guest_consent_at: string | null;
+  created_at: string;
+  owner_name: string;
+  my_role: EventRole | null;
+  guest_count: number;
+  events: CelebrationEventSummary[];
+}
+
+export interface CelebrationGuestEvent {
+  invitation_id: string;
+  rsvp: 'yes' | 'no' | null;
+  arrived_count: number;
+}
+
+export interface CelebrationGuest {
+  id: string;
+  name: string;
+  phone_number: string;
+  party_size: number;
+  details_removed_at: string | null;
+  /** Keyed by event id: the events this guest is ticked for. */
+  events: Record<string, CelebrationGuestEvent>;
+}
+
+export interface CelebrationGuestInput {
+  name?: string;
+  phone_number?: string;
+  party_size?: number;
+  events?: string[];
+}
+
+export interface PublicCelebrationEvent {
+  event_id: string;
+  name: string;
+  date: string;
+  start_time: string | null;
+  venue_name: string;
+  venue_address: string;
+  google_maps_url: string;
+  invitation_id: string;
+  rsvp: 'yes' | 'no' | null;
+  rsvp_guest_count: number;
+  party_size: number;
+}
+
+export interface PublicCelebrationGuest {
+  celebration: { name: string; description: string };
+  guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
+  events: PublicCelebrationEvent[];
+  aso_ebis: { id: string; title: string }[];
+  gift_page?: { id: string; title: string; remembrance?: boolean } | null;
+}
+
+export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
+  ['owner', 'co_host', 'planner'].includes(celebration?.my_role ?? '');
+
+export const celebrationService = {
+  list: async (): Promise<Celebration[]> => (await api.get('/celebrations/')).data,
+  get: async (id: string): Promise<Celebration> => (await api.get(`/celebrations/${id}/`)).data,
+  create: async (name: string, description = ''): Promise<Celebration> =>
+    (await api.post('/celebrations/', { name, description })).data,
+  update: async (id: string, data: Partial<Pick<Celebration, 'name' | 'description'>>): Promise<Celebration> =>
+    (await api.patch(`/celebrations/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/`);
+  },
+  addEvent: async (id: string, eventId: string): Promise<Celebration> =>
+    (await api.post(`/celebrations/${id}/events/`, { event_id: eventId })).data,
+  removeEvent: async (id: string, eventId: string): Promise<Celebration> =>
+    (await api.delete(`/celebrations/${id}/events/${eventId}/`)).data,
+
+  guests: async (id: string): Promise<CelebrationGuest[]> => (await api.get(`/celebrations/${id}/guests/`)).data,
+  addGuest: async (id: string, data: CelebrationGuestInput): Promise<CelebrationGuest> =>
+    (await api.post(`/celebrations/${id}/guests/`, data)).data,
+  updateGuest: async (id: string, guestId: string, data: CelebrationGuestInput): Promise<CelebrationGuest> =>
+    (await api.patch(`/celebrations/${id}/guests/${guestId}/`, data)).data,
+  removeGuest: async (id: string, guestId: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/guests/${guestId}/`);
+  },
+  importGuests: async (id: string, eventId: string): Promise<{ created: number; linked: number }> =>
+    (await api.post(`/celebrations/${id}/guests/import/`, { event_id: eventId })).data,
+  giveGuestConsent: async (id: string): Promise<{ guest_consent_at: string; consent_text: string }> =>
+    (await api.post(`/celebrations/${id}/guest-consent/`)).data,
+
+  team: async (id: string): Promise<EventTeam> => (await api.get(`/celebrations/${id}/members/`)).data,
+  createInvite: async (id: string, role: MemberRole, label = ''): Promise<TeamInvite> =>
+    (await api.post(`/celebrations/${id}/invites/`, { role, label })).data,
+  revokeInvite: async (id: string, inviteId: string): Promise<void> => {
+    await api.delete(`/celebrations/${id}/invites/${inviteId}/`);
+  },
+  changeRole: async (id: string, memberId: number, role: MemberRole): Promise<void> => {
+    await api.patch(`/celebrations/${id}/members/${memberId}/`, { role });
+  },
+  removeMember: async (id: string, memberId: number): Promise<void> => {
+    await api.delete(`/celebrations/${id}/members/${memberId}/`);
+  },
+
+  publicGuest: async (guestId: string): Promise<PublicCelebrationGuest> =>
+    (await api.get(`/celebration-guests/${guestId}/`)).data,
+  removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
+    (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
+};
+
+// Aso-ebi (roadmap 2.2) ---------------------------------------------------------
+
+export interface AsoEbiTarget {
+  type: 'celebration' | 'event';
+  id: string;
+  name: string;
+  date: string | null;
+  occasion?: Occasion | '';
+}
+
+export interface AsoEbiOption {
+  id: string;
+  name: string;
+  colour: string;
+  description: string;
+  price_kobo: number;
+  image_url: string | null;
+  remaining: number | null;
+  quantity_available?: number | null;
+  is_active?: boolean;
+  sort_order?: number;
+  ordered?: number;
+}
+
+export interface AsoEbiSummary {
+  orders: number;
+  paid_orders: number;
+  pending_orders: number;
+  transfers_to_confirm: number;
+  collected: number;
+  paid_kobo: number;
+  pending_kobo: number;
+  refunds_needed: number;
+}
+
+export interface AsoEbi {
+  id: string;
+  title: string;
+  description: string;
+  order_deadline: string | null;
+  collection_note: string;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  is_open: boolean;
+  accepting_orders: boolean;
+  online_payments: boolean;
+  target: AsoEbiTarget;
+  is_owner: boolean;
+  summary: AsoEbiSummary;
+  created_at: string;
+  options?: AsoEbiOption[];
+  online?: {
+    switched_on: boolean;
+    payout_ready: boolean;
+    active: boolean;
+    fee_percent: number;
+    fee_flat_kobo: number;
+  };
+}
+
+export type AsoEbiSettings = Partial<Pick<AsoEbi,
+  'title' | 'description' | 'order_deadline' | 'collection_note' | 'bank_name' | 'account_number' |
+  'account_name' | 'is_open' | 'online_payments'>>;
+
+export type AsoEbiOrderStatus = 'pending' | 'paid' | 'cancelled';
+export type AsoEbiPaymentMethod = '' | 'transfer' | 'cash' | 'online';
+
+export interface AsoEbiOrderItem {
+  option: string;
+  name: string;
+  unit_price_kobo: number;
+  quantity: number;
+}
+
+export interface AsoEbiOrder {
+  id: string;
+  buyer_name: string;
+  buyer_phone: string;
+  buyer_email: string;
+  note: string;
+  status: AsoEbiOrderStatus;
+  payment_method: AsoEbiPaymentMethod;
+  subtotal_kobo: number;
+  fee_kobo: number;
+  total_kobo: number;
+  transfer_claimed_at: string | null;
+  paid_at: string | null;
+  collected_at: string | null;
+  added_by_host: boolean;
+  created_at: string;
+  items: AsoEbiOrderItem[];
+}
+
+export interface AsoEbiOrderInput {
+  buyer_name: string;
+  buyer_phone?: string;
+  buyer_email?: string;
+  note?: string;
+  items: { option: string; quantity: number }[];
+}
+
+export interface PublicAsoEbi {
+  id: string;
+  title: string;
+  description: string;
+  order_deadline: string | null;
+  collection_note: string;
+  accepting_orders: boolean;
+  target: AsoEbiTarget;
+  host_name: string;
+  options: AsoEbiOption[];
+  can_pay_online: boolean;
+  fee_percent: number;
+  fee_flat_kobo: number;
+}
+
+export interface PublicAsoEbiOrder extends Omit<AsoEbiOrder, 'added_by_host'> {
+  aso_ebi: { id: string; title: string; target: AsoEbiTarget; collection_note: string; host_name: string };
+  can_pay_online: boolean;
+  online_total_kobo: number;
+  bank?: { bank_name: string; account_number: string; account_name: string } | null;
+  authorization_url?: string | null;
+  payment_error?: string;
+}
+
+export interface PayoutAccountInfo {
+  switched_on: boolean;
+  account: {
+    bank_code: string;
+    bank_name: string;
+    account_number: string;
+    account_name: string;
+    ready: boolean;
+  } | null;
+}
+
+/** Same rule as the backend: percent rounded up, plus a flat amount. */
+export const asoEbiFee = (subtotalKobo: number, percent: number, flatKobo: number): number =>
+  subtotalKobo > 0 ? Math.ceil((subtotalKobo * percent) / 100) + flatKobo : 0;
+
+const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+/** JSON, or multipart when a photo is attached. In multipart, null is sent as an
+ * empty value, which the API reads as null (e.g. clearing a stock limit). */
+const optionBody = (data: Record<string, unknown>, image?: File | null): [FormData | Record<string, unknown>, object | undefined] => {
+  if (!image) return [data, undefined];
+  const form = new FormData();
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined) form.append(key, value === null ? '' : String(value));
+  });
+  form.append('image', image);
+  return [form, MULTIPART];
+};
+
+export const asoEbiService = {
+  list: async (target: { celebration?: string; event?: string }): Promise<AsoEbi[]> =>
+    (await api.get('/aso-ebi/', { params: target })).data,
+  get: async (id: string): Promise<AsoEbi> => (await api.get(`/aso-ebi/${id}/`)).data,
+  create: async (target: { celebration?: string; event?: string }, title: string): Promise<AsoEbi> =>
+    (await api.post('/aso-ebi/', { ...target, title })).data,
+  update: async (id: string, data: AsoEbiSettings): Promise<AsoEbi> =>
+    (await api.patch(`/aso-ebi/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/aso-ebi/${id}/`);
+  },
+
+  addOption: async (id: string, data: Record<string, unknown>, image?: File | null): Promise<AsoEbiOption> =>
+    (await api.post(`/aso-ebi/${id}/options/`, ...optionBody(data, image))).data,
+  updateOption: async (id: string, optionId: string, data: Record<string, unknown>, image?: File | null): Promise<AsoEbiOption> =>
+    (await api.patch(`/aso-ebi/${id}/options/${optionId}/`, ...optionBody(data, image))).data,
+  removeOption: async (id: string, optionId: string): Promise<AsoEbiOption | null> =>
+    (await api.delete(`/aso-ebi/${id}/options/${optionId}/`)).data || null,
+
+  orders: async (id: string): Promise<AsoEbiOrder[]> => (await api.get(`/aso-ebi/${id}/orders/`)).data,
+  addOrder: async (id: string, data: AsoEbiOrderInput & { payment_method?: 'transfer' | 'cash' | '' }): Promise<AsoEbiOrder> =>
+    (await api.post(`/aso-ebi/${id}/orders/`, data)).data,
+  updateOrder: async (
+    id: string,
+    orderId: string,
+    data: { status?: AsoEbiOrderStatus; payment_method?: 'transfer' | 'cash'; collected?: boolean; note?: string },
+  ): Promise<AsoEbiOrder> => (await api.patch(`/aso-ebi/${id}/orders/${orderId}/`, data)).data,
+  exportOrders: async (id: string): Promise<Blob> =>
+    (await api.get(`/aso-ebi/${id}/orders/export/`, { responseType: 'blob' })).data,
+
+  payoutAccount: async (): Promise<PayoutAccountInfo> => (await api.get('/payout-account/')).data,
+  savePayoutAccount: async (bankCode: string, accountNumber: string): Promise<PayoutAccountInfo> =>
+    (await api.put('/payout-account/', { bank_code: bankCode, account_number: accountNumber })).data,
+  banks: async (): Promise<{ name: string; code: string }[]> => (await api.get('/payout-account/banks/')).data,
+
+  publicGet: async (id: string): Promise<PublicAsoEbi> => (await api.get(`/aso-ebi-shop/${id}/`)).data,
+  publicOrder: async (
+    id: string,
+    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean },
+  ): Promise<PublicAsoEbiOrder> => (await api.post(`/aso-ebi-shop/${id}/orders/`, data)).data,
+  myOrder: async (orderId: string): Promise<PublicAsoEbiOrder> => (await api.get(`/aso-ebi-orders/${orderId}/`)).data,
+  transferSent: async (orderId: string): Promise<PublicAsoEbiOrder> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/transfer-sent/`)).data,
+  pay: async (orderId: string, email: string): Promise<{ authorization_url: string }> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/pay/`, { email })).data,
+  verify: async (orderId: string): Promise<PublicAsoEbiOrder> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/verify/`)).data,
+};
+
+// Digital gifts (roadmap 2.3) ---------------------------------------------------
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  description: string;
+  price_kobo: number;
+  allow_partial: boolean;
+  image_url: string | null;
+  percent: number;
+  remaining_kobo: number;
+  given_kobo?: number;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface GiftSummary {
+  gifts: number;
+  received: number;
+  received_kobo: number;
+  pending: number;
+  pending_kobo: number;
+  transfers_to_confirm: number;
+  to_thank: number;
+}
+
+export interface GiftPage {
+  id: string;
+  title: string;
+  message: string;
+  accepts_cash: boolean;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  is_open: boolean;
+  online_payments: boolean;
+  target: AsoEbiTarget;
+  is_owner: boolean;
+  summary: GiftSummary;
+  created_at: string;
+  items?: WishlistItem[];
+  online?: AsoEbi['online'];
+}
+
+export type GiftPageSettings = Partial<Pick<GiftPage,
+  'title' | 'message' | 'accepts_cash' | 'bank_name' | 'account_number' | 'account_name' | 'is_open' | 'online_payments'>>;
+
+export type GiftStatus = 'pending' | 'received' | 'cancelled';
+
+export interface Gift {
+  id: string;
+  giver_name: string;
+  giver_phone: string;
+  giver_email: string;
+  message: string;
+  amount_kobo: number;
+  fee_kobo: number;
+  total_kobo: number;
+  item: { id: string; name: string } | null;
+  status: GiftStatus;
+  payment_method: AsoEbiPaymentMethod;
+  transfer_claimed_at: string | null;
+  received_at: string | null;
+  thanked_at: string | null;
+  added_by_host: boolean;
+  created_at: string;
+}
+
+export interface GiftInput {
+  giver_name: string;
+  giver_phone?: string;
+  giver_email?: string;
+  message?: string;
+  amount_kobo: number;
+  item?: string | null;
+}
+
+export interface PublicGiftPage {
+  id: string;
+  title: string;
+  message: string;
+  accepts_cash: boolean;
+  is_open: boolean;
+  target: AsoEbiTarget;
+  host_name: string;
+  items: WishlistItem[];
+  can_pay_online: boolean;
+  fee_percent: number;
+  fee_flat_kobo: number;
+}
+
+export interface PublicGift extends Omit<Gift, 'added_by_host' | 'thanked_at'> {
+  gift_page: { id: string; title: string; target: AsoEbiTarget; host_name: string };
+  can_pay_online: boolean;
+  online_total_kobo: number;
+  bank?: { bank_name: string; account_number: string; account_name: string } | null;
+  authorization_url?: string | null;
+  payment_error?: string;
+}
+
+export const giftService = {
+  list: async (target: { celebration?: string; event?: string }): Promise<GiftPage[]> =>
+    (await api.get('/gift-pages/', { params: target })).data,
+  get: async (id: string): Promise<GiftPage> => (await api.get(`/gift-pages/${id}/`)).data,
+  create: async (target: { celebration?: string; event?: string }): Promise<GiftPage> =>
+    (await api.post('/gift-pages/', target)).data,
+  update: async (id: string, data: GiftPageSettings): Promise<GiftPage> =>
+    (await api.patch(`/gift-pages/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/gift-pages/${id}/`);
+  },
+
+  addItem: async (id: string, data: Record<string, unknown>, image?: File | null): Promise<WishlistItem> =>
+    (await api.post(`/gift-pages/${id}/items/`, ...optionBody(data, image))).data,
+  updateItem: async (id: string, itemId: string, data: Record<string, unknown>, image?: File | null): Promise<WishlistItem> =>
+    (await api.patch(`/gift-pages/${id}/items/${itemId}/`, ...optionBody(data, image))).data,
+  removeItem: async (id: string, itemId: string): Promise<WishlistItem | null> =>
+    (await api.delete(`/gift-pages/${id}/items/${itemId}/`)).data || null,
+
+  gifts: async (id: string): Promise<Gift[]> => (await api.get(`/gift-pages/${id}/gifts/`)).data,
+  addGift: async (id: string, data: GiftInput & { payment_method: 'transfer' | 'cash' }): Promise<Gift> =>
+    (await api.post(`/gift-pages/${id}/gifts/`, data)).data,
+  updateGift: async (
+    id: string,
+    giftId: string,
+    data: { status?: GiftStatus; payment_method?: 'transfer' | 'cash'; thanked?: boolean },
+  ): Promise<Gift> => (await api.patch(`/gift-pages/${id}/gifts/${giftId}/`, data)).data,
+  exportGifts: async (id: string): Promise<Blob> =>
+    (await api.get(`/gift-pages/${id}/gifts/export/`, { responseType: 'blob' })).data,
+
+  publicGet: async (id: string): Promise<PublicGiftPage> => (await api.get(`/gift-shop/${id}/`)).data,
+  give: async (
+    id: string,
+    data: GiftInput & { consent: boolean; pay_online: boolean; invitation?: string; guest?: string },
+  ): Promise<PublicGift> => (await api.post(`/gift-shop/${id}/gifts/`, data)).data,
+  myGift: async (giftId: string): Promise<PublicGift> => (await api.get(`/gifts/${giftId}/`)).data,
+  transferSent: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/transfer-sent/`)).data,
+  pay: async (giftId: string, email: string): Promise<{ authorization_url: string }> =>
+    (await api.post(`/gifts/${giftId}/pay/`, { email })).data,
+  verify: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/verify/`)).data,
+};
+
+// ── Printable cards (roadmap 2.5) ───────────────────────────────────────────
+
+export type CardPrintLayout = 'a5' | 'a4';
+export type CardPrintStatus = 'queued' | 'running' | 'done' | 'failed';
+
+export interface CardPrint {
+  id: string;
+  layout: CardPrintLayout;
+  tag: string;
+  status: CardPrintStatus;
+  card_count: number;
+  error: string;
+  created_at: string;
+  finished_at: string | null;
+  download_url: string | null;
+}
+
+export interface CardPrintList {
+  prints: CardPrint[];
+  tags: string[];
+  guest_count: number;
+}
+
+export const cardPrintService = {
+  list: async (eventId: string): Promise<CardPrintList> =>
+    (await api.get(`/events/${eventId}/card-prints/`)).data,
+  create: async (eventId: string, data: { layout: CardPrintLayout; tag?: string }): Promise<CardPrint> =>
+    (await api.post(`/events/${eventId}/card-prints/`, data)).data,
+  get: async (eventId: string, printId: string): Promise<CardPrint> =>
+    (await api.get(`/events/${eventId}/card-prints/${printId}/`)).data,
+  /** The finished PDF. Signed-in only: it holds every guest's gate QR. */
+  download: async (eventId: string, printId: string): Promise<Blob> =>
+    (await api.get(`/events/${eventId}/card-prints/${printId}/download/`, { responseType: 'blob' })).data,
+};

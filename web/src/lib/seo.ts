@@ -4,7 +4,7 @@ export const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL || 'https://youare-invited.com'
 );
 
-export const siteName = 'YouAreInvited';
+export const siteName = 'bidden';
 
 export const defaultDescription =
   'Create premium digital invitations with guest list management, personalized invite links, QR check-in, templates, and event-day analytics.';

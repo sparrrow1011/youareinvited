@@ -35,3 +35,6 @@
 @media (max-width: 520px) {
   .ba-app .ba-solo-card { padding: 26px 20px 24px; }
 }
+
+.ba-app .ba-join-events { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.875rem; color: var(--plum); }
+.ba-app .ba-join-events b { color: var(--ink); font-weight: 600; }

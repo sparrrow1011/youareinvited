@@ -28,6 +28,7 @@ export interface EventSharingSectionProps {
 
 const PLACEHOLDERS: { token: string; label: string; sample: string }[] = [
   { token: '{{name}}', label: 'Guest name', sample: 'Ada Obi' },
+  { token: '{{event}}', label: 'Event name', sample: 'Ada & Tunde' },
   { token: '{{seat_number}}', label: 'Seat', sample: '12' },
   { token: '{{tag}}', label: 'Tag', sample: 'Family' },
   { token: '{{link}}', label: 'Invite link', sample: 'bidden.app/i/7Kq2' },

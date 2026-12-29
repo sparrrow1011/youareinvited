@@ -43,3 +43,14 @@
   .ba-app .ba-ne-submit { justify-self: stretch; justify-content: center; }
   .ba-app .ba-ne-side { padding: 24px 20px; }
 }
+
+/* occasion picker */
+.ba-app .ba-ne-occ { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+.ba-app .ba-ne-occ-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ba-app .ba-ne-occ-btn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 0; box-shadow: inset 0 0 0 1px var(--card-line); background: var(--ground); color: var(--ink); font: 600 0.8125rem/1.2 var(--sans); text-align: left; cursor: pointer; transition: box-shadow .2s, background-color .2s, color .2s; }
+.ba-app .ba-ne-occ-btn:hover { box-shadow: inset 0 0 0 1px var(--plum); }
+.ba-app .ba-ne-occ-btn .material-symbols-outlined { font-size: 18px; color: var(--accent); }
+.ba-app .ba-ne-occ-btn.is-on { background: var(--deep); color: var(--cream); box-shadow: none; }
+.ba-app .ba-ne-occ-btn.is-on .material-symbols-outlined { color: var(--mint); }
+.ba-app .ba-ne-occ-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ba-app .ba-ne-occ-hint { margin: 8px 0 0; font-size: 0.8125rem; color: var(--plum); }

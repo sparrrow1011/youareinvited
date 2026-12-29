@@ -4,6 +4,7 @@
 // invitation preview; guests use the full guest page at /invite/<id>.
 
 import { useState, useEffect } from 'react';
+import Wordmark from '@/components/bidden/Wordmark';
 import { invitationService, Invitation, resolveMediaUrl } from '@/lib/api';
 import Image from 'next/image';
 import PoweredByFooter from '@/components/PoweredByFooter';
@@ -168,8 +169,8 @@ export default function InvitationCard({ id, embedded = false }: InvitationCardP
               </div>
             </div>
           ) : (
-            <span className="font-headline italic text-brand text-xl tracking-tight select-none">
-              youareinvited
+            <span role="img" aria-label="bidden" className="inline-flex">
+              <Wordmark clipId="wm-preview" className="h-6 w-[85px] text-on-surface" />
             </span>
           )}
         </header>

@@ -8,7 +8,9 @@ from django.conf import settings
 from django.core.files import File
 from django.utils.text import slugify
 from django.utils import timezone
-from PIL import Image, ImageDraw, ImageFont
+
+from .occasions import Occasion
+from PIL import Image, ImageDraw
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -134,6 +136,52 @@ class PlanTier(models.Model):
         return f"{self.name} (₦{self.price_kobo // 100:,})"
 
 
+class Celebration(models.Model):
+    """Several events that belong together, e.g. a wedding's trad, church and reception.
+
+    It keeps one guest list (CelebrationGuest) and one team (CelebrationMember)
+    for all its events. Each event still has its own invitations, plan and gate.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='celebrations')
+    name = models.CharField(max_length=200)
+    description = models.CharField(max_length=500, blank=True, default='')
+    # The host confirmed once that they may share their guests' details (NDPA);
+    # it covers every event in the celebration.
+    guest_consent_at = models.DateTimeField(null=True, blank=True)
+    guest_consent_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+
+class CelebrationGuest(models.Model):
+    """One person on a celebration's guest list. Their id is their link (/c/<id>)
+    and their QR code, which every gate in the celebration accepts. Each event
+    they're ticked for has an Invitation pointing back here."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    celebration = models.ForeignKey(Celebration, on_delete=models.CASCADE, related_name='guests')
+    name = models.CharField(max_length=200)
+    phone_number = models.CharField(max_length=20, blank=True, default='')
+    party_size = models.PositiveSmallIntegerField(default=1)
+    details_removed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.celebration.name})"
+
+
 class Event(models.Model):
     class GuestAppTemplate(models.TextChoices):
         CLASSIC = 'classic', 'Classic'
@@ -182,6 +230,9 @@ class Event(models.Model):
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
     hashtag = models.CharField(max_length=60, blank=True, default='')
+    # What kind of event (wedding, naming, remembrance…). Picks the starting
+    # template and invite wording; blank for events made before it existed.
+    occasion = models.CharField(max_length=20, choices=Occasion.choices, blank=True, default='')
     # Optional event home checklist steps the host chose to skip (see checklist.py).
     checklist_skipped = models.JSONField(default=list, blank=True)
     # NDPA: the host confirmed they may share their guests' details with us
@@ -189,6 +240,10 @@ class Event(models.Model):
     guest_consent_at = models.DateTimeField(null=True, blank=True)
     guest_consent_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    # Set when the event is part of a celebration (roadmap 2.1). Same owner.
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.SET_NULL, related_name='events',
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -212,6 +267,10 @@ class Invitation(models.Model):
         'Event',
         on_delete=models.CASCADE,
         related_name='invitations'
+    )
+    # The celebration guest this invitation belongs to, if the event is part of a celebration.
+    celebration_guest = models.ForeignKey(
+        CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='invitations',
     )
     name = models.CharField(max_length=200)
     seat_number = models.CharField(max_length=50, blank=True, default='')
@@ -346,21 +405,23 @@ class Invitation(models.Model):
         ])
 
     def generate_e_invite(self, show_watermark: bool = True):
-        """Generate e-invite image. Uses uploaded template if available, else dark-theme card."""
+        """Generate the e-invite image: the host's artwork if uploaded, else the themed card."""
+        from . import cards
+
+        img = None
         if self.event_id and self.event.has_template():
             try:
                 img = self._generate_from_template(show_watermark)
             except (FileNotFoundError, OSError) as exc:
                 logger.warning(
-                    'Falling back to default invitation card for %s because template %s '
+                    'Falling back to the themed card for %s because template %s '
                     'could not be opened: %s',
                     self.id,
                     self.event.background_image.name,
                     exc,
                 )
-                img = self._generate_default_card(show_watermark)
-        else:
-            img = self._generate_default_card(show_watermark)
+        if img is None:
+            img = cards.share_image(cards.render_card(self, show_watermark=show_watermark))
 
         buffer = BytesIO()
         img.save(buffer, format='PNG')
@@ -389,13 +450,11 @@ class Invitation(models.Model):
         width, height = bg.size
         draw = ImageDraw.Draw(bg)
 
+        from . import cards
+
         def load_font(size):
-            try:
-                return ImageFont.truetype(
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size
-                )
-            except Exception:
-                return ImageFont.load_default()
+            # Bundled font: the server image has no system fonts.
+            return cards.font('Manrope.ttf', size, 700)
 
         def zone_to_pixels(zone):
             x = int(zone['x_pct'] * width)
@@ -424,10 +483,11 @@ class Invitation(models.Model):
         if nz:
             nx, ny, nw, nh = zone_to_pixels(nz)
             color = nz.get('color', '#ffffff')
-            font, text_w, text_h = fit_text(self.name, nw, nh, scale=1.2)
+            name = cards.printable(self.name)
+            font, text_w, text_h = fit_text(name, nw, nh, scale=1.2)
             draw.text(
                 (nx + (nw - text_w) // 2, ny + (nh - text_h) // 2),
-                self.name, fill=color, font=font,
+                name, fill=color, font=font,
             )
 
         # Draw tag — auto-sized to fill the zone box height
@@ -435,7 +495,7 @@ class Invitation(models.Model):
         if tz and self.tag:
             tx, ty, tw, th = zone_to_pixels(tz)
             tag_color = tz.get('color', '#a8dadc')
-            tag_text = f"Category: {self.tag}"
+            tag_text = cards.printable(f"Category: {self.tag}")
             tag_font, tag_text_w, tag_text_h = fit_text(tag_text, tw, th, scale=1.14)
             draw.text(
                 (tx + (tw - tag_text_w) // 2, ty + (th - tag_text_h) // 2),
@@ -456,7 +516,7 @@ class Invitation(models.Model):
         # Watermark
         if show_watermark:
             small_font = load_font(16)
-            wm_text = "Made with YouAreInvited.com"
+            wm_text = "Made with bidden"
             wm_bbox = draw.textbbox((0, 0), wm_text, font=small_font)
             wm_w = wm_bbox[2] - wm_bbox[0]
             draw.text(
@@ -465,129 +525,6 @@ class Invitation(models.Model):
             )
 
         return bg
-
-    def _generate_default_card(self, show_watermark: bool) -> Image:
-        """Generate the original hardcoded dark-theme invitation card."""
-        width, height = 800, 1200
-        img = Image.new('RGB', (width, height), color='#1a1a2e')
-        draw = ImageDraw.Draw(img)
-        profile = getattr(getattr(self.event, 'owner', None), 'profile', None) if self.event_id else None
-
-        border_width = 20
-        draw.rectangle(
-            [border_width, border_width, width - border_width, height - border_width],
-            outline='#16213e', width=3
-        )
-        inner_border = 40
-        draw.rectangle(
-            [inner_border, inner_border, width - inner_border, height - inner_border],
-            outline='#0f3460', width=2
-        )
-
-        try:
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 48)
-            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
-            detail_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
-            tag_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
-            small_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
-        except Exception:
-            title_font = name_font = detail_font = tag_font = small_font = ImageFont.load_default()
-
-        title = "YOU'RE INVITED"
-        title_bbox = draw.textbbox((0, 0), title, font=title_font)
-        draw.text(((width - (title_bbox[2] - title_bbox[0])) / 2, 100), title, fill='#e94560', font=title_font)
-
-        draw.line([(width / 2 - 150, 180), (width / 2 + 150, 180)], fill='#0f3460', width=2)
-
-        name_bbox = draw.textbbox((0, 0), self.name, font=name_font)
-        draw.text(((width - (name_bbox[2] - name_bbox[0])) / 2, 250), self.name, fill='#ffffff', font=name_font)
-
-        seat_text = f"Seat Number: {self.seat_number}"
-        seat_bbox = draw.textbbox((0, 0), seat_text, font=detail_font)
-        draw.text(((width - (seat_bbox[2] - seat_bbox[0])) / 2, 345), seat_text, fill='#a8dadc', font=detail_font)
-
-        tag_text = f"Category: {self.tag}"
-        tag_bbox = draw.textbbox((0, 0), tag_text, font=tag_font)
-        draw.text(((width - (tag_bbox[2] - tag_bbox[0])) / 2, 402), tag_text, fill='#a8dadc', font=tag_font)
-
-        draw.line([(width / 2 - 150, 450), (width / 2 + 150, 450)], fill='#0f3460', width=2)
-
-        if self.qr_code:
-            try:
-                qr_img = self._open_storage_image(self.qr_code)
-                qr_img = qr_img.resize((300, 300))
-                qr_bg = Image.new('RGB', (320, 320), 'white')
-                qr_bg.paste(qr_img, (10, 10))
-                img.paste(qr_bg, (240, 520))
-            except Exception as e:
-                logger.error("Error adding QR code: %s", e)
-
-        scan_text = "Scan to view your invitation"
-        scan_bbox = draw.textbbox((0, 0), scan_text, font=small_font)
-        draw.text(((width - (scan_bbox[2] - scan_bbox[0])) / 2, 870), scan_text, fill='#ffffff', font=small_font)
-
-        if profile and profile.uses_event_branding():
-            brand_name = profile.brand_name.strip()
-            badge_y = 935
-            badge_h = 78
-            logo_size = 44
-            gap = 16
-            horizontal_padding = 22
-            text_w = 0
-            logo_img = None
-
-            if profile.brand_logo:
-                try:
-                    logo_img = self._open_storage_image(profile.brand_logo).convert('RGBA')
-                    logo_img.thumbnail((logo_size, logo_size))
-                except Exception as e:
-                    logger.error("Error loading organizer brand logo for invitation %s: %s", self.id, e)
-                    logo_img = None
-
-            if brand_name:
-                brand_bbox = draw.textbbox((0, 0), brand_name, font=small_font)
-                text_w = brand_bbox[2] - brand_bbox[0]
-
-            content_w = text_w
-            if logo_img:
-                content_w += logo_img.width
-            if logo_img and brand_name:
-                content_w += gap
-
-            badge_w = max(content_w + horizontal_padding * 2, 160)
-            badge_x = int((width - badge_w) / 2)
-            draw.rounded_rectangle(
-                [badge_x, badge_y, badge_x + badge_w, badge_y + badge_h],
-                radius=28,
-                fill='#16213e',
-                outline='#2b4672',
-                width=2,
-            )
-
-            content_x = badge_x + int((badge_w - content_w) / 2)
-            if logo_img:
-                logo_y = badge_y + int((badge_h - logo_img.height) / 2)
-                img.paste(logo_img, (content_x, logo_y), logo_img)
-                content_x += logo_img.width + (gap if brand_name else 0)
-
-            if brand_name:
-                text_bbox = draw.textbbox((0, 0), brand_name, font=small_font)
-                text_h = text_bbox[3] - text_bbox[1]
-                draw.text(
-                    (content_x, badge_y + int((badge_h - text_h) / 2)),
-                    brand_name,
-                    fill='#f3f6fb',
-                    font=small_font,
-                )
-
-        if show_watermark:
-            footer_text = "Made with YouAreInvited.com"
-        else:
-            footer_text = "We look forward to celebrating with you!"
-        footer_bbox = draw.textbbox((0, 0), footer_text, font=small_font)
-        draw.text(((width - (footer_bbox[2] - footer_bbox[0])) / 2, 1050), footer_text, fill='#a8dadc', font=small_font)
-
-        return img
 
     def save(self, *args, **kwargs):
         skip = getattr(self, '_skip_image_generation', False)
@@ -770,6 +707,27 @@ class EventMember(models.Model):
         return f"{self.user} - {self.get_role_display()} of {self.event.name}"
 
 
+class CelebrationMember(models.Model):
+    """A person who helps run every event in a celebration."""
+
+    celebration = models.ForeignKey(Celebration, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='celebration_memberships')
+    role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
+    added_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(fields=['celebration', 'user'], name='unique_celebration_member'),
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.get_role_display()} of {self.celebration.name}"
+
+
 def _invite_token():
     import secrets
 
@@ -781,10 +739,16 @@ def _invite_expiry():
 
 
 class EventInvite(models.Model):
-    """A single-use link that adds whoever opens it to an event with a role."""
+    """A single-use link that adds whoever opens it to an event (or a whole
+    celebration) with a role. Exactly one of event and celebration is set."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='member_invites')
+    event = models.ForeignKey(
+        Event, null=True, blank=True, on_delete=models.CASCADE, related_name='member_invites',
+    )
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='member_invites',
+    )
     token = models.CharField(max_length=64, unique=True, default=_invite_token, editable=False)
     role = models.CharField(max_length=16, choices=MEMBER_ROLE_CHOICES)
     # Who the owner meant it for, so they can tell links apart ("Aunty Bisi").
@@ -800,9 +764,22 @@ class EventInvite(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(event__isnull=False, celebration__isnull=True)
+                    | models.Q(event__isnull=True, celebration__isnull=False)
+                ),
+                name='invite_for_event_or_celebration',
+            ),
+        ]
+
+    @property
+    def target(self):
+        return self.event if self.event_id else self.celebration
 
     def __str__(self):
-        return f"{self.get_role_display()} invite for {self.event.name}"
+        return f"{self.get_role_display()} invite for {self.target.name}"
 
     @property
     def status(self) -> str:
@@ -961,3 +938,346 @@ class CheckIn(models.Model):
 
     def __str__(self):
         return f"{self.invitation.name}: {self.count} at {self.gate_name or 'the gate'}"
+
+
+# ── Aso-ebi (roadmap 2.2) ─────────────────────────────────────
+
+
+def aso_ebi_option_image_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'jpg'
+    owner = instance.aso_ebi.owner
+    return f"{_safe_username(owner)}/aso-ebi/{instance.aso_ebi_id}/{instance.id}.{ext}"
+
+
+class PayoutAccount(models.Model):
+    """The bank account a host is paid into when guests pay in the app.
+    Paystack checks the account name and holds it as a subaccount, so money
+    for the host goes straight to their bank (bidden never holds it)."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='payout_account')
+    bank_code = models.CharField(max_length=16)
+    bank_name = models.CharField(max_length=100)
+    account_number = models.CharField(max_length=10)
+    account_name = models.CharField(max_length=150, help_text='Name Paystack returned for this account.')
+    subaccount_code = models.CharField(max_length=40, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.account_name} · {self.bank_name} ····{self.account_number[-4:]}"
+
+    @property
+    def is_ready(self) -> bool:
+        return bool(self.subaccount_code)
+
+
+class AsoEbi(models.Model):
+    """Coordinated fabric for a celebration or a single event. A celebration
+    can have several (for example one per family)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # public link
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='aso_ebis',
+    )
+    event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name='aso_ebis')
+    title = models.CharField(max_length=120, default='Aso-ebi')
+    description = models.TextField(blank=True, default='')
+    order_deadline = models.DateField(null=True, blank=True)
+    collection_note = models.CharField(
+        max_length=300, blank=True, default='', help_text='Where and when buyers collect their fabric.',
+    )
+    # Shown to buyers who pay by bank transfer.
+    bank_name = models.CharField(max_length=100, blank=True, default='')
+    account_number = models.CharField(max_length=10, blank=True, default='')
+    account_name = models.CharField(max_length=150, blank=True, default='')
+    is_open = models.BooleanField(default=True, help_text='Closed aso-ebi takes no new orders.')
+    online_payments = models.BooleanField(default=False, help_text='Buyers can pay in the app (Paystack).')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(celebration__isnull=False, event__isnull=True)
+                    | models.Q(celebration__isnull=True, event__isnull=False)
+                ),
+                name='aso_ebi_for_celebration_or_event',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} · {self.target.name}"
+
+    @property
+    def target(self):
+        return self.celebration or self.event
+
+    @property
+    def owner(self):
+        return self.target.owner
+
+
+class AsoEbiOption(models.Model):
+    """Something buyers can order, e.g. "Fabric, 6 yards" or "Gele"."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    aso_ebi = models.ForeignKey(AsoEbi, on_delete=models.CASCADE, related_name='options')
+    name = models.CharField(max_length=100)
+    colour = models.CharField(max_length=60, blank=True, default='')
+    description = models.CharField(max_length=300, blank=True, default='')
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    quantity_available = models.PositiveIntegerField(
+        null=True, blank=True, help_text='Leave empty for no limit.',
+    )
+    image = models.ImageField(upload_to=aso_ebi_option_image_path, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.aso_ebi.title})"
+
+
+class AsoEbiOrder(models.Model):
+    """One buyer's order. The id is the buyer's private link to it."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting for payment'
+        PAID = 'paid', 'Paid'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    class Method(models.TextChoices):
+        TRANSFER = 'transfer', 'Bank transfer'
+        CASH = 'cash', 'Cash'
+        ONLINE = 'online', 'Paid in the app'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    aso_ebi = models.ForeignKey(AsoEbi, on_delete=models.PROTECT, related_name='orders')
+    buyer_name = models.CharField(max_length=120)
+    buyer_phone = models.CharField(max_length=20, blank=True, default='')
+    buyer_email = models.EmailField(blank=True, default='')
+    note = models.CharField(max_length=300, blank=True, default='', help_text='Sizes, who it is for, etc.')
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=12, choices=Method.choices, blank=True, default='')
+    subtotal_kobo = models.PositiveIntegerField()
+    # Added on top for in-app payments only; the host receives the subtotal.
+    fee_kobo = models.PositiveIntegerField(default=0)
+    # The buyer said they sent a bank transfer; the host still confirms it.
+    transfer_claimed_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    marked_paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    collected_at = models.DateTimeField(null=True, blank=True)
+    paystack_reference = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    paystack_transaction_id = models.CharField(max_length=32, blank=True, default='')
+    channel = models.CharField(max_length=32, blank=True, default='')
+    added_by_host = models.BooleanField(default=False)
+    # The buyer agreed to share their details with the host (NDPA).
+    consent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['aso_ebi', 'status'])]
+
+    def __str__(self):
+        return f"{self.buyer_name} · {self.aso_ebi.title} · {self.get_status_display()}"
+
+    @property
+    def total_kobo(self) -> int:
+        return self.subtotal_kobo + self.fee_kobo
+
+
+class AsoEbiOrderItem(models.Model):
+    order = models.ForeignKey(AsoEbiOrder, on_delete=models.CASCADE, related_name='items')
+    option = models.ForeignKey(AsoEbiOption, on_delete=models.PROTECT, related_name='order_items')
+    # Copied when ordering, so later price or name changes don't alter the order.
+    option_name = models.CharField(max_length=100)
+    unit_price_kobo = models.PositiveIntegerField()
+    quantity = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.quantity} × {self.option_name}"
+
+
+# ── Digital gifts (roadmap 2.3) ───────────────────────────────
+
+
+def wishlist_item_image_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'jpg'
+    owner = instance.gift_page.owner
+    return f"{_safe_username(owner)}/gifts/{instance.gift_page_id}/{instance.id}.{ext}"
+
+
+class GiftPage(models.Model):
+    """Where guests give a celebration's or an event's hosts money: any amount,
+    or towards something on the wishlist. One per celebration or event."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # public link
+    celebration = models.OneToOneField(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='gift_page',
+    )
+    event = models.OneToOneField(Event, null=True, blank=True, on_delete=models.CASCADE, related_name='gift_page')
+    title = models.CharField(max_length=120, default='Gifts')
+    message = models.TextField(blank=True, default='')
+    accepts_cash = models.BooleanField(default=True, help_text='Guests can give any amount, not just wishlist items.')
+    # Shown to guests who give by bank transfer.
+    bank_name = models.CharField(max_length=100, blank=True, default='')
+    account_number = models.CharField(max_length=10, blank=True, default='')
+    account_name = models.CharField(max_length=150, blank=True, default='')
+    is_open = models.BooleanField(default=True)
+    online_payments = models.BooleanField(default=False, help_text='Guests can give in the app (Paystack).')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(celebration__isnull=False, event__isnull=True)
+                    | models.Q(celebration__isnull=True, event__isnull=False)
+                ),
+                name='gift_page_for_celebration_or_event',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} · {self.target.name}"
+
+    @property
+    def target(self):
+        return self.celebration or self.event
+
+    @property
+    def owner(self):
+        return self.target.owner
+
+
+class WishlistItem(models.Model):
+    """Something the hosts would like. Several guests can chip in towards it."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    gift_page = models.ForeignKey(GiftPage, on_delete=models.CASCADE, related_name='items')
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=300, blank=True, default='')
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    allow_partial = models.BooleanField(default=True, help_text='Guests can give part of the price.')
+    image = models.ImageField(upload_to=wishlist_item_image_path, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.gift_page.title})"
+
+
+class Gift(models.Model):
+    """One guest's gift. The id is the giver's private link to it."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting to be received'
+        RECEIVED = 'received', 'Received'
+        CANCELLED = 'cancelled', 'Not received'
+
+    class Method(models.TextChoices):
+        TRANSFER = 'transfer', 'Bank transfer'
+        CASH = 'cash', 'Cash'
+        ONLINE = 'online', 'Given in the app'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    gift_page = models.ForeignKey(GiftPage, on_delete=models.PROTECT, related_name='gifts')
+    item = models.ForeignKey(WishlistItem, null=True, blank=True, on_delete=models.PROTECT, related_name='gifts')
+    # Who gave it, when they came from their own invitation link.
+    invitation = models.ForeignKey(
+        Invitation, null=True, blank=True, on_delete=models.SET_NULL, related_name='gifts',
+    )
+    celebration_guest = models.ForeignKey(
+        CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='gifts',
+    )
+    giver_name = models.CharField(max_length=120)
+    giver_phone = models.CharField(max_length=20, blank=True, default='')
+    giver_email = models.EmailField(blank=True, default='')
+    message = models.TextField(blank=True, default='', max_length=1000)
+    amount_kobo = models.PositiveIntegerField()
+    # Added on top for in-app gifts only; the host receives the amount.
+    fee_kobo = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=12, choices=Method.choices, blank=True, default='')
+    transfer_claimed_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    thanked_at = models.DateTimeField(null=True, blank=True)
+    paystack_reference = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    paystack_transaction_id = models.CharField(max_length=32, blank=True, default='')
+    channel = models.CharField(max_length=32, blank=True, default='')
+    added_by_host = models.BooleanField(default=False)
+    consent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['gift_page', 'status'])]
+
+    def __str__(self):
+        return f"{self.giver_name} · {self.amount_kobo / 100:,.0f} NGN · {self.get_status_display()}"
+
+    @property
+    def total_kobo(self) -> int:
+        return self.amount_kobo + self.fee_kobo
+
+
+def card_print_path(instance, filename):
+    return f"card_prints/{instance.event_id}/{instance.id}.pdf"
+
+
+def private_storage():
+    # The PDF holds every guest's gate QR: kept out of public media and only
+    # served through the signed-in download endpoint.
+    from django.core.files.storage import storages
+    return storages['private']
+
+
+class CardPrint(models.Model):
+    """A PDF of guests' invitation cards for printing (roadmap 2.5)."""
+
+    class Layout(models.TextChoices):
+        A5 = 'a5', 'One card per A5 page'
+        A4 = 'a4', 'Four cards per A4 sheet'
+
+    class Status(models.TextChoices):
+        QUEUED = 'queued', 'Queued'
+        RUNNING = 'running', 'Making the PDF'
+        DONE = 'done', 'Ready'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='card_prints')
+    requested_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    layout = models.CharField(max_length=2, choices=Layout.choices, default=Layout.A5)
+    tag = models.CharField(max_length=100, blank=True, default='')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    card_count = models.PositiveIntegerField(default=0)
+    file = models.FileField(upload_to=card_print_path, storage=private_storage, blank=True)
+    error = models.CharField(max_length=300, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.event} · {self.get_layout_display()} · {self.get_status_display()}"

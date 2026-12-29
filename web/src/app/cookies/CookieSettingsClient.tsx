@@ -21,7 +21,7 @@ const DEFAULT_PREFERENCES: CookiePreferences = {
 
 const COOKIE_SECTIONS = [
   {
-    title: 'How YouAreInvited Uses Cookies',
+    title: 'How bidden Uses Cookies',
     paragraphs: [
       'We use essential cookies and similar storage technologies to keep organizers signed in, secure event check-in flows, remember session state, and deliver core parts of the platform.',
       'Optional categories such as preferences, analytics, and marketing can be managed below. Your current selections are stored in this browser so you can update them later without losing control of your settings.',
@@ -129,7 +129,7 @@ export default function CookieSettingsClient() {
     <LegalPageShell
       eyebrow="Cookies"
       title="Cookie Settings"
-      description="Manage the optional cookies and browser storage choices used by YouAreInvited while keeping essential event and security flows working."
+      description="Manage the optional cookies and browser storage choices used by bidden while keeping essential event and security flows working."
       lastUpdated="March 28, 2026"
       sections={[...COOKIE_SECTIONS]}
     >
@@ -192,7 +192,7 @@ export default function CookieSettingsClient() {
         <div className="mt-6 rounded-[1.5rem] bg-surface-container-low border border-outline-variant/10 p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand mb-2">Current Platform Note</p>
           <p className="text-sm text-on-surface-variant leading-relaxed">
-            Your choice is saved locally in this browser. Essential cookies remain active because YouAreInvited relies on them for organizer sessions,
+            Your choice is saved locally in this browser. Essential cookies remain active because bidden relies on them for organizer sessions,
             guest access, and venue check-in security.
           </p>
         </div>

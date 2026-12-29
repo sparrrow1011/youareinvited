@@ -16,6 +16,7 @@ import InvitationPreviewModal from '@/components/InvitationPreviewModal';
 import BulkWhatsAppModal from '@/components/BulkWhatsAppModal';
 import Dialog from '@/components/Dialog';
 import EventDesignSection from '@/components/EventDesignSection';
+import PrintCardsPanel from '@/components/PrintCardsPanel';
 import FormField from '@/components/FormField';
 import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
@@ -27,6 +28,8 @@ import EventTeamSection from '@/components/EventTeamSection';
 import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
 import EventHomeSection from '@/components/EventHomeSection';
+import AsoEbiList from '@/components/AsoEbiList';
+import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 /** Tabs in the order an event is planned. `step` is the checklist step that ticks the tab. */
@@ -38,6 +41,8 @@ const EVENT_TABS = [
   { id: 'reminders', label: 'Reminders', step: 'reminders', description: "Automatic WhatsApp and SMS reminders to guests who haven't replied." },
   { id: 'sharing', label: 'Gate & sharing', step: 'gate', description: 'Gate PIN, gates and arrivals, and the WhatsApp message.' },
   { id: 'photos', label: 'Photos', step: null, description: 'Guest photo gallery, venue QR, and album download.' },
+  { id: 'aso_ebi', label: 'Aso-ebi', step: null, description: 'Fabric orders, payments and the collection list.' },
+  { id: 'gifts', label: 'Gifts', step: null, description: 'Cash gifts, the wishlist and your thank-you list.' },
   { id: 'team', label: 'Team', step: 'team', description: 'Co-hosts, planners and ushers who help run this event.' },
 ] as const;
 
@@ -966,6 +971,12 @@ export default function EventPage() {
               {countdownText(event?.date) && <span>{countdownText(event?.date)}</span>}
               {event?.my_role && event.my_role !== 'owner' && <span>{ROLE_LABELS[event.my_role]}</span>}
             </p>
+            {event?.celebration && (
+              <Link href={`/celebrations/${event.celebration.id}`} className="ba-ev-celeb">
+                <span className="material-symbols-outlined" aria-hidden="true">celebration</span>
+                Part of {event.celebration.name}
+              </Link>
+            )}
             <h1 className="ba-ev-title">{event?.name}</h1>
             <p className="ba-ev-meta">
               <span>
@@ -1072,6 +1083,7 @@ export default function EventPage() {
           )}
 
           {activeTab === 'guests' && (
+            <>
             <EventGuestsSection
               invitations={invitations}
               invitationsLoading={invitationsLoading}
@@ -1108,6 +1120,8 @@ export default function EventPage() {
               onSendWhatsApp={() => setShowBulkWhatsAppModal(true)}
               onBulkDelete={handleBulkDelete}
             />
+            <PrintCardsPanel eventId={id} eventName={event?.name ?? ''} guestsVersion={invitations} />
+            </>
           )}
 
           {activeTab === 'design' && (
@@ -1116,7 +1130,7 @@ export default function EventPage() {
               backgroundImageUrl={event?.background_image ? resolveMediaUrl(event.background_image) : null}
               templateSuccess={templateSuccess}
               onTemplateFileChange={handleTemplateFileChange}
-              isPro={user?.plan === 'pro'}
+              occasion={event?.occasion}
               selectedTheme={selectedTheme}
               themeData={themeData}
               onThemeSave={handleSaveTheme}
@@ -1157,6 +1171,38 @@ export default function EventPage() {
 
           {activeTab === 'reminders' && event && (
             <EventRemindersSection event={event} onUpgrade={() => openUpgrade('Automatic RSVP reminders come with a paid plan.')} />
+          )}
+
+          {activeTab === 'aso_ebi' && event && (
+            <div>
+              {event.celebration && (
+                <p className="ba-card ba-ev-note">
+                  This event is part of{' '}
+                  <Link href={`/celebrations/${event.celebration.id}`}>{event.celebration.name}</Link>
+                  . Aso-ebi for the whole celebration lives there.
+                </p>
+              )}
+              <AsoEbiList
+                target={{ event: event.id }}
+                intro={event.celebration ? 'Aso-ebi just for this event.' : undefined}
+              />
+            </div>
+          )}
+
+          {activeTab === 'gifts' && event && (
+            <div>
+              {event.celebration && (
+                <p className="ba-card ba-ev-note">
+                  This event is part of{' '}
+                  <Link href={`/celebrations/${event.celebration.id}`}>{event.celebration.name}</Link>
+                  . Gifts for the whole celebration live there, and guests of this event see them.
+                </p>
+              )}
+              <GiftPageCard
+                target={{ event: event.id }}
+                intro={event.celebration ? 'A separate gift page just for this event. Guests see this one instead of the celebration\'s.' : undefined}
+              />
+            </div>
           )}
 
           {activeTab === 'team' && event && (

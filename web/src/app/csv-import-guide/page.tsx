@@ -1,17 +1,28 @@
-import Link from 'next/link';
-import NavBar from '@/components/NavBar';
-import PublicSiteFooter from '@/components/PublicSiteFooter';
+import { PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
 import { GUIDE_CARDS } from '@/app/support/content';
+import { createPageMetadata } from '@/lib/seo';
+
+export const metadata = createPageMetadata({
+  title: 'CSV Import Guide',
+  description: 'How to import a guest list into bidden from a spreadsheet: the three columns, the steps, and the mistakes to avoid.',
+  path: '/csv-import-guide',
+});
 
 const csvGuide = GUIDE_CARDS.find((guide) => guide.id === 'csv-guide');
 
 const REQUIRED_COLUMNS = ['name', 'seat_number', 'tag'] as const;
 
+const SAMPLE_ROWS = [
+  ['Amara Okafor', 'Table 4', 'Family'],
+  ['Daniel Mensah', 'Table 4', 'Family'],
+  ['Hannah Lucas', 'Table 2', 'VIP'],
+] as const;
+
 const COMMON_MISTAKES = [
-  'Changing the column names or order from the provided template.',
-  'Leaving blank rows inside the sheet before exporting the CSV file.',
-  'Saving as spreadsheet formats like XLSX instead of standard CSV.',
-  'Using different field names such as seat or category instead of seat_number and tag.',
+  'Renaming the columns or changing their order from the template.',
+  'Leaving blank rows in the sheet before saving it.',
+  'Saving as XLSX or Numbers instead of plain CSV.',
+  'Using other names, like seat or category, instead of seat_number and tag.',
 ] as const;
 
 export default function CsvImportGuidePage() {
@@ -20,137 +31,110 @@ export default function CsvImportGuidePage() {
   }
 
   return (
-    <div className="min-h-screen bg-lp-background text-on-surface font-body overflow-x-hidden">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-20 -left-20 h-[520px] w-[520px] rounded-full bg-brand/10 blur-[140px]" />
-        <div className="absolute top-1/4 -right-20 h-[420px] w-[420px] rounded-full bg-tertiary/10 blur-[120px]" />
-        <div className="absolute bottom-0 left-1/3 h-[420px] w-[420px] rounded-full bg-secondary-container/20 blur-[120px]" />
-      </div>
-
-      <NavBar />
-
-      <main className="relative z-10 pt-28">
-        <section className="px-6 md:px-12 py-20 max-w-screen-2xl mx-auto">
-          <div className="max-w-5xl mx-auto text-center space-y-8">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-container/30 border border-brand-container/40 text-on-brand-container text-sm font-medium">
-              <span className="material-symbols-outlined text-sm text-brand">upload_file</span>
-              CSV Import Guide
-            </div>
-            <h1 className="font-headline text-5xl md:text-7xl leading-tight text-on-lp-background">
-              Import a guest list cleanly, with the right structure from the start.
-            </h1>
-            <p className="max-w-3xl mx-auto text-lg md:text-xl leading-relaxed text-on-surface-variant">
-              The CSV import flow is the fastest way to move a real guest list into an event. Use the right template once, keep the columns exact, and the platform does the rest.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link
-                href="/guest-import-template.csv"
-                className="inline-flex items-center justify-center rounded-full bg-brand px-8 py-4 text-white text-lg font-semibold shadow-lg transition-colors hover:bg-brand-dim"
-              >
-                Download CSV Template
-              </Link>
-              <Link
-                href="/support"
-                className="inline-flex items-center justify-center rounded-full border border-outline-variant/20 bg-white/60 px-8 py-4 text-on-lp-background text-lg font-semibold backdrop-blur-sm transition-colors hover:border-brand/20 hover:text-brand"
-              >
-                Visit Support
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="px-6 md:px-12 pb-10 max-w-screen-2xl mx-auto">
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.82fr)] gap-8 rounded-[2.75rem] border border-white/50 bg-white/70 p-8 md:p-10 shadow-sm backdrop-blur-xl">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-brand mb-3">Required structure</p>
-              <h2 className="font-headline text-3xl md:text-4xl text-on-lp-background mb-4">
-                Keep the template simple and the import will stay reliable.
-              </h2>
-              <p className="text-base md:text-lg leading-relaxed text-on-surface-variant">
-                The import expects one guest per row and the exact field names used by the platform. This is not the place for custom columns or spreadsheet formatting experiments.
-              </p>
-            </div>
-
-            <div className="rounded-[2rem] bg-surface-container-low p-6 border border-outline-variant/10">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-on-surface-variant mb-5">Required columns</p>
-              <div className="space-y-3">
-                {REQUIRED_COLUMNS.map((column) => (
-                  <div key={column} className="flex items-center justify-between rounded-2xl bg-white/70 border border-white/50 px-4 py-3">
-                    <span className="font-mono text-sm text-on-lp-background">{column}</span>
-                    <span className="material-symbols-outlined text-brand text-base">check_circle</span>
-                  </div>
+    <PageShell>
+      <PageHead
+        ghost="CSV"
+        label="CSV import guide"
+        title={
+          <>
+            Your whole list,
+            <br />
+            <em>in one go.</em>
+          </>
+        }
+        lead="Importing a spreadsheet is the quickest way to get real guests into an event. Keep the three columns exactly as they are and bidden does the rest."
+        primary={{ href: '/guest-import-template.csv', label: 'Download the template' }}
+        secondary={{ href: '/support', label: 'Visit support' }}
+        art={
+          <div className="fx-card" aria-label="A sample guest list with the three required columns">
+            <p className="fx-lbl">guests.csv</p>
+            <table className="fx-sheet">
+              <thead>
+                <tr>
+                  {REQUIRED_COLUMNS.map((c) => (
+                    <th key={c} scope="col">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {SAMPLE_ROWS.map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((cell) => (
+                      <td key={cell}>{cell}</td>
+                    ))}
+                  </tr>
                 ))}
-              </div>
-            </div>
+              </tbody>
+            </table>
           </div>
-        </section>
+        }
+      />
 
-        <section className="px-6 md:px-12 py-10 max-w-screen-2xl mx-auto">
-          <div className="rounded-[2.5rem] border border-white/50 bg-white/70 p-8 md:p-10 shadow-sm backdrop-blur-xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-brand mb-3">Step by step</p>
-            <h2 className="font-headline text-3xl md:text-4xl text-on-lp-background mb-8">
-              Follow the import flow exactly once, then repeat it with confidence.
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {csvGuide.steps.map((step, index) => (
-                <div key={step} className="rounded-[1.75rem] bg-surface-container-low border border-outline-variant/10 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-3">Step {index + 1}</p>
-                  <p className="text-sm md:text-base leading-relaxed text-on-surface-variant">{step}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+      <section className="fx-sec" aria-labelledby="csv-cols">
+        <SectionHead
+          id="csv-cols"
+          label="The columns"
+          title={
+            <>
+              Three columns,
+              <br />
+              <em>nothing else.</em>
+            </>
+          }
+          body="One guest per row, with these exact headings. Extra columns and spreadsheet formatting are the usual reasons an import fails."
+        />
+        <div className="fx-cols-row fx-sec-bd">
+          {REQUIRED_COLUMNS.map((c) => (
+            <code key={c} className="fx-code">
+              {c}
+            </code>
+          ))}
+        </div>
+      </section>
 
-        <section className="px-6 md:px-12 py-10 max-w-screen-2xl mx-auto">
-          <div className="rounded-[2.5rem] border border-white/50 bg-white/70 p-8 md:p-10 shadow-sm backdrop-blur-xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-brand mb-3">Avoid these</p>
-            <h2 className="font-headline text-3xl md:text-4xl text-on-lp-background mb-8">
-              Most CSV failures come from formatting changes, not from the import tool itself.
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {COMMON_MISTAKES.map((item) => (
-                <div key={item} className="rounded-[1.75rem] bg-surface-container-low border border-outline-variant/10 p-5 flex gap-4">
-                  <span className="material-symbols-outlined text-warm mt-0.5">warning</span>
-                  <p className="text-sm md:text-base leading-relaxed text-on-surface-variant">{item}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
+      <section className="fx-sec fx-sec-paper" aria-labelledby="csv-steps">
+        <SectionHead
+          id="csv-steps"
+          label="Step by step"
+          title={
+            <>
+              Do it once,
+              <br />
+              <em>then it’s easy.</em>
+            </>
+          }
+        />
+        <ol className="fx-steps fx-steps-plain fx-sec-bd">
+          {csvGuide.steps.map((step) => (
+            <li key={step}>
+              <p>{step}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-        <section className="px-6 md:px-12 py-20 max-w-screen-2xl mx-auto">
-          <div className="relative overflow-hidden rounded-[3rem] bg-[#171310] px-8 py-16 md:px-12 text-center">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_24%,rgba(214,178,132,0.24),rgba(214,178,132,0.08)_22%,rgba(23,19,16,0)_52%)]" />
-            <div className="absolute inset-0 opacity-[0.06] bg-[repeating-linear-gradient(0deg,rgba(255,255,255,0.18)_0px,rgba(255,255,255,0.18)_1px,transparent_1px,transparent_3px)]" />
-            <div className="relative z-10 max-w-3xl mx-auto">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-white/55 mb-3">Next step</p>
-              <h2 className="font-headline text-4xl md:text-6xl text-white leading-tight mb-5">
-                Download the template and move your real guest list into the platform.
-              </h2>
-              <p className="text-white/65 text-lg leading-relaxed mb-8">
-                Once the CSV is clean, the rest of the guest flow gets much easier: invitations, sharing, and check-in all build on the same import.
-              </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <Link
-                  href="/guest-import-template.csv"
-                  className="inline-flex items-center justify-center rounded-full bg-white px-8 py-4 text-on-lp-background text-lg font-semibold transition-colors hover:bg-[#f0ece6]"
-                >
-                  Download Template
-                </Link>
-                <Link
-                  href="/faq"
-                  className="inline-flex items-center justify-center rounded-full border border-white/20 px-8 py-4 text-white text-lg font-semibold transition-colors hover:bg-white/8"
-                >
-                  Read FAQ
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <PublicSiteFooter className="pt-0 border-t-0" />
-      </main>
-    </div>
+      <section className="fx-sec" aria-labelledby="csv-avoid">
+        <SectionHead
+          id="csv-avoid"
+          label="Avoid these"
+          title={
+            <>
+              Most failures are
+              <br />
+              <em>small formatting slips.</em>
+            </>
+          }
+        />
+        <ul className="fx-notes fx-notes-warn fx-sec-bd" style={{ ['--cols' as string]: 2 }}>
+          {COMMON_MISTAKES.map((item) => (
+            <li key={item}>
+              <p style={{ marginTop: 0 }}>{item}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </PageShell>
   );
 }

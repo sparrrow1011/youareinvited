@@ -110,3 +110,28 @@
   .ba-app .ba-next-skel { animation: none; }
   .ba-app .ba-next-card { transition: none; }
 }
+
+/* ── celebrations ── */
+.ba-app .ba-celebs { margin-top: clamp(40px, 5vw, 64px); }
+.ba-app .ba-celebs-lead { margin: 6px 0 0; max-width: 56ch; font-size: 0.875rem; color: var(--plum); }
+.ba-app .ba-celebs-empty { margin: 0; padding: 18px 20px; border-radius: 18px; border: 1px dashed var(--line); font-size: 0.875rem; color: var(--plum); }
+.ba-app .ba-celeb-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 20px; margin-bottom: 16px; }
+.ba-app .ba-celeb-form-acts { display: flex; gap: 8px; }
+.ba-app .ba-celeb-err { flex-basis: 100%; margin: 0; font-size: 0.875rem; color: var(--rust); }
+.ba-app .ba-celeb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.ba-app .ba-celeb { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.ba-app .ba-celeb-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ba-app .ba-celeb-name { margin: 6px 0 0; font: 400 1.625rem/1.15 var(--serif); color: var(--ink); }
+.ba-app .ba-celeb-role { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 4px 10px; border-radius: 999px; background: rgb(0 107 95 / 0.1); color: var(--accent); font-size: 0.75rem; font-weight: 600; }
+.ba-app .ba-celeb-role .material-symbols-outlined { font-size: 15px; }
+.ba-app .ba-celeb-events { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ba-app .ba-celeb-events li { border-bottom: 1px solid var(--line); }
+.ba-app .ba-celeb-events a { display: flex; align-items: center; gap: 12px; padding: 12px 4px; }
+.ba-app .ba-celeb-events a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.ba-app .ba-celeb-events b { display: block; font-weight: 600; font-size: 0.9375rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-app .ba-celeb-events span span { display: block; font-size: 0.8125rem; color: var(--plum); }
+.ba-app .ba-celeb-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.ba-app .ba-celeb-go { flex: none; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.ba-app .ba-celeb-none { padding: 12px 4px; font-size: 0.875rem; color: var(--plum); }
+.ba-app .ba-celeb-more { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); }
+.ba-app .ba-celeb-more .material-symbols-outlined { font-size: 18px; }

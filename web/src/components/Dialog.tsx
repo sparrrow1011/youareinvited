@@ -244,10 +244,10 @@ export default function Dialog({
   };
 
   const backdropProps: DialogBackdropRenderProps = {
-    className: `fixed inset-0 overflow-y-auto overscroll-contain ${backdropClassName}`,
+    className: `fixed inset-0 overflow-y-auto overscroll-contain ${backdropClassName || 'flex items-center justify-center p-4 bg-on-lp-background/40 backdrop-blur-sm'}`,
     onMouseDown: handleBackdropMouseDown,
   };
-  const panel = renderPanel ? renderPanel(panelProps) : <div {...panelProps} />;
+  const panel = renderPanel ? renderPanel(panelProps) : <div {...panelProps} className={`dialog-enter ${panelClassName}`} />;
 
   return createPortal(
     renderBackdrop ? renderBackdrop(backdropProps, panel) : <div {...backdropProps}>{panel}</div>,

@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
 from django.db.utils import OperationalError, ProgrammingError
-from .models import Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
+from .models import AsoEbiOrder, Gift, Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
 from .serializers import (
     InvitationSerializer,
     InvitationCreateSerializer,
@@ -35,6 +35,7 @@ from .serializers import (
     EventSerializer,
     SetSecurityPinSerializer,
 )
+from . import card_prints as printing, invite_message, occasions
 from . import tasks as jobs
 from . import billing
 from . import messaging
@@ -76,20 +77,11 @@ def _hour_label(hour: int) -> str:
 
 def _generate_whatsapp_link(invitation: Invitation, event: Event) -> str:
     """Generate a WhatsApp share link for a guest invitation."""
-    invitation_url = invitation.get_invitation_url()
-
-    # Use event's WhatsApp message template if available, otherwise use default
-    message_template = event.whatsapp_message_template.strip() if event.whatsapp_message_template else ''
-    if not message_template:
-        # Use placeholder template consistent with custom templates
-        message_template = "{name} invited you! 🎉\nView your invitation: {link}"
-
-    # Replace placeholders with actual values
-    message_template = message_template.replace('{name}', invitation.name)
-    message_template = message_template.replace('{link}', invitation_url)
+    # The event's message, or the default one
+    message = invite_message.render(event.whatsapp_message_template, invitation)
 
     # Encode message for URL
-    encoded_message = quote(message_template)
+    encoded_message = quote(message)
 
     # Return wa.me link with phone number if available
     if invitation.phone_number:
@@ -430,7 +422,13 @@ class InvitationViewSet(viewsets.ModelViewSet):
             ),
             pk=pk,
         )
-        privacy.remove_guest_details(invitation)
+        if invitation.celebration_guest_id:
+            # Same person on the celebration's other events: remove it there too.
+            with transaction.atomic():
+                privacy.remove_celebration_guest_details(invitation.celebration_guest)
+            invitation.refresh_from_db()
+        else:
+            privacy.remove_guest_details(invitation)
         return Response(InvitationSerializer(invitation, context={'request': request}).data)
 
     @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])
@@ -781,7 +779,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         output = io.StringIO()
         writer = csv.writer(output)
 
-        writer.writerow(['YouAreInvited Analytics Report'])
+        writer.writerow(['bidden Analytics Report'])
         writer.writerow(['Generated At', timezone.now().isoformat()])
         writer.writerow([])
         writer.writerow(['Summary'])
@@ -842,7 +840,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             ])
 
         response = HttpResponse(output.getvalue(), content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="youareinvited-analytics-report.csv"'
+        response['Content-Disposition'] = 'attachment; filename="bidden-analytics-report.csv"'
         return response
 
     @action(detail=False, methods=['post'])
@@ -897,9 +895,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         )
 
         # Prepare message template
-        message_template = event.whatsapp_message_template.strip() if event.whatsapp_message_template else ''
-        if not message_template:
-            message_template = "{name} invited you! 🎉\nView your invitation: {link}"
+        message_template = (event.whatsapp_message_template or '').strip() or invite_message.DEFAULT_WHATSAPP_TEMPLATE
 
         # Track results
         now = timezone.now()
@@ -961,8 +957,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             with transaction.atomic():
                 for invitation in invitations:
                     # Prepare personalized message
-                    personalized_message = message_template.replace('{name}', invitation.name)
-                    personalized_message = personalized_message.replace('{link}', invitation.get_invitation_url())
+                    personalized_message = invite_message.render(message_template, invitation)
 
                     # Encode for wa.me/
                     encoded_message = quote(personalized_message)
@@ -1000,7 +995,7 @@ class EventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return (
             access.with_roles(access.events_for(user), user)
-            .select_related('owner__profile', 'plan_tier')
+            .select_related('owner__profile', 'plan_tier', 'celebration')
             .prefetch_related('schedule_items', 'gift_links')
             .order_by('-date', '-created_at')
         )
@@ -1008,16 +1003,52 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         profile = getattr(self.request.user, 'profile', None)
         default_template = getattr(profile, 'default_whatsapp_message_template', '').strip() if profile else ''
-        whatsapp_template = serializer.validated_data.get('whatsapp_message_template', '').strip()
+        data = serializer.validated_data
+        extra = {'owner': self.request.user}
 
-        if not whatsapp_template and default_template:
-            serializer.save(
-                owner=self.request.user,
-                whatsapp_message_template=default_template,
-            )
+        # The occasion picks the starting template and wording; anything the
+        # host chose themselves (here or as their account default) wins.
+        occasion = occasions.defaults_for(data.get('occasion', ''))
+        if occasion and not data.get('theme'):
+            extra['theme'] = occasion.theme
+        if not data.get('whatsapp_message_template', '').strip():
+            if default_template:
+                extra['whatsapp_message_template'] = default_template
+            elif occasion:
+                extra['whatsapp_message_template'] = occasion.message
+
+        serializer.save(**extra)
+
+    # Event details drawn on the themed card; changing one redraws the cards.
+    CARD_FIELDS = ('theme', 'theme_data', 'name', 'date', 'start_time', 'venue_name', 'venue_address')
+    INLINE_REFRESH_LIMIT = 50  # without a worker, only redraw small events inline
+
+    def perform_update(self, serializer):
+        before = {name: getattr(serializer.instance, name) for name in self.CARD_FIELDS}
+        event = serializer.save()
+        changed = any(getattr(event, name) != value for name, value in before.items())
+        if not changed or event.has_template():
             return
+        if jobs.uses_job_queue():
+            if jobs.has_queued_job(jobs.refresh_event_cards, event.id):
+                return
+        elif event.invitations.count() > self.INLINE_REFRESH_LIMIT:
+            return
+        event_id = str(event.id)
+        transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
 
-        serializer.save(owner=self.request.user)
+    @action(detail=True, methods=['get', 'post'], url_path='card-prints')
+    def card_prints(self, request, pk=None):
+        """GET/POST /api/events/{id}/card-prints/ — printable card PDFs."""
+        return printing.list_or_create(request, self.get_object())
+
+    @action(detail=True, methods=['get'], url_path=r'card-prints/(?P<print_id>[0-9a-f-]{36})')
+    def card_print_detail(self, request, pk=None, print_id=None):
+        return printing.detail(request, self.get_object(), print_id)
+
+    @action(detail=True, methods=['get'], url_path=r'card-prints/(?P<print_id>[0-9a-f-]{36})/download')
+    def card_print_download(self, request, pk=None, print_id=None):
+        return printing.download(request, self.get_object(), print_id)
 
     def get_permissions(self):
         if self.action in (
@@ -1046,6 +1077,20 @@ class EventViewSet(viewsets.ModelViewSet):
             if storage_error is not None:
                 return storage_error
         return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        event = self.get_object()
+        if AsoEbiOrder.objects.filter(aso_ebi__event=event).exists():
+            return Response({
+                'detail': 'This event has aso-ebi orders, so it can\'t be deleted. Close the aso-ebi instead.',
+                'code': 'has_aso_ebi_orders',
+            }, status=status.HTTP_409_CONFLICT)
+        if Gift.objects.filter(gift_page__event=event).exists():
+            return Response({
+                'detail': 'This event has gifts, so it can\'t be deleted. Close the gift page instead.',
+                'code': 'has_gifts',
+            }, status=status.HTTP_409_CONFLICT)
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=['get'], permission_classes=[], authentication_classes=[])
     def public_info(self, request, pk=None):

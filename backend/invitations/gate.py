@@ -101,6 +101,8 @@ def _rsvp(invitation: Invitation) -> str | None:
 def guest_state(invitation: Invitation) -> dict:
     return {
         'id': str(invitation.id),
+        # A celebration guest's QR holds this id; every gate in the celebration accepts it.
+        'celebration_guest_id': str(invitation.celebration_guest_id) if invitation.celebration_guest_id else None,
         'name': invitation.name,
         'seat_number': invitation.seat_number,
         'table_number': invitation.table_number,

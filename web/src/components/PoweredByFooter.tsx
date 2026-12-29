@@ -21,7 +21,7 @@ export default function PoweredByFooter({ hostLabel, className = '' }: PoweredBy
           rel="noreferrer"
           className="font-semibold text-brand hover:underline"
         >
-          youareinvited
+          bidden
         </a>
       </p>
       <LegalFooterLinks className="mt-3 text-[11px] text-on-surface-variant font-medium" />

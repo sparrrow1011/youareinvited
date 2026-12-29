@@ -58,7 +58,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-sm">
         <CardHeader className="space-y-1">
           <p className="text-xs font-bold tracking-widest text-[#e94560] uppercase">
-            YouAreInvited
+            bidden
           </p>
           <CardTitle className="text-2xl font-bold text-gray-900">Platform Admin</CardTitle>
           <CardDescription>Sign in to access the admin dashboard</CardDescription>
@@ -72,7 +72,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@youareinvited.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

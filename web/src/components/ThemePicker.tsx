@@ -19,6 +19,8 @@ interface Props {
   themeHeroImage?: string | null;
   themeSecondaryImage?: string | null;
   hasTemplate?: boolean;
+  /** The event's occasion: matching templates are listed first. */
+  occasion?: string;
 }
 
 const NONE_THEME = {
@@ -26,7 +28,7 @@ const NONE_THEME = {
   name: 'No Theme',
   description: 'Keep the invite page minimal and let your uploaded artwork or plain layout carry the moment.',
   accentColor: '#ECEEF1',
-  extraFields: [] as { key: string; label: string; placeholder?: string }[],
+  extraFields: [] as { key: string; label: string; placeholder?: string; multiline?: boolean; hint?: string }[],
 };
 
 export default function ThemePicker({
@@ -43,6 +45,7 @@ export default function ThemePicker({
   themeHeroImage,
   themeSecondaryImage,
   hasTemplate = false,
+  occasion = '',
 }: Props) {
   const [draftTheme, setDraftTheme] = useState(selectedTheme);
   const [draftThemeData, setDraftThemeData] = useState<Record<string, unknown>>(themeData);
@@ -58,7 +61,11 @@ export default function ThemePicker({
   const hasChanges = serializedDraft !== serializedSaved;
   const previewEventName = eventName?.trim() || 'Aurelia at Thirty';
 
-  const themeOptions = useMemo(() => [NONE_THEME, ...THEMES], []);
+  const themeOptions = useMemo(() => {
+    const matching = THEMES.filter((theme) => occasion && theme.occasions.includes(occasion));
+    const others = THEMES.filter((theme) => !matching.includes(theme));
+    return [NONE_THEME, ...matching, ...others];
+  }, [occasion]);
 
   const handleThemeSelect = (themeId: string) => {
     setDraftTheme(themeId);
@@ -192,13 +199,24 @@ export default function ThemePicker({
               {activeMeta.extraFields.map((field) => (
                 <label key={field.key} className="block">
                   <span className="ba-tp-lbl">{field.label}</span>
-                  <input
-                    type="text"
-                    value={String(draftThemeData[field.key] ?? '')}
-                    onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                    placeholder={field.placeholder}
-                    className="fx-input ba-tp-input"
-                  />
+                  {field.multiline ? (
+                    <textarea
+                      value={String(draftThemeData[field.key] ?? '')}
+                      onChange={(event) => handleFieldChange(field.key, event.target.value)}
+                      placeholder={field.placeholder}
+                      rows={4}
+                      className="fx-input ba-tp-input"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={String(draftThemeData[field.key] ?? '')}
+                      onChange={(event) => handleFieldChange(field.key, event.target.value)}
+                      placeholder={field.placeholder}
+                      className="fx-input ba-tp-input"
+                    />
+                  )}
+                  {field.hint && <span className="mt-1.5 block text-xs text-[var(--plum)]">{field.hint}</span>}
                 </label>
               ))}
             </div>

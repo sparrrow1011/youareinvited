@@ -21,9 +21,15 @@ const ROLE_ICONS: Record<string, string> = { co_host: 'diversity_3', planner: 'e
 const formatDate = (iso: string): string =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 
-/** Where each role lands after joining: ushers go to the gate, everyone else to the event. */
-const destinationFor = (eventId: string, role?: string | null): string =>
-  role === 'usher' ? `/security/event/${eventId}` : `/events/${eventId}`;
+/** Where each role lands after joining: ushers go to the gate, everyone else to the event.
+ *  A celebration invite lands on the celebration page (ushers on the dashboard, which lists its events). */
+const destinationFor = (
+  target: { eventId?: string; celebrationId?: string },
+  role?: string | null,
+): string => {
+  if (target.celebrationId) return role === 'usher' ? '/dashboard' : `/celebrations/${target.celebrationId}`;
+  return role === 'usher' ? `/security/event/${target.eventId}` : `/events/${target.eventId}`;
+};
 
 export default function JoinEventPage() {
   const params = useParams();
@@ -50,15 +56,21 @@ export default function JoinEventPage() {
     setError(null);
     try {
       const result = await teamService.acceptInvite(token);
-      router.push(destinationFor(result.event_id, result.role ?? preview?.role));
+      router.push(destinationFor(
+        { eventId: result.event_id, celebrationId: result.celebration_id },
+        result.role ?? preview?.role,
+      ));
     } catch (err) {
       const detail = isAxiosError(err) ? (err.response?.data as { detail?: string } | undefined)?.detail : undefined;
-      setError(detail ?? 'Could not join the event. Try again.');
+      setError(detail ?? 'Could not join. Try again.');
       setJoining(false);
     }
   };
 
   const nextParam = encodeURIComponent(`/join/${token}`);
+  const isCelebration = Boolean(preview?.celebration);
+  const noun = isCelebration ? 'celebration' : 'event';
+  const target = { eventId: preview?.event?.id, celebrationId: preview?.celebration?.id };
 
   return (
     <div className="ba-solo">
@@ -88,8 +100,17 @@ export default function JoinEventPage() {
           {preview && (
             <>
               <p className="ba-join-k">Team invite</p>
-              <h1 className="ba-solo-h">{preview.event.name}</h1>
-              <p className="ba-solo-sub">{formatDate(preview.event.date)}</p>
+              <h1 className="ba-solo-h">{preview.celebration?.name ?? preview.event?.name}</h1>
+              {preview.event && <p className="ba-solo-sub">{formatDate(preview.event.date)}</p>}
+              {preview.celebration && (
+                <ul className="ba-join-events">
+                  {preview.celebration.events.map((event) => (
+                    <li key={event.id}>
+                      <b>{event.name}</b> · {formatDate(event.date)}
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               <div className="ba-join-role">
                 <span className="ba-join-role-icon" aria-hidden="true">
@@ -98,7 +119,8 @@ export default function JoinEventPage() {
                 <div>
                   <p className="ba-join-role-text">
                     <b>{preview.invited_by || 'The host'}</b> invited you to join as{' '}
-                    <b>{ROLE_LABELS[preview.role].toLowerCase()}</b>.
+                    <b>{ROLE_LABELS[preview.role].toLowerCase()}</b>
+                    {isCelebration ? ' for every event in this celebration.' : '.'}
                   </p>
                   <p className="ba-join-role-desc">{ROLE_DESCRIPTIONS[preview.role]}</p>
                 </div>
@@ -107,11 +129,11 @@ export default function JoinEventPage() {
               {preview.your_role ? (
                 <>
                   <p className="ba-solo-note">
-                    You&apos;re already on this event as {ROLE_LABELS[preview.your_role].toLowerCase()}.
+                    You&apos;re already on this {noun} as {ROLE_LABELS[preview.your_role].toLowerCase()}.
                   </p>
                   <div className="ba-solo-acts">
-                    <Link href={destinationFor(preview.event.id, preview.your_role)} className="fx-pill">
-                      Open the event
+                    <Link href={destinationFor(target, preview.your_role)} className="fx-pill">
+                      Open the {noun}
                     </Link>
                   </div>
                 </>
@@ -122,7 +144,7 @@ export default function JoinEventPage() {
               ) : signedIn ? (
                 <div className="ba-solo-acts">
                   <button type="button" onClick={handleJoin} disabled={joining} className="fx-pill">
-                    {joining ? 'Joining…' : 'Join event'}
+                    {joining ? 'Joining…' : `Join ${noun}`}
                   </button>
                   {error && <p className="ba-solo-err" role="alert">{error}</p>}
                 </div>

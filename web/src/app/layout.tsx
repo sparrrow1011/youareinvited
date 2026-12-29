@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Noto_Serif, Manrope, Newsreader, Josefin_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { DialogProvider } from '@/components/DialogProvider';
 import {
@@ -14,34 +14,42 @@ import {
 import PageTransitions from '@/components/bidden/PageTransitions';
 import './globals.css';
 
-const notoSerif = Noto_Serif({
-  subsets: ['latin'],
+// Fonts are self-hosted from the @fontsource-variable packages so builds never
+// download from Google Fonts (those downloads failed now and then and broke
+// the build). Each file is a variable font, so every weight comes from it.
+const notoSerif = localFont({
+  src: [
+    { path: '../../node_modules/@fontsource-variable/noto-serif/files/noto-serif-latin-wght-normal.woff2', weight: '100 900', style: 'normal' },
+    { path: '../../node_modules/@fontsource-variable/noto-serif/files/noto-serif-latin-wght-italic.woff2', weight: '100 900', style: 'italic' },
+  ],
   variable: '--font-noto-serif',
-  style: ['normal', 'italic'],
-  weight: ['300', '400', '700'],
-});
-
-const manrope = Manrope({
-  subsets: ['latin'],
-  variable: '--font-manrope',
-  weight: ['300', '400', '500', '600', '700'],
-});
-
-// bidden brand fonts, used by pages that opt into the `.bidden` theme.
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  variable: '--font-newsreader',
-  style: ['normal', 'italic'],
-  weight: ['300', '400', '500'],
-  // Next has no fallback metrics for Newsreader; skip the size-adjust step.
-  adjustFontFallback: false,
+  adjustFontFallback: 'Times New Roman',
   fallback: ['Georgia', 'serif'],
 });
 
-const josefin = Josefin_Sans({
-  subsets: ['latin'],
+const manrope = localFont({
+  src: '../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2',
+  weight: '200 800',
+  variable: '--font-manrope',
+  fallback: ['system-ui', 'sans-serif'],
+});
+
+// bidden brand fonts, used by pages that opt into the `.bidden` theme.
+const newsreader = localFont({
+  src: [
+    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2', weight: '200 800', style: 'normal' },
+    { path: '../../node_modules/@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2', weight: '200 800', style: 'italic' },
+  ],
+  variable: '--font-newsreader',
+  adjustFontFallback: 'Times New Roman',
+  fallback: ['Georgia', 'serif'],
+});
+
+const josefin = localFont({
+  src: '../../node_modules/@fontsource-variable/josefin-sans/files/josefin-sans-latin-wght-normal.woff2',
+  weight: '100 700',
   variable: '--font-josefin',
-  weight: ['300', '400', '600', '700'],
+  fallback: ['system-ui', 'sans-serif'],
 });
 
 export const metadata: Metadata = {

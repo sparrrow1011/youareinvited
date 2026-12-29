@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { eventService, authService, AuthUser } from '@/lib/api';
+import { eventService, authService, celebrationService, AuthUser, OCCASIONS, type Occasion } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 import AppTopBar from '@/components/bidden/AppTopBar';
 import '@/components/bidden/home.css';
@@ -25,6 +25,14 @@ const previewDate = (value: string) => {
     : d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 };
 
+const NAME_PLACEHOLDER: Partial<Record<Occasion | '', string>> = {
+  trad: 'Adaeze & Tunde',
+  birthday: "Tolu's 30th",
+  owambe: "Mama Ronke's 60th",
+  naming: 'Baby Adewale',
+  thanksgiving: 'The Okonkwo Family Thanksgiving',
+  remembrance: 'Chief (Mrs) Abosede Adeleke',
+};
 
 export default function NewEventPage() {
   const router = useRouter();
@@ -32,11 +40,20 @@ export default function NewEventPage() {
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
   const [description, setDescription] = useState('');
+  const [occasion, setOccasion] = useState<Occasion | ''>('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // Opened from a celebration page (?celebration=<id>): the new event joins that celebration.
+  const [celebration, setCelebration] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     authService.me().then(setUser).catch(() => {});
+    const celebrationId = new URLSearchParams(window.location.search).get('celebration');
+    if (celebrationId) {
+      celebrationService.get(celebrationId)
+        .then((found) => setCelebration({ id: found.id, name: found.name }))
+        .catch(() => setCelebration(null));
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -44,7 +61,12 @@ export default function NewEventPage() {
     setError('');
     setLoading(true);
     try {
-      const event = await eventService.create({ name, date, description });
+      const event = await eventService.create({ name, date, description, ...(occasion ? { occasion } : {}) });
+      if (celebration) {
+        await celebrationService.addEvent(celebration.id, event.id);
+        router.push(`/celebrations/${celebration.id}`);
+        return;
+      }
       router.push(`/events/${event.id}`);
     } catch {
       setError('Failed to create event. Please try again.');
@@ -60,15 +82,45 @@ export default function NewEventPage() {
 
       <main className="ba-home-main ba-ne">
         <div className="ba-ne-form-col">
-          <Link href="/dashboard" className="ba-ne-back">
+          <Link href={celebration ? `/celebrations/${celebration.id}` : '/dashboard'} className="ba-ne-back">
             <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-            All events
+            {celebration ? celebration.name : 'All events'}
           </Link>
           <p className="ba-kicker">New event</p>
           <h1 className="ba-title">Start <em>something.</em></h1>
-          <p className="ba-ne-lead">Just the basics for now. You can change all of this later.</p>
+          <p className="ba-ne-lead">
+            {celebration
+              ? <>Part of <b>{celebration.name}</b>. Just the basics for now.</>
+              : 'Just the basics for now. You can change all of this later.'}
+          </p>
 
           <form onSubmit={handleSubmit} className="ba-card ba-ne-form">
+            <fieldset className="ba-ne-occ">
+              <legend className="ba-gp-lbl">What are you celebrating?</legend>
+              <div className="ba-ne-occ-grid">
+                {OCCASIONS.map((item) => {
+                  const chosen = occasion === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setOccasion(chosen ? '' : item.id)}
+                      aria-pressed={chosen}
+                      className={`ba-ne-occ-btn${chosen ? ' is-on' : ''}`}
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="ba-ne-occ-hint">
+                {occasion && occasion !== 'other'
+                  ? 'We’ll start you with a matching invitation design and message. You can change both later.'
+                  : 'Optional. Picks a matching invitation design and message for you.'}
+              </p>
+            </fieldset>
+
             <label htmlFor="new-event-name" className="ba-gp-lbl">Event name</label>
             <input
               id="new-event-name"
@@ -80,7 +132,7 @@ export default function NewEventPage() {
               required
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? 'new-event-error' : undefined}
-              placeholder="Sarah & James Wedding"
+              placeholder={NAME_PLACEHOLDER[occasion] ?? "Sarah & James Wedding"}
               className="ba-in ba-ne-name"
             />
 

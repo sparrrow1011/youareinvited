@@ -229,6 +229,8 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_USE_SSL = config('EMAIL_USE_SSL', default=False, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+# Without a limit, an unreachable mail server hangs the signup request until gunicorn kills it.
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@youare-invited.com')
 
 # Google OAuth
@@ -264,6 +266,27 @@ STORAGES = {
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
     },
+    # Files only the app may hand out (card PDFs hold every guest's gate QR).
+    # Never under MEDIA_ROOT, which /media/ serves to anyone; on S3 the
+    # objects are private and any URL is signed.
+    'private': (
+        {
+            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+            'OPTIONS': {
+                'location': 'private',
+                'default_acl': 'private',
+                'querystring_auth': True,
+                'custom_domain': None,
+                'file_overwrite': False,
+                'object_parameters': {'CacheControl': 'private, no-store'},
+            },
+        }
+        if USE_S3_STORAGE
+        else {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+            'OPTIONS': {'location': str(BASE_DIR / 'private_media'), 'base_url': None},
+        }
+    ),
 }
 
 
@@ -296,6 +319,23 @@ TASKS = {
 # dashboard is {BACKEND_URL}/api/payments/paystack/webhook/.
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
 PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')
+
+# Aso-ebi and gifts paid in the app go straight to the host's bank through a
+# Paystack subaccount. Off until host bank checks and payout terms are ready;
+# hosts can still collect by bank transfer and mark payments received.
+# (The ASO_EBI_* names are the earlier names and still work.)
+HOST_PAYMENTS_ONLINE = config(
+    'HOST_PAYMENTS_ONLINE', default=config('ASO_EBI_ONLINE_PAYMENTS', default=False, cast=bool), cast=bool,
+)
+# Fee the payer adds on top of in-app payments: a percentage plus a flat amount
+# (kobo). It must cover Paystack's own fee (1.5% + ₦100, capped at ₦2,000),
+# which comes out of bidden's share so the host gets the full amount.
+HOST_PAYMENTS_FEE_PERCENT = config(
+    'HOST_PAYMENTS_FEE_PERCENT', default=config('ASO_EBI_FEE_PERCENT', default=3.0, cast=float), cast=float,
+)
+HOST_PAYMENTS_FEE_FLAT_KOBO = config(
+    'HOST_PAYMENTS_FEE_FLAT_KOBO', default=config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int), cast=int,
+)
 
 # Messaging. Termii sends both WhatsApp (approved templates) and SMS, billed in
 # naira. Each Termii account has its own base URL (shown on the dashboard).
