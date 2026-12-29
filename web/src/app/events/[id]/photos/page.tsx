@@ -6,6 +6,10 @@ import jsQR from 'jsqr';
 import { eventService, EventPhoto } from '@/lib/api';
 import { extractInvitationId } from '@/lib/qr';
 import PhotoGallery from '@/components/PhotoGallery';
+import Wordmark from '@/components/bidden/Wordmark';
+import '@/components/bidden/solo.css';
+import '@/components/bidden/photos.css';
+import '@/components/bidden/guestphotos.css';
 
 type Tab = 'upload' | 'gallery';
 
@@ -153,83 +157,61 @@ export default function EventPhotosPage() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const top = (
+    <header className="ba-solo-top">
+      <span aria-label="bidden" role="img"><Wordmark clipId="wm-guest-photos" className="h-7 w-[100px]" /></span>
+    </header>
+  );
+
   // ── Auth gate ─────────────────────────────────────────────────────────────
   if (!invitationId || authError) {
     return (
-      <div className="min-h-screen bg-lp-background flex flex-col items-center justify-center p-6">
-        <div className="w-full max-w-sm bg-surface-container rounded-3xl p-6 shadow-sm">
-          <div className="flex justify-center mb-4">
-            <span
-              className="material-symbols-outlined text-5xl text-brand"
-              style={{ fontVariationSettings: "'FILL' 1" }}
-            >
-              photo_camera
-            </span>
-          </div>
-          <h1 className="text-xl font-bold text-on-surface text-center mb-1">Event Photos</h1>
-          <p className="text-sm text-on-surface/60 text-center mb-6">
-            Scan your personal invite QR code or paste your invite link to continue.
-          </p>
+      <div className="ba-solo">
+        {top}
+        <main className="ba-solo-main">
+          <div className="ba-card ba-solo-card">
+            <span className="ba-solo-icon" aria-hidden="true"><span className="material-symbols-outlined">photo_camera</span></span>
+            <h1 className="ba-solo-h">Event <em>photos</em></h1>
+            <p className="ba-solo-sub">Scan your personal invite QR code or paste your invite link to continue.</p>
 
-          {authError && (
-            <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 mb-4">
-              <p className="text-sm text-red-700">{authError}</p>
+            {authError && <p className="ba-solo-err" role="alert">{authError}</p>}
+
+            <div className="ba-solo-acts">
+              {scanning ? (
+                <div className="ba-gph-scan">
+                  <video ref={videoRef} playsInline muted />
+                  <canvas ref={canvasRef} hidden />
+                  <button type="button" onClick={stopScanner} className="ba-gph-scan-x" aria-label="Stop scanning">
+                    <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={startScanner} className="fx-pill ba-gph-btn">
+                  <span className="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+                  Scan my invite QR
+                </button>
+              )}
             </div>
-          )}
 
-          {/* QR scanner */}
-          {scanning ? (
-            <div className="relative rounded-2xl overflow-hidden mb-4 aspect-square bg-black">
-              <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-              <canvas ref={canvasRef} className="hidden" />
-              <button
-                onClick={stopScanner}
-                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white
-                           flex items-center justify-center"
-              >
-                <span className="material-symbols-outlined text-base">close</span>
+            <p className="ba-gph-or"><span>or</span></p>
+
+            <div className="ba-gph-paste">
+              <label htmlFor="guest-photos-link" className="sr-only">Invite link</label>
+              <input
+                id="guest-photos-link"
+                type="text"
+                value={pasteInput}
+                onChange={(e) => setPasteInput(e.target.value)}
+                placeholder="Paste invite link…"
+                className="ba-in"
+                onKeyDown={(e) => e.key === 'Enter' && handlePasteSubmit()}
+              />
+              <button type="button" onClick={handlePasteSubmit} disabled={!pasteInput.trim()} className="ba-ghost">
+                Go
               </button>
             </div>
-          ) : (
-            <button
-              onClick={startScanner}
-              className="w-full h-12 rounded-full bg-brand text-white font-semibold text-sm
-                         flex items-center justify-center gap-2 mb-3 hover:bg-brand/90 transition-colors"
-            >
-              <span
-                className="material-symbols-outlined text-[18px]"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-              >
-                qr_code_scanner
-              </span>
-              Scan My Invite QR
-            </button>
-          )}
-
-          <p className="text-center text-xs text-on-surface/40 mb-3">or</p>
-
-          {/* Paste input */}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={pasteInput}
-              onChange={(e) => setPasteInput(e.target.value)}
-              placeholder="Paste invite link…"
-              className="flex-1 h-10 px-3 rounded-full border border-outline/30 bg-surface
-                         text-sm text-on-surface focus:outline-none focus:border-brand"
-              onKeyDown={(e) => e.key === 'Enter' && handlePasteSubmit()}
-            />
-            <button
-              onClick={handlePasteSubmit}
-              disabled={!pasteInput.trim()}
-              className="h-10 px-4 rounded-full bg-surface-container-high text-on-surface
-                         text-sm font-medium disabled:opacity-40 hover:bg-surface-container-highest
-                         transition-colors"
-            >
-              Go
-            </button>
           </div>
-        </div>
+        </main>
       </div>
     );
   }
@@ -237,95 +219,80 @@ export default function EventPhotosPage() {
   // ── Main content ──────────────────────────────────────────────────────────
   if (verifying) {
     return (
-      <div className="min-h-screen bg-lp-background flex items-center justify-center">
-        <div className="w-10 h-10 rounded-full border-2 border-brand border-t-transparent animate-spin" />
+      <div className="ba-solo">
+        {top}
+        <main className="ba-solo-main">
+          <span className="ba-solo-spin" role="status" aria-label="Loading photos" />
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-lp-background pb-12">
-      <header className="sticky top-0 z-10 bg-lp-background/95 backdrop-blur border-b border-outline/10 px-4 py-3 flex items-center gap-3">
-        <span
-          className="material-symbols-outlined text-brand text-2xl"
-          style={{ fontVariationSettings: "'FILL' 1" }}
-        >
-          photo_camera
-        </span>
-        <h1 className="text-base font-bold text-on-surface flex-1">Event Photos</h1>
-        <span className="text-xs text-on-surface/50">{photos.length} photo{photos.length !== 1 ? 's' : ''}</span>
-      </header>
+    <div className="ba-solo ba-gph">
+      {top}
+      <main className="ba-gph-main">
+        <div className="ba-gph-hd">
+          <div>
+            <p className="ba-kicker">Event photos</p>
+            <h1 className="ba-solo-h">Add <em>yours</em></h1>
+          </div>
+          <div className="ba-gph-tabs" role="tablist" aria-label="Photos">
+            {(['upload', 'gallery'] as Tab[]).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className="ba-gph-tab"
+              >
+                {tab === 'upload' ? 'Upload' : `Gallery · ${photos.length}`}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-outline/10 px-4">
-        {(['upload', 'gallery'] as Tab[]).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`py-3 px-4 text-sm font-medium capitalize border-b-2 transition-colors ${
-              activeTab === tab
-                ? 'border-brand text-brand'
-                : 'border-transparent text-on-surface/50 hover:text-on-surface'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
-
-      <div className="max-w-2xl mx-auto px-4 pt-6">
         {activeTab === 'upload' ? (
-          <div className="flex flex-col items-center">
+          <div className="ba-card ba-gph-card">
             <input
               ref={fileInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              className="hidden"
+              hidden
               onChange={handleFileChange}
             />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="w-full max-w-xs h-40 rounded-3xl border-2 border-dashed border-brand/30
-                         flex flex-col items-center justify-center gap-3 hover:border-brand/60
-                         hover:bg-brand/5 transition-all disabled:opacity-50"
-            >
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading} className="ba-gph-drop">
               {uploading ? (
-                <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
+                <span className="ba-solo-spin" aria-label="Uploading" />
               ) : (
                 <>
-                  <span
-                    className="material-symbols-outlined text-4xl text-brand"
-                    style={{ fontVariationSettings: "'FILL' 0" }}
-                  >
-                    add_photo_alternate
-                  </span>
-                  <span className="text-sm text-on-surface/70 text-center px-4">
-                    Tap to pick photos<br />
-                    <span className="text-xs text-on-surface/40">JPEG, PNG, WEBP · max 10 MB each</span>
-                  </span>
+                  <span className="ba-solo-icon" aria-hidden="true"><span className="material-symbols-outlined">add_photo_alternate</span></span>
+                  <span className="ba-gph-drop-h">Tap to pick photos</span>
+                  <span className="ba-gph-drop-sub">JPEG, PNG, WEBP · max 10 MB each</span>
                 </>
               )}
             </button>
 
-            {uploadError && (
-              <p className="mt-4 text-sm text-red-600 text-center">{uploadError}</p>
-            )}
+            {uploadError && <p className="ba-solo-err" role="alert">{uploadError}</p>}
 
             {photos.length > 0 && (
-              <button
-                onClick={() => setActiveTab('gallery')}
-                className="mt-6 text-sm text-brand font-medium underline underline-offset-2"
-              >
+              <button type="button" onClick={() => setActiveTab('gallery')} className="ba-solo-link ba-gph-view">
                 View gallery ({photos.length})
               </button>
             )}
           </div>
         ) : (
-          <PhotoGallery photos={photos} />
+          <div className="ba-card ba-gph-card ba-ph-grid">
+            {photos.length === 0 ? (
+              <p className="ba-solo-sub">No photos yet. Be the first to add one.</p>
+            ) : (
+              <PhotoGallery photos={photos} />
+            )}
+          </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

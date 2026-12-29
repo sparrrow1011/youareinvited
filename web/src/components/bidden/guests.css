@@ -1,0 +1,80 @@
+/* bidden Guests tab. Scoped to .ba-app via AppTheme. */
+
+/* ── filters ── */
+.ba-app .ba-g-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ba-app .ba-g-seg { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.ba-app .ba-g-seg::-webkit-scrollbar { display: none; }
+.ba-app .ba-g-seg button { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; cursor: pointer; white-space: nowrap; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.1em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-g-seg button:hover { color: var(--ink); }
+.ba-app .ba-g-seg button em { font: italic 400 1rem/1 var(--serif); letter-spacing: 0; text-transform: none; color: var(--accent); }
+.ba-app .ba-g-seg button[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
+.ba-app .ba-g-seg button[aria-pressed='true'] em { color: var(--mint); }
+.ba-app .ba-g-search { flex: 1 1 220px; min-width: 200px; height: 44px; }
+.ba-app .ba-g-select { position: relative; display: inline-flex; align-items: center; }
+.ba-app .ba-g-select select { appearance: none; height: 44px; padding: 0 38px 0 16px; border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font: 300 0.875rem/1 var(--sans); color: var(--ink); cursor: pointer; }
+.ba-app .ba-g-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ba-app .ba-g-select .material-symbols-outlined { position: absolute; right: 12px; pointer-events: none; font-size: 18px; color: var(--plum); }
+
+/* ── bulk bar ── */
+.ba-app .ba-g-bulk { position: sticky; top: 80px; z-index: 20; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 10px 10px 20px; border-radius: 18px; background: var(--ink); color: var(--cream); font-size: 0.9375rem; box-shadow: 0 20px 40px -24px rgb(43 28 36 / 0.6); }
+.ba-app .ba-g-bulk b { font-weight: 600; }
+.ba-app .ba-g-bulk-ghost { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(255 243 230 / 0.25); font: 600 0.75rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream); }
+.ba-app .ba-g-bulk-ghost:hover { box-shadow: inset 0 0 0 1px rgb(255 243 230 / 0.6); }
+.ba-app .ba-g-bulk-ghost .material-symbols-outlined, .ba-app .ba-g-bulk-send .material-symbols-outlined { font-size: 18px; }
+.ba-app .ba-g-bulk-send { height: 40px; }
+.ba-app .ba-g-bulk button:disabled { opacity: 0.5; cursor: default; }
+
+/* ── list card ── */
+.ba-app .ba-g-card { overflow: hidden; }
+.ba-app .ba-g-empty { padding: 64px 24px; text-align: center; color: var(--plum); }
+.ba-app .ba-g-empty > .material-symbols-outlined { display: block; margin-bottom: 12px; font-size: 36px; opacity: 0.5; }
+.ba-app .ba-g-chk { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+
+.ba-app .ba-g-table { width: 100%; min-width: 820px; border-collapse: collapse; font-size: 0.875rem; }
+.ba-app .ba-g-table th { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-g-table td { padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; color: var(--ink); }
+.ba-app .ba-g-table th:first-child, .ba-app .ba-g-table td:first-child { padding-left: 22px; padding-right: 4px; }
+.ba-app .ba-g-table tbody tr { transition: background-color 0.15s; }
+.ba-app .ba-g-table tbody tr:hover { background: rgb(74 47 58 / 0.025); }
+.ba-app .ba-g-table tbody tr.is-sel { background: rgb(0 107 95 / 0.06); }
+.ba-app .ba-g-table tbody tr:last-child td { border-bottom: 0; }
+
+.ba-app .ba-g-name { display: inline; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; font: 400 1.1875rem/1.15 var(--serif); color: var(--ink); }
+.ba-app .ba-g-name:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.ba-app .ba-g-sub { margin-top: 3px; font-size: 0.75rem; color: var(--plum); opacity: 0.8; }
+.ba-app .ba-g-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: rgb(0 107 95 / 0.1); color: #00544b; font-weight: 600; opacity: 1; }
+.ba-app .ba-g-open { font-size: 0.875rem; color: var(--ink); }
+.ba-app .ba-g-open.is-not { color: var(--plum); opacity: 0.7; }
+
+.ba-app .ba-st { display: inline-flex; align-items: center; width: fit-content; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.ba-app .ba-st-yes { background: rgb(0 107 95 / 0.1); color: #00544b; }
+.ba-app .ba-st-no { background: rgb(168 67 43 / 0.1); color: #83331f; }
+.ba-app .ba-st-warn { background: rgb(180 120 20 / 0.14); color: #7a4d06; }
+.ba-app .ba-st-wait { background: rgb(var(--c-surface-container-high)); color: var(--plum); }
+.ba-app .ba-st-soft { background: rgb(0 107 95 / 0.06); color: var(--accent); }
+
+.ba-app .ba-g-acts { display: flex; justify-content: flex-end; gap: 2px; }
+.ba-app .ba-g-act { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 0; background: none; cursor: pointer; color: var(--plum); opacity: 0.7; }
+.ba-app .ba-g-act:hover { opacity: 1; color: var(--ink); background: rgb(74 47 58 / 0.07); }
+.ba-app .ba-g-act.is-danger:hover { color: var(--rust); background: rgb(168 67 43 / 0.08); }
+.ba-app .ba-g-act .material-symbols-outlined { font-size: 19px; }
+
+.ba-app .ba-g-cards { list-style: none; margin: 0; padding: 0; }
+.ba-app .ba-g-cards li { padding: 16px 16px 10px; border-bottom: 1px solid var(--line); }
+.ba-app .ba-g-cards li.is-sel { background: rgb(0 107 95 / 0.06); }
+.ba-app .ba-g-card-acts { display: flex; justify-content: flex-end; gap: 2px; margin-top: 6px; }
+
+.ba-app .ba-g-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 22px; border-top: 1px solid var(--line); font-size: 0.8125rem; color: var(--plum); }
+.ba-app .ba-g-page { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); }
+.ba-app .ba-g-page:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--plum); }
+.ba-app .ba-g-page:disabled { opacity: 0.4; cursor: default; }
+.ba-app .ba-g-page .material-symbols-outlined { font-size: 16px; }
+
+@media (max-width: 700px) {
+  .ba-app .ba-g-select { flex: 1 1 calc(50% - 5px); }
+  .ba-app .ba-g-select select { width: 100%; }
+  .ba-app .ba-g-bulk { flex-wrap: wrap; padding: 12px; }
+  .ba-app .ba-g-bulk > span { flex-basis: 100%; padding-left: 6px; }
+  .ba-app .ba-g-bulk-ghost { margin-left: 0; }
+  .ba-app .ba-g-bulk-send { flex: 1; justify-content: center; }
+}

@@ -1,0 +1,68 @@
+/* bidden Team tab. Builds on sharing.css (ba-sh-*) and guestpage.css (ba-in). */
+
+.ba-app .ba-tm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.ba-app .ba-tm.is-solo { grid-template-columns: minmax(0, 720px); }
+.ba-app .ba-tm .fx-pill { border: 0; cursor: pointer; font-family: var(--sans); }
+
+/* people */
+.ba-app .ba-tm-list, .ba-app .ba-tm-links { list-style: none; margin: 0; padding: 0; }
+.ba-app .ba-tm-person, .ba-app .ba-tm-link { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ba-app .ba-tm-person:first-child, .ba-app .ba-tm-link:first-child { border-top: 1px solid var(--line); }
+.ba-app .ba-tm-av { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--ink); font: 400 1rem/1 var(--serif); font-style: italic; }
+.ba-app .ba-tm-av.is-owner { background: var(--deep); color: var(--mint); }
+.ba-app .ba-tm-who { flex: 1; min-width: 0; }
+.ba-app .ba-tm-name { margin: 0; font: 400 1.0625rem/1.25 var(--serif); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-app .ba-tm-you { font-family: var(--sans); font-size: 0.8125rem; color: var(--plum); }
+.ba-app .ba-tm-mail { margin: 3px 0 0; font-size: 0.8125rem; color: var(--plum); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-app .ba-tm-role { flex: none; padding: 6px 12px; border-radius: 999px; background: var(--ground); font: 600 0.625rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-tm-role.is-owner { background: rgb(0 107 95 / 0.1); color: var(--accent); }
+.ba-app .ba-tm-ctrls { display: flex; flex: none; align-items: center; gap: 6px; }
+.ba-app .ba-tm-ctrls .ba-icon-btn:disabled { opacity: 0.45; cursor: default; }
+.ba-app .ba-tm-select { width: auto; height: 38px; padding: 0 32px 0 12px; border-radius: 999px; font-size: 0.8125rem; }
+.ba-app .ba-tm-empty { margin-top: 16px; }
+.ba-app .ba-tm-leave { margin-top: 20px; }
+.ba-app .ba-tm-leave:hover { color: var(--rust); box-shadow: inset 0 0 0 1px var(--rust); }
+
+/* invite form */
+.ba-app .ba-tm-form { display: grid; gap: 18px; }
+.ba-app .ba-tm-roles { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ba-app .ba-tm-rolecard { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--card-line); cursor: pointer; transition: box-shadow 0.2s, background-color 0.2s; }
+.ba-app .ba-tm-rolecard:hover { box-shadow: inset 0 0 0 1px rgb(74 47 58 / 0.3); }
+.ba-app .ba-tm-rolecard.is-on { background: var(--card); box-shadow: inset 0 0 0 2px var(--ink); }
+.ba-app .ba-tm-rolecard:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ba-app .ba-tm-role-icon { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgb(0 107 95 / 0.08); color: var(--accent); }
+.ba-app .ba-tm-role-icon .material-symbols-outlined { font-size: 20px; }
+.ba-app .ba-tm-role-icon.is-sm { width: 36px; height: 36px; }
+.ba-app .ba-tm-rolecard.is-on .ba-tm-role-icon { background: var(--deep); color: var(--mint); }
+.ba-app .ba-tm-role-text { flex: 1; min-width: 0; }
+.ba-app .ba-tm-role-name { display: block; font: 400 1.125rem/1.2 var(--serif); color: var(--ink); }
+.ba-app .ba-tm-role-desc { display: block; margin-top: 3px; font-size: 0.8125rem; line-height: 1.45; color: var(--plum); }
+.ba-app .ba-tm-radio { width: 20px; height: 20px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(74 47 58 / 0.35); transition: box-shadow 0.2s; }
+.ba-app .ba-tm-rolecard.is-on .ba-tm-radio { box-shadow: inset 0 0 0 6px var(--ink); }
+.ba-app .ba-tm-opt { font-weight: 400; letter-spacing: 0.04em; text-transform: none; opacity: 0.7; }
+.ba-app .ba-tm-create { justify-self: start; gap: 8px; }
+.ba-app .ba-tm-create .material-symbols-outlined { font-size: 18px; }
+
+/* fresh link */
+.ba-app .ba-tm-fresh { margin-top: 20px; padding: 20px 22px; border-radius: 20px; background: var(--deep); color: var(--cream); }
+.ba-app .ba-tm-fresh-k { margin: 0; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mint); }
+.ba-app .ba-tm-fresh-title { margin: 8px 0 0; font: 300 1.5rem/1.15 var(--serif); }
+.ba-app .ba-tm-fresh-url { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: rgb(255 243 230 / 0.08); font: 400 0.8125rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: rgb(255 243 230 / 0.85); overflow-wrap: anywhere; }
+.ba-app .ba-tm-fresh-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.ba-app .ba-tm-wa, .ba-app .ba-tm-copy { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border: 0; border-radius: 999px; cursor: pointer; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; }
+.ba-app .ba-tm-wa { background: var(--mint); color: var(--deep); }
+.ba-app .ba-tm-copy { background: none; color: var(--cream); box-shadow: inset 0 0 0 1px rgb(255 243 230 / 0.3); }
+.ba-app .ba-tm-copy:hover { box-shadow: inset 0 0 0 1px var(--cream); }
+.ba-app .ba-tm-copy .material-symbols-outlined { font-size: 16px; }
+
+.ba-app .ba-tm-unused { margin-top: 26px; }
+
+@media (max-width: 960px) {
+  .ba-app .ba-tm, .ba-app .ba-tm.is-solo { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .ba-app .ba-tm-person { flex-wrap: wrap; }
+  .ba-app .ba-tm-person .ba-tm-ctrls { width: 100%; padding-left: 58px; }
+  .ba-app .ba-tm-select { flex: 1; min-width: 0; }
+  .ba-app .ba-tm-create { justify-self: stretch; justify-content: center; }
+}

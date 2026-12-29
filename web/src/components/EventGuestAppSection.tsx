@@ -3,6 +3,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { EventGiftLink } from '@/lib/api';
 import FormField from '@/components/FormField';
+import './bidden/guestpage.css';
 
 type GuestAppTemplate = 'classic' | 'spotlight';
 
@@ -20,24 +21,34 @@ export type GuestAppForm = {
   gift_links: EventGiftLink[];
 };
 
-const GUEST_APP_TEMPLATES: Array<{
-  id: GuestAppTemplate;
-  name: string;
-  description: string;
-  icon: string;
-}> = [
+const GUEST_APP_TEMPLATES: Array<{ id: GuestAppTemplate; name: string; description: string }> = [
   {
     id: 'classic',
     name: 'Classic',
-    description: 'The current clean invite page with RSVP, QR, location, and guest details.',
-    icon: 'view_agenda',
+    description: 'A clean page with the reply buttons, QR code, location and guest details.',
   },
   {
     id: 'spotlight',
     name: 'Spotlight',
-    description: 'A richer guest portal with a bold welcome screen and quick action layout.',
-    icon: 'auto_awesome',
+    description: 'A bolder welcome screen with quick actions for directions, schedule and gifts.',
   },
+];
+
+type TextKey = 'start_time' | 'venue_name' | 'venue_address' | 'google_maps_url' | 'parking_info' | 'hotel_info' | 'travel_note' | 'hashtag';
+type FieldDef = { label: string; key: TextKey; type: string; placeholder: string; wide?: boolean };
+
+const VENUE_FIELDS: FieldDef[] = [
+  { label: 'Start time', key: 'start_time', type: 'time', placeholder: '' },
+  { label: 'Venue name', key: 'venue_name', type: 'text', placeholder: 'e.g. The Civic Centre' },
+  { label: 'Address', key: 'venue_address', type: 'text', placeholder: 'Street, city, country', wide: true },
+  { label: 'Google Maps link', key: 'google_maps_url', type: 'url', placeholder: 'https://maps.google.com/...', wide: true },
+];
+
+const TRAVEL_FIELDS: FieldDef[] = [
+  { label: 'Parking', key: 'parking_info', type: 'text', placeholder: 'Where guests should park' },
+  { label: 'Hotel', key: 'hotel_info', type: 'text', placeholder: 'Recommended hotel or area' },
+  { label: 'Travel note', key: 'travel_note', type: 'text', placeholder: 'Taxi, airport or arrival notes', wide: true },
+  { label: 'Hashtag (optional)', key: 'hashtag', type: 'text', placeholder: 'e.g. #AdeAndTolu2027', wide: true },
 ];
 
 export interface EventGuestAppSectionProps {
@@ -48,9 +59,27 @@ export interface EventGuestAppSectionProps {
   onSave: () => void;
 }
 
+/** A tiny drawing of each layout, so the choice is visual. */
+function LayoutSketch({ id }: { id: GuestAppTemplate }) {
+  return (
+    <span className={`ba-gp-sketch is-${id}`} aria-hidden="true">
+      <span className="ba-gp-sketch-hero" />
+      {id === 'spotlight' ? (
+        <span className="ba-gp-sketch-tiles"><i /><i /><i /></span>
+      ) : (
+        <>
+          <span className="ba-gp-sketch-line" />
+          <span className="ba-gp-sketch-line is-short" />
+          <span className="ba-gp-sketch-btns"><i /><i /></span>
+        </>
+      )}
+    </span>
+  );
+}
+
 /**
- * Organizer Guest App tab: template choice, location/travel details,
- * itinerary, and gift/contribution links.
+ * Organizer Guest page tab: layout choice, location and travel details,
+ * schedule, and gift/contribution links.
  */
 export default function EventGuestAppSection({
   form,
@@ -59,250 +88,249 @@ export default function EventGuestAppSection({
   saved,
   onSave,
 }: EventGuestAppSectionProps) {
-  const setGuestAppForm = onChange;
+  const set = onChange;
+
+  const updateSchedule = (index: number, patch: Partial<GuestAppForm['schedule_items'][number]>) => set((current) => ({
+    ...current,
+    schedule_items: current.schedule_items.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+  }));
+  const updateGift = (index: number, patch: Partial<EventGiftLink>) => set((current) => ({
+    ...current,
+    gift_links: current.gift_links.map((row, rowIndex) => (rowIndex === index ? { ...row, ...patch } : row)),
+  }));
+
+  const renderFields = (fields: FieldDef[]) => (
+    <div className="ba-gp-fields">
+      {fields.map(({ label, key, type, placeholder, wide }) => (
+        <FormField key={key} id={`guest-app-${key}`} label={label} labelClassName="ba-gp-lbl" className={wide ? 'is-wide' : undefined}>
+          {(fieldProps) => (
+            <input
+              {...fieldProps}
+              type={type}
+              value={form[key]}
+              onChange={(event) => set((current) => ({ ...current, [key]: event.target.value }))}
+              placeholder={placeholder}
+              className="ba-in"
+            />
+          )}
+        </FormField>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="lg:col-span-2 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
-        <div className="mb-5">
-          <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest">Invitee Interface</p>
-          <h2 className="mt-1 font-headline text-2xl text-on-lp-background">Choose what guests see</h2>
+    <div className="ba-gp">
+      {/* Layout */}
+      <section className="ba-card ba-gp-sec" aria-labelledby="gp-layout">
+        <div className="ba-gp-hd">
+          <p className="ba-kicker">Layout</p>
+          <h2 id="gp-layout" className="ba-gp-h">What guests <em>see</em></h2>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="ba-gp-layouts" role="radiogroup" aria-labelledby="gp-layout">
           {GUEST_APP_TEMPLATES.map((template) => {
             const isSelected = form.guest_app_template === template.id;
             return (
               <button
                 key={template.id}
                 type="button"
-                onClick={() => setGuestAppForm((current) => ({ ...current, guest_app_template: template.id }))}
-                className={`min-h-[132px] rounded-2xl border p-4 text-left transition ${
-                  isSelected
-                    ? 'border-brand bg-brand-container/30 shadow-sm'
-                    : 'border-outline-variant/20 bg-surface-container/70 hover:border-brand/40'
-                }`}
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => set((current) => ({ ...current, guest_app_template: template.id }))}
+                className="ba-gp-layout"
               >
-                <div className="flex items-start gap-3">
-                  <span className={`material-symbols-outlined mt-0.5 text-[24px] ${isSelected ? 'text-brand' : 'text-on-surface-variant'}`}>
-                    {template.icon}
+                <LayoutSketch id={template.id} />
+                <span className="min-w-0">
+                  <span className="ba-gp-layout-name">
+                    {template.name}
+                    {isSelected && <span className="ba-gp-on">In use</span>}
                   </span>
-                  <span className="block min-w-0">
-                    <span className="block text-sm font-semibold text-on-lp-background">{template.name}</span>
-                    <span className="mt-1 block text-sm leading-5 text-on-surface-variant">{template.description}</span>
-                  </span>
-                </div>
+                  <span className="ba-gp-layout-desc">{template.description}</span>
+                </span>
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      <div className="bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
-        <div className="mb-5">
-          <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest">Guest App Details</p>
-          <h2 className="mt-1 font-headline text-2xl text-on-lp-background">Location and travel</h2>
-        </div>
-        <div className="space-y-4">
-          {[
-            { label: 'Event start time', key: 'start_time', type: 'time', placeholder: '' },
-            { label: 'Venue name', key: 'venue_name', type: 'text', placeholder: 'e.g. The Civic Centre' },
-            { label: 'Venue address', key: 'venue_address', type: 'text', placeholder: 'Street, city, country' },
-            { label: 'Google Maps URL', key: 'google_maps_url', type: 'url', placeholder: 'https://maps.google.com/...' },
-            { label: 'Parking info', key: 'parking_info', type: 'text', placeholder: 'Where guests should park' },
-            { label: 'Hotel info', key: 'hotel_info', type: 'text', placeholder: 'Recommended hotel or area' },
-            { label: 'Travel note', key: 'travel_note', type: 'text', placeholder: 'Taxi, airport, or arrival notes' },
-            { label: 'Event hashtag (optional)', key: 'hashtag', type: 'text', placeholder: 'e.g. #AdeAndTolu2027' },
-          ].map(({ label, key, type, placeholder }) => (
-            <FormField
-              key={key}
-              id={`guest-app-${key}`}
-              label={label}
-              labelClassName="text-xs font-semibold uppercase tracking-widest text-on-surface-variant"
-            >
-              {(fieldProps) => (
-                <input
-                  {...fieldProps}
-                  type={type}
-                  value={(form as any)[key]}
-                  onChange={(event) => setGuestAppForm((current) => ({ ...current, [key]: event.target.value }))}
-                  placeholder={placeholder}
-                  className="mt-2 h-11 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                />
-              )}
-            </FormField>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest">Itinerary</p>
-            <h2 className="mt-1 font-headline text-2xl text-on-lp-background">Guest timeline</h2>
+      <div className="ba-gp-two">
+        {/* Venue */}
+        <section className="ba-card ba-gp-sec" aria-labelledby="gp-venue">
+          <div className="ba-gp-hd">
+            <p className="ba-kicker">Where and when</p>
+            <h2 id="gp-venue" className="ba-gp-h">The <em>venue</em></h2>
           </div>
-          <button
-            type="button"
-            onClick={() => setGuestAppForm((current) => ({
-              ...current,
-              schedule_items: [
-                ...current.schedule_items,
-                { time: '18:00', title: '', description: '', sort_order: current.schedule_items.length },
-              ],
-            }))}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-semibold text-white"
-          >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            Add
-          </button>
-        </div>
+          {renderFields(VENUE_FIELDS)}
+        </section>
 
-        <div className="space-y-4">
+        {/* Travel */}
+        <section className="ba-card ba-gp-sec" aria-labelledby="gp-travel">
+          <div className="ba-gp-hd">
+            <p className="ba-kicker">Getting there</p>
+            <h2 id="gp-travel" className="ba-gp-h">Travel and <em>extras</em></h2>
+          </div>
+          {renderFields(TRAVEL_FIELDS)}
+        </section>
+      </div>
+
+      {/* Schedule */}
+      <section className="ba-card ba-gp-sec" aria-labelledby="gp-schedule">
+        <div className="ba-gp-hd">
+          <p className="ba-kicker">On the day</p>
+          <h2 id="gp-schedule" className="ba-gp-h">The <em>schedule</em></h2>
+        </div>
+        <ol className="ba-gp-timeline">
           {form.schedule_items.map((item, index) => (
-            <div key={index} className="rounded-2xl border border-outline-variant/20 bg-surface-container/70 p-4">
-              <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
+            <li key={index} className="ba-gp-slot">
+              <label className="ba-gp-time">
+                <span className="sr-only">Time for item {index + 1}</span>
                 <input
                   type="time"
                   value={item.time}
-                  onChange={(event) => setGuestAppForm((current) => ({
-                    ...current,
-                    schedule_items: current.schedule_items.map((row, rowIndex) => rowIndex === index ? { ...row, time: event.target.value } : row),
-                  }))}
-                  className="h-10 rounded-xl border border-outline-variant/20 bg-white/70 px-3 text-sm outline-none focus:ring-2 focus:ring-brand/30"
+                  onChange={(event) => updateSchedule(index, { time: event.target.value })}
+                  className="ba-in"
                 />
+              </label>
+              <div className="ba-gp-slot-body">
                 <input
                   value={item.title}
-                  onChange={(event) => setGuestAppForm((current) => ({
-                    ...current,
-                    schedule_items: current.schedule_items.map((row, rowIndex) => rowIndex === index ? { ...row, title: event.target.value } : row),
-                  }))}
-                  placeholder="Schedule title"
-                  className="h-10 rounded-xl border border-outline-variant/20 bg-white/70 px-3 text-sm outline-none focus:ring-2 focus:ring-brand/30"
+                  onChange={(event) => updateSchedule(index, { title: event.target.value })}
+                  placeholder="What happens, e.g. Ceremony"
+                  aria-label={`Title for item ${index + 1}`}
+                  className="ba-in ba-in-title"
+                />
+                <textarea
+                  value={item.description}
+                  onChange={(event) => updateSchedule(index, { description: event.target.value })}
+                  rows={2}
+                  placeholder="Optional details"
+                  aria-label={`Details for item ${index + 1}`}
+                  className="ba-in ba-in-area"
                 />
               </div>
-              <textarea
-                value={item.description}
-                onChange={(event) => setGuestAppForm((current) => ({
-                  ...current,
-                  schedule_items: current.schedule_items.map((row, rowIndex) => rowIndex === index ? { ...row, description: event.target.value } : row),
-                }))}
-                rows={2}
-                placeholder="Optional description"
-                className="mt-3 w-full rounded-xl border border-outline-variant/20 bg-white/70 px-3 py-2 text-sm outline-none resize-none focus:ring-2 focus:ring-brand/30"
-              />
               {form.schedule_items.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => setGuestAppForm((current) => ({
+                  onClick={() => set((current) => ({
                     ...current,
                     schedule_items: current.schedule_items.filter((_, rowIndex) => rowIndex !== index),
                   }))}
-                  className="mt-2 text-xs font-semibold text-tertiary"
+                  className="ba-gp-remove"
+                  aria-label={`Remove item ${index + 1}`}
+                  title="Remove"
                 >
-                  Remove item
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
               )}
-            </div>
+            </li>
           ))}
-        </div>
-      </div>
+        </ol>
+        <button
+          type="button"
+          onClick={() => set((current) => ({
+            ...current,
+            schedule_items: [
+              ...current.schedule_items,
+              { time: '18:00', title: '', description: '', sort_order: current.schedule_items.length },
+            ],
+          }))}
+          className="ba-ghost ba-gp-add"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">add</span>
+          Add to schedule
+        </button>
+      </section>
 
-      <div className="lg:col-span-2 bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest">Gifts & Payments</p>
-            <h2 className="mt-1 font-headline text-2xl text-on-lp-background">Gift and contribution links</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setGuestAppForm((current) => ({
-              ...current,
-              gift_links: [
-                ...current.gift_links,
-                { title: '', url: '', description: '', is_active: true, sort_order: current.gift_links.length },
-              ],
-            }))}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-3 text-xs font-semibold text-white"
-          >
-            <span className="material-symbols-outlined text-[16px]">add</span>
-            Add
-          </button>
+      {/* Gifts */}
+      <section className="ba-card ba-gp-sec" aria-labelledby="gp-gifts">
+        <div className="ba-gp-hd">
+          <p className="ba-kicker">Gifts and payments</p>
+          <h2 id="gp-gifts" className="ba-gp-h">Gift <em>links</em></h2>
         </div>
-
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="ba-gp-gifts">
           {form.gift_links.map((link, index) => (
-            <div key={index} className="rounded-2xl border border-outline-variant/20 bg-surface-container/70 p-4">
-              <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr]">
+            <div key={index} className={`ba-gp-gift${link.is_active ? '' : ' is-off'}`}>
+              <div className="ba-gp-gift-row">
                 <input
                   value={link.title}
-                  onChange={(event) => setGuestAppForm((current) => ({
-                    ...current,
-                    gift_links: current.gift_links.map((row, rowIndex) => rowIndex === index ? { ...row, title: event.target.value } : row),
-                  }))}
-                  placeholder="Link title, e.g. Gift registry"
-                  className="h-10 rounded-xl border border-outline-variant/20 bg-white/70 px-3 text-sm outline-none focus:ring-2 focus:ring-brand/30"
+                  onChange={(event) => updateGift(index, { title: event.target.value })}
+                  placeholder="Name, e.g. Gift registry"
+                  aria-label={`Name for gift link ${index + 1}`}
+                  className="ba-in ba-in-title"
                 />
                 <input
                   type="url"
                   value={link.url}
-                  onChange={(event) => setGuestAppForm((current) => ({
-                    ...current,
-                    gift_links: current.gift_links.map((row, rowIndex) => rowIndex === index ? { ...row, url: event.target.value } : row),
-                  }))}
+                  onChange={(event) => updateGift(index, { url: event.target.value })}
                   placeholder="https://..."
-                  className="h-10 rounded-xl border border-outline-variant/20 bg-white/70 px-3 text-sm outline-none focus:ring-2 focus:ring-brand/30"
+                  aria-label={`Web address for gift link ${index + 1}`}
+                  className="ba-in"
                 />
               </div>
               <textarea
                 value={link.description}
-                onChange={(event) => setGuestAppForm((current) => ({
-                  ...current,
-                  gift_links: current.gift_links.map((row, rowIndex) => rowIndex === index ? { ...row, description: event.target.value } : row),
-                }))}
+                onChange={(event) => updateGift(index, { description: event.target.value })}
                 rows={2}
-                placeholder="Optional description, e.g. Contribute to the honeymoon fund."
-                className="mt-3 w-full rounded-xl border border-outline-variant/20 bg-white/70 px-3 py-2 text-sm outline-none resize-none focus:ring-2 focus:ring-brand/30"
+                placeholder="Optional note, e.g. Contribute to the honeymoon fund."
+                aria-label={`Note for gift link ${index + 1}`}
+                className="ba-in ba-in-area"
               />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-sm font-medium text-on-surface">
+              <div className="ba-gp-gift-foot">
+                <label className="ba-switch-row">
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={link.is_active}
-                    onChange={(event) => setGuestAppForm((current) => ({
-                      ...current,
-                      gift_links: current.gift_links.map((row, rowIndex) => rowIndex === index ? { ...row, is_active: event.target.checked } : row),
-                    }))}
+                    onChange={(event) => updateGift(index, { is_active: event.target.checked })}
+                    className="ba-toggle"
                   />
                   Show to guests
                 </label>
                 {form.gift_links.length > 1 && (
                   <button
                     type="button"
-                    onClick={() => setGuestAppForm((current) => ({
+                    onClick={() => set((current) => ({
                       ...current,
                       gift_links: current.gift_links.filter((_, rowIndex) => rowIndex !== index),
                     }))}
-                    className="text-xs font-semibold text-tertiary"
+                    className="ba-gp-text-btn"
                   >
-                    Remove link
+                    Remove
                   </button>
                 )}
               </div>
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="lg:col-span-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        {saved && (
-          <span className="text-sm font-semibold text-brand">Guest app saved</span>
-        )}
         <button
           type="button"
-          onClick={onSave}
-          disabled={saving}
-          className="h-11 rounded-full bg-brand px-6 text-sm font-semibold text-white transition hover:bg-brand/90 disabled:opacity-50"
+          onClick={() => set((current) => ({
+            ...current,
+            gift_links: [
+              ...current.gift_links,
+              { title: '', url: '', description: '', is_active: true, sort_order: current.gift_links.length },
+            ],
+          }))}
+          className="ba-ghost ba-gp-add"
         >
-          {saving ? 'Saving...' : 'Save Guest App'}
+          <span className="material-symbols-outlined" aria-hidden="true">add</span>
+          Add gift link
+        </button>
+      </section>
+
+      {/* Save */}
+      <div className="ba-gp-save">
+        <p>
+          {saved ? (
+            <span className="ba-d-ok !mt-0" role="status">
+              <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
+              Saved. Guests see the changes now.
+            </span>
+          ) : (
+            'Changes show on every guest’s page once you save.'
+          )}
+        </p>
+        <button type="button" onClick={onSave} disabled={saving} className="fx-pill ba-ev-pill">
+          {saving ? 'Saving…' : 'Save guest page'}
         </button>
       </div>
     </div>

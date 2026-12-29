@@ -1,0 +1,83 @@
+/* bidden Design tab: invitation card and guest page theme. Scoped to .ba-app via AppTheme. */
+
+.ba-app .ba-d { display: grid; gap: 44px; }
+
+/* ── invitation card ── */
+.ba-app .ba-d-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+.ba-app .ba-d-stage { position: relative; display: grid; place-items: center; min-height: 480px; padding: 44px; background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.55), transparent 60%), rgb(var(--c-surface-container)); }
+.ba-app .ba-d-art { max-width: min(100%, 340px); max-height: 520px; object-fit: contain; transform: rotate(-2deg); filter: drop-shadow(0 30px 30px rgb(43 28 36 / 0.25)); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ba-app .ba-d-card:hover .ba-d-art { transform: rotate(0deg) translateY(-4px); }
+.ba-app .ba-d-drop { width: min(100%, 300px); aspect-ratio: 5 / 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px; border-radius: 16px; border: 1.5px dashed rgb(74 47 58 / 0.3); background: rgb(252 251 248 / 0.6); text-align: center; cursor: pointer; transition: border-color 0.2s, background-color 0.2s; }
+.ba-app .ba-d-drop:hover, .ba-app .ba-d-drop:focus-within { border-color: var(--accent); background: var(--card); }
+.ba-app .ba-d-drop > .material-symbols-outlined { font-size: 38px; color: var(--accent); }
+.ba-app .ba-d-drop-title { font: italic 400 1.375rem/1.1 var(--serif); color: var(--ink); }
+.ba-app .ba-d-drop-sub { font-size: 0.8125rem; color: var(--plum); opacity: 0.8; }
+
+.ba-app .ba-d-copy { padding: 40px 40px 34px; display: flex; flex-direction: column; align-items: flex-start; }
+.ba-app .ba-d-title { margin: 0; font: 300 clamp(2rem, 3vw, 2.75rem)/1 var(--serif); text-transform: uppercase; color: var(--ink); }
+.ba-app .ba-d-title em { font-style: italic; text-transform: none; font-size: 1.12em; }
+.ba-app .ba-d-lead { margin-top: 14px; max-width: 42ch; font-size: 1rem; line-height: 1.55; color: var(--plum); }
+.ba-app .ba-d-status { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; padding: 6px 12px 6px 8px; border-radius: 999px; background: rgb(var(--c-surface-container-high)); font-size: 0.8125rem; font-weight: 600; color: var(--plum); }
+.ba-app .ba-d-status .material-symbols-outlined { font-size: 18px; }
+.ba-app .ba-d-status.is-on { background: rgb(0 107 95 / 0.1); color: #00544b; }
+.ba-app .ba-d-upload { margin-top: 22px; }
+.ba-app .ba-d-ok { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 0.8125rem; color: var(--accent); }
+.ba-app .ba-d-ok .material-symbols-outlined { font-size: 16px; }
+.ba-app .ba-d-notes { margin: auto 0 0; padding: 26px 0 0; list-style: none; counter-reset: n; width: 100%; }
+.ba-app .ba-d-notes li { counter-increment: n; display: grid; grid-template-columns: 34px 1fr; padding: 12px 0; border-top: 1px solid var(--line); font-size: 0.875rem; line-height: 1.45; color: var(--plum); }
+.ba-app .ba-d-notes li::before { content: counter(n, decimal-leading-zero); font: italic 400 1.0625rem/1.3 var(--serif); color: var(--accent); }
+
+/* ── theme picker ── */
+.ba-app .ba-tp-hd { max-width: 640px; margin-bottom: 26px; }
+.ba-app .ba-tp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 28px; align-items: start; }
+.ba-app .ba-tp-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+.ba-app .ba-tp-theme { position: relative; border-radius: 22px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); transition: box-shadow 0.25s, transform 0.25s; }
+.ba-app .ba-tp-theme:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgb(74 47 58 / 0.2), var(--card-shadow); }
+.ba-app .ba-tp-theme.is-on { box-shadow: 0 0 0 2px var(--ink), var(--card-shadow); }
+.ba-app .ba-tp-pick { display: block; width: 100%; padding: 10px 10px 18px; border: 0; background: none; text-align: left; cursor: pointer; }
+.ba-app .ba-tp-art { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 14px; }
+.ba-app .ba-tp-badge { position: absolute; top: 12px; left: 12px; padding: 5px 10px; border-radius: 999px; background: var(--ink); color: var(--cream); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.ba-app .ba-tp-name { display: block; margin: 14px 8px 0; font: 400 1.25rem/1.15 var(--serif); color: var(--ink); }
+.ba-app .ba-tp-desc { display: block; margin: 6px 8px 0; font-size: 0.8125rem; line-height: 1.45; color: var(--plum); opacity: 0.85; }
+.ba-app .ba-tp-preview { position: absolute; top: 20px; right: 20px; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 999px; background: rgb(252 251 248 / 0.92); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); box-shadow: 0 0 0 1px var(--card-line); }
+.ba-app .ba-tp-preview .material-symbols-outlined { font-size: 14px; }
+
+.ba-app .ba-tp-side { position: sticky; top: 92px; padding: 24px; }
+.ba-app .ba-tp-current { display: flex; align-items: center; gap: 14px; }
+.ba-app .ba-tp-swatch { flex: none; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+.ba-app .ba-tp-current-name { font: 400 1.5rem/1.1 var(--serif); color: var(--ink); }
+.ba-app .ba-tp-note { margin-top: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--line); font-size: 0.875rem; color: var(--plum); }
+.ba-app .ba-tp-fields { display: grid; gap: 14px; margin-top: 18px; }
+.ba-app .ba-tp-lbl { display: block; margin-bottom: 6px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-tp-input { width: 100%; }
+.ba-app .ba-tp-images { display: grid; gap: 10px; margin-top: 20px; }
+.ba-app .ba-tp-slot { display: flex; gap: 12px; padding: 10px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.ba-app .ba-tp-thumb { flex: none; width: 64px; height: 64px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: rgb(var(--c-surface-container)); color: var(--plum); }
+.ba-app .ba-tp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ba-app .ba-tp-slot-name { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.ba-app .ba-tp-slot-desc { margin-top: 2px; font-size: 0.75rem; line-height: 1.4; color: var(--plum); opacity: 0.85; }
+.ba-app .ba-tp-mini { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); font: 600 0.625rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-tp-mini .material-symbols-outlined { font-size: 14px; }
+.ba-app .ba-tp-mini.is-dark { background: var(--ink); color: var(--cream); box-shadow: none; }
+.ba-app .ba-tp-mini.is-busy { opacity: 0.6; pointer-events: none; }
+.ba-app .ba-tp-mini:disabled { opacity: 0.5; cursor: default; }
+.ba-app .ba-tp-actions { display: grid; gap: 10px; margin-top: 22px; }
+.ba-app .ba-tp-apply { width: 100%; height: 50px; justify-content: center; border: 0; cursor: pointer; font-family: var(--sans); }
+.ba-app .ba-tp-apply:disabled { opacity: 0.45; cursor: default; }
+.ba-app .ba-tp-sec { flex: 1; justify-content: center; height: 40px; font-size: 0.6875rem; }
+.ba-app .ba-tp-sec:disabled { opacity: 0.45; cursor: default; }
+.ba-app .ba-tp-info { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 0.75rem; line-height: 1.5; color: var(--plum); opacity: 0.85; }
+
+@media (max-width: 1100px) {
+  .ba-app .ba-tp-grid { grid-template-columns: 1fr; }
+  .ba-app .ba-tp-side { position: static; }
+}
+@media (max-width: 860px) {
+  .ba-app .ba-d-card { grid-template-columns: 1fr; }
+  .ba-app .ba-d-stage { min-height: 0; padding: 32px 24px; }
+  .ba-app .ba-d-art { max-height: 380px; }
+  .ba-app .ba-d-copy { padding: 26px 22px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ba-app .ba-d-art, .ba-app .ba-tp-theme { transition: none; }
+}

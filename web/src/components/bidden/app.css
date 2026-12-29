@@ -3,6 +3,9 @@
 
 .fx.ba-app {
   --card: #fcfbf8;
+  --cream: #fff3e6;
+  --deep: #0e3b36;
+  --mint: #73f2dd;
   --card-line: rgb(74 47 58 / 0.1);
   --card-shadow: 0 1px 0 rgb(74 47 58 / 0.04), 0 22px 44px -32px rgb(43 28 36 / 0.32);
   /* one step lighter than the marketing surfaces: inputs, tabs and table heads sit quieter */
@@ -151,3 +154,12 @@
 .ba-seg { padding: 4px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); }
 .ba-seg button { white-space: nowrap; font-family: var(--sans); font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; }
 @media (max-width: 400px) { .ba-seg button .material-symbols-outlined { display: none; } }
+
+/* shared buttons and bars (Home, event page) */
+.ba-app .ba-ghost { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); background: none; border: 0; cursor: pointer; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.ba-app .ba-ghost:hover { box-shadow: inset 0 0 0 1px var(--plum); }
+.ba-app .ba-ghost .material-symbols-outlined { font-size: 18px; }
+.ba-app .ba-pill-light { flex: none; height: 46px; padding: 0 22px; background: var(--cream); color: var(--ink); font-size: 0.75rem; white-space: nowrap; border: 0; cursor: pointer; font-family: var(--sans); }
+.ba-app .ba-pill-light:hover { background: #fff; }
+.ba-app .ba-bar { display: block; height: 6px; border-radius: 6px; background: rgb(var(--c-surface-container-high)); overflow: hidden; }
+.ba-app .ba-bar i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }

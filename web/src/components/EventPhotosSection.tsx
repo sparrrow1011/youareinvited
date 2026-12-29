@@ -2,8 +2,9 @@
 
 import type { Event, EventPhoto } from '@/lib/api';
 import PhotoGallery from '@/components/PhotoGallery';
-import ProFeatureBanner from '@/components/ProFeatureBanner';
 import Dialog from '@/components/Dialog';
+import './bidden/sharing.css';
+import './bidden/photos.css';
 
 export interface EventPhotosSectionProps {
   event: Event;
@@ -15,9 +16,15 @@ export interface EventPhotosSectionProps {
   onToggleVenueQr: (open: boolean) => void;
   onDeletePhoto: (photoId: string) => Promise<void>;
   downloadAllUrl: string;
-  /** Opens the upgrade dialog from the 'Pro feature' banner. */
+  /** Opens the upgrade dialog from the paid-feature panel. */
   onUpgrade?: () => void;
 }
+
+const STEPS = [
+  { icon: 'qr_code_2', title: 'Put the venue QR up', text: 'Print it on a table card or show it on a screen.' },
+  { icon: 'photo_camera', title: 'Guests scan and snap', text: 'They open it with their camera and add photos from their phone.' },
+  { icon: 'download', title: 'Keep every one', text: 'Photos land here. Download the whole album in one go.' },
+];
 
 /**
  * Organizer Photos tab: gallery listing, loading/error states, bulk
@@ -35,120 +42,152 @@ export default function EventPhotosSection({
   downloadAllUrl,
   onUpgrade,
 }: EventPhotosSectionProps) {
-  return (
-    <div className="space-y-6">
-      {!event.features?.gallery && (
-        <ProFeatureBanner featureName="Event Photo Gallery" onUpgrade={onUpgrade} />
-      )}
-      {/* Header row */}
-      <div className={`flex flex-wrap items-center gap-3${!event.features?.gallery ? ' opacity-50 pointer-events-none' : ''}`}>
-        <h2 className="text-lg font-bold text-on-surface flex-1">
-          Photo Gallery
-          {photos.length > 0 && (
-            <span className="ml-2 text-sm font-normal text-on-surface/50">
-              {photos.length} photo{photos.length !== 1 ? 's' : ''}
-            </span>
-          )}
-        </h2>
-
-        {/* Venue QR button */}
-        <button
-          onClick={() => onToggleVenueQr(true)}
-          className="flex items-center gap-1.5 h-9 px-4 rounded-full border border-outline/30
-                     text-sm font-medium text-on-surface hover:bg-surface-container transition-colors"
-        >
-          <span className="material-symbols-outlined text-[18px]">qr_code</span>
-          Venue QR
-        </button>
-
-        {/* Download all */}
-        {photos.length > 0 && (
-          <a
-            href={downloadAllUrl}
-            download
-            className="flex items-center gap-1.5 h-9 px-4 rounded-full bg-brand text-white
-                       text-sm font-medium hover:bg-brand/90 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[18px]">download</span>
-            Download All
-          </a>
-        )}
-      </div>
-
-      {/* Error */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
-          <p className="text-sm text-red-700">{error}</p>
-        </div>
-      )}
-
-      {/* Loading */}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="aspect-square rounded-xl bg-surface-container animate-pulse" />
-          ))}
-        </div>
-      ) : (
-        <PhotoGallery
-          photos={photos}
-          onDelete={onDeletePhoto}
-        />
-      )}
-
-      {/* Venue QR modal */}
-      {showVenueQr && (
-      <Dialog
-        open={showVenueQr}
-        onClose={() => onToggleVenueQr(false)}
-        labelledBy="venue-qr-dialog-title"
-        describedBy="venue-qr-dialog-description"
-        backdropClassName="z-50 flex items-center justify-center bg-black/50 p-4"
-        panelClassName="w-full max-w-xs rounded-3xl bg-surface-container-lowest p-6 shadow-xl"
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 id="venue-qr-dialog-title" className="font-bold text-on-surface">Venue QR Code</h3>
-          <button
-            type="button"
-            onClick={() => onToggleVenueQr(false)}
-            aria-label="Close venue QR dialog"
-            className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center"
-          >
-            <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
-          </button>
-        </div>
-        <p id="venue-qr-dialog-description" className="text-xs text-on-surface/60 mb-4">
-          Display this at your venue. Guests scan it with their camera app, then use their
-          personal invite QR to verify check-in.
-        </p>
-        {venueQrBlobUrl ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={venueQrBlobUrl}
-              alt="Venue QR code"
-              className="w-full rounded-2xl"
-            />
-            <a
-              href={venueQrBlobUrl}
-              download={`${event.name}-photo-qr.png`}
-              className="mt-3 w-full h-10 rounded-full border border-outline/30 text-sm font-medium
-                         text-on-surface flex items-center justify-center gap-1.5 hover:bg-surface-container
-                         transition-colors"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-              Save QR Image
+  if (!event.features?.gallery) {
+    return (
+      <section aria-labelledby="photos-locked-title" className="ba-ph-locked">
+        <div>
+          <p className="ba-kicker">Guest photo album</p>
+          <h2 id="photos-locked-title" className="ba-ph-locked-h">
+            Every guest&apos;s photos, <em>one album</em>
+          </h2>
+          <p className="ba-ph-locked-sub">
+            Guests scan a QR at the venue and add the photos they took. You download them all after the party.
+            {onUpgrade ? ' Included with every paid plan for this event.' : ' This feature is not enabled for this event.'}
+          </p>
+          {onUpgrade ? (
+            <button type="button" onClick={onUpgrade} className="ba-ph-locked-btn">
+              <span className="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+              Upgrade this event
+            </button>
+          ) : (
+            <a href="mailto:support@youare-invited.com" className="ba-ph-locked-btn">
+              Contact us to turn it on
             </a>
-          </>
+          )}
+        </div>
+        <div className="ba-ph-collage" aria-hidden="true">
+          <i /><i /><i /><i /><i />
+        </div>
+      </section>
+    );
+  }
+
+  const count = photos.length;
+
+  return (
+    <div className="ba-ph">
+      <section aria-labelledby="photos-title" className="ba-card ba-sh-sec ba-ph-main">
+        <header className="ba-ph-hd">
+          <div>
+            <p className="ba-kicker">Guest photo album</p>
+            <h2 id="photos-title" className="ba-sh-h">
+              The <em>album</em>
+            </h2>
+            <p className="ba-sh-sub">
+              {count > 0
+                ? `${count} photo${count !== 1 ? 's' : ''} from your guests. Tap one to see it full size.`
+                : 'Photos your guests add from the venue QR show up here.'}
+            </p>
+          </div>
+          <div className="ba-ph-acts">
+            <button type="button" onClick={() => onToggleVenueQr(true)} className="ba-ghost">
+              <span className="material-symbols-outlined" aria-hidden="true">qr_code</span>
+              Venue QR
+            </button>
+            {count > 0 && (
+              <a href={downloadAllUrl} download className="fx-pill ba-sh-btn ba-ph-dl">
+                <span className="material-symbols-outlined" aria-hidden="true">download</span>
+                Download all
+              </a>
+            )}
+          </div>
+        </header>
+
+        {error && <p className="ba-sh-err ba-ph-err" role="alert">{error}</p>}
+
+        {loading ? (
+          <div className="ba-ph-skel" role="status" aria-label="Loading photos">
+            {Array.from({ length: 8 }).map((_, i) => <i key={i} />)}
+          </div>
+        ) : count === 0 ? (
+          <div className="ba-ph-empty">
+            <span className="ba-ph-empty-icon" aria-hidden="true">
+              <span className="material-symbols-outlined">photo_library</span>
+            </span>
+            <p className="ba-ph-empty-h">No photos yet</p>
+            <p className="ba-ph-empty-sub">Put the venue QR where guests can see it, and their photos will collect here.</p>
+            <button type="button" onClick={() => onToggleVenueQr(true)} className="fx-pill ba-sh-btn">
+              Show venue QR
+            </button>
+          </div>
         ) : (
-          <div
-            className="w-full aspect-square rounded-2xl bg-surface-container animate-pulse"
-            role="status"
-            aria-live="polite"
-            aria-label="Loading venue QR code"
-          />
+          <div className="ba-ph-grid">
+            <PhotoGallery photos={photos} onDelete={onDeletePhoto} />
+          </div>
         )}
-      </Dialog>
+      </section>
+
+      <aside aria-labelledby="photos-how-title" className="ba-ph-how">
+        <p id="photos-how-title" className="ba-kicker">How it works</p>
+        <ol className="ba-ph-steps">
+          {STEPS.map((step, i) => (
+            <li key={step.title} className="ba-ph-step">
+              <span className="ba-ph-step-icon" aria-hidden="true">
+                <span className="material-symbols-outlined">{step.icon}</span>
+              </span>
+              <div>
+                <p className="ba-ph-step-title">
+                  <span className="ba-ph-step-n">{i + 1}</span> {step.title}
+                </p>
+                <p className="ba-ph-step-text">{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </aside>
+
+      {showVenueQr && (
+        <Dialog
+          open={showVenueQr}
+          onClose={() => onToggleVenueQr(false)}
+          labelledBy="venue-qr-dialog-title"
+          describedBy="venue-qr-dialog-description"
+          backdropClassName="z-50 flex items-center justify-center bg-black/50 p-4"
+          panelClassName="bidden fx ba-app ba-ph-qr"
+        >
+          <div className="ba-ph-qr-hd">
+            <div>
+              <p className="ba-kicker">For your venue</p>
+              <h3 id="venue-qr-dialog-title" className="ba-ph-qr-h">Venue <em>QR</em></h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onToggleVenueQr(false)}
+              aria-label="Close venue QR dialog"
+              className="ba-icon-btn"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <p id="venue-qr-dialog-description" className="ba-ph-qr-sub">
+            Display this at your venue. Guests scan it with their camera app, then use their
+            personal invite QR to verify check-in.
+          </p>
+          {venueQrBlobUrl ? (
+            <>
+              <div className="ba-ph-qr-frame">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={venueQrBlobUrl} alt="Venue QR code" />
+              </div>
+              <a href={venueQrBlobUrl} download={`${event.name}-photo-qr.png`} className="fx-pill ba-sh-btn ba-ph-qr-save">
+                <span className="material-symbols-outlined" aria-hidden="true">download</span>
+                Save QR image
+              </a>
+            </>
+          ) : (
+            <div className="ba-ph-qr-frame is-loading" role="status" aria-live="polite" aria-label="Loading venue QR code" />
+          )}
+        </Dialog>
       )}
     </div>
   );
