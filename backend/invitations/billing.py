@@ -28,7 +28,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import access
-from . import paystack
+from . import asoebi, paystack
 from . import tasks as jobs
 from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
 from .plans import SOURCE_ACCOUNT_PRO, event_plan, plan_summary, upgrade_price_kobo
@@ -271,7 +271,7 @@ def paystack_webhook(request):
     if payload.get('event') == 'charge.success':
         data = payload.get('data') or {}
         reference = data.get('reference')
-        if reference and fulfill_payment(reference, data) is None:
+        if reference and fulfill_payment(reference, data) is None and asoebi.fulfill_order_payment(reference, data) is None:
             logger.info('Ignoring Paystack webhook for unknown reference %s.', reference)
 
     return Response({'received': True})

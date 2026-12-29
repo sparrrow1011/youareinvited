@@ -1189,6 +1189,7 @@ export interface PublicCelebrationGuest {
   celebration: { name: string; description: string };
   guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
   events: PublicCelebrationEvent[];
+  aso_ebis: { id: string; title: string }[];
 }
 
 export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
@@ -1239,4 +1240,205 @@ export const celebrationService = {
     (await api.get(`/celebration-guests/${guestId}/`)).data,
   removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
     (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
+};
+
+// Aso-ebi (roadmap 2.2) ---------------------------------------------------------
+
+export interface AsoEbiTarget {
+  type: 'celebration' | 'event';
+  id: string;
+  name: string;
+  date: string | null;
+}
+
+export interface AsoEbiOption {
+  id: string;
+  name: string;
+  colour: string;
+  description: string;
+  price_kobo: number;
+  image_url: string | null;
+  remaining: number | null;
+  quantity_available?: number | null;
+  is_active?: boolean;
+  sort_order?: number;
+  ordered?: number;
+}
+
+export interface AsoEbiSummary {
+  orders: number;
+  paid_orders: number;
+  pending_orders: number;
+  transfers_to_confirm: number;
+  collected: number;
+  paid_kobo: number;
+  pending_kobo: number;
+}
+
+export interface AsoEbi {
+  id: string;
+  title: string;
+  description: string;
+  order_deadline: string | null;
+  collection_note: string;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  is_open: boolean;
+  accepting_orders: boolean;
+  online_payments: boolean;
+  target: AsoEbiTarget;
+  is_owner: boolean;
+  summary: AsoEbiSummary;
+  created_at: string;
+  options?: AsoEbiOption[];
+  online?: {
+    switched_on: boolean;
+    payout_ready: boolean;
+    active: boolean;
+    fee_percent: number;
+    fee_flat_kobo: number;
+  };
+}
+
+export type AsoEbiSettings = Partial<Pick<AsoEbi,
+  'title' | 'description' | 'order_deadline' | 'collection_note' | 'bank_name' | 'account_number' |
+  'account_name' | 'is_open' | 'online_payments'>>;
+
+export type AsoEbiOrderStatus = 'pending' | 'paid' | 'cancelled';
+export type AsoEbiPaymentMethod = '' | 'transfer' | 'cash' | 'online';
+
+export interface AsoEbiOrderItem {
+  option: string;
+  name: string;
+  unit_price_kobo: number;
+  quantity: number;
+}
+
+export interface AsoEbiOrder {
+  id: string;
+  buyer_name: string;
+  buyer_phone: string;
+  buyer_email: string;
+  note: string;
+  status: AsoEbiOrderStatus;
+  payment_method: AsoEbiPaymentMethod;
+  subtotal_kobo: number;
+  fee_kobo: number;
+  total_kobo: number;
+  transfer_claimed_at: string | null;
+  paid_at: string | null;
+  collected_at: string | null;
+  added_by_host: boolean;
+  created_at: string;
+  items: AsoEbiOrderItem[];
+}
+
+export interface AsoEbiOrderInput {
+  buyer_name: string;
+  buyer_phone?: string;
+  buyer_email?: string;
+  note?: string;
+  items: { option: string; quantity: number }[];
+}
+
+export interface PublicAsoEbi {
+  id: string;
+  title: string;
+  description: string;
+  order_deadline: string | null;
+  collection_note: string;
+  accepting_orders: boolean;
+  target: AsoEbiTarget;
+  host_name: string;
+  options: AsoEbiOption[];
+  can_pay_online: boolean;
+  fee_percent: number;
+  fee_flat_kobo: number;
+}
+
+export interface PublicAsoEbiOrder extends Omit<AsoEbiOrder, 'added_by_host'> {
+  aso_ebi: { id: string; title: string; target: AsoEbiTarget; collection_note: string; host_name: string };
+  can_pay_online: boolean;
+  online_total_kobo: number;
+  bank?: { bank_name: string; account_number: string; account_name: string } | null;
+  authorization_url?: string | null;
+  payment_error?: string;
+}
+
+export interface PayoutAccountInfo {
+  switched_on: boolean;
+  account: {
+    bank_code: string;
+    bank_name: string;
+    account_number: string;
+    account_name: string;
+    ready: boolean;
+  } | null;
+}
+
+/** Same rule as the backend: percent rounded up, plus a flat amount. */
+export const asoEbiFee = (subtotalKobo: number, percent: number, flatKobo: number): number =>
+  subtotalKobo > 0 ? Math.ceil((subtotalKobo * percent) / 100) + flatKobo : 0;
+
+const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+/** JSON, or multipart when a photo is attached. Empty values are left out of multipart forms. */
+const optionBody = (data: Record<string, unknown>, image?: File | null): [FormData | Record<string, unknown>, object | undefined] => {
+  if (!image) return [data, undefined];
+  const form = new FormData();
+  Object.entries(data).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) form.append(key, String(value));
+  });
+  form.append('image', image);
+  return [form, MULTIPART];
+};
+
+export const asoEbiService = {
+  list: async (target: { celebration?: string; event?: string }): Promise<AsoEbi[]> =>
+    (await api.get('/aso-ebi/', { params: target })).data,
+  get: async (id: string): Promise<AsoEbi> => (await api.get(`/aso-ebi/${id}/`)).data,
+  create: async (target: { celebration?: string; event?: string }, title: string): Promise<AsoEbi> =>
+    (await api.post('/aso-ebi/', { ...target, title })).data,
+  update: async (id: string, data: AsoEbiSettings): Promise<AsoEbi> =>
+    (await api.patch(`/aso-ebi/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/aso-ebi/${id}/`);
+  },
+
+  addOption: async (id: string, data: Record<string, unknown>, image?: File | null): Promise<AsoEbiOption> =>
+    (await api.post(`/aso-ebi/${id}/options/`, ...optionBody(data, image))).data,
+  updateOption: async (id: string, optionId: string, data: Record<string, unknown>, image?: File | null): Promise<AsoEbiOption> =>
+    (await api.patch(`/aso-ebi/${id}/options/${optionId}/`, ...optionBody(data, image))).data,
+  removeOption: async (id: string, optionId: string): Promise<AsoEbiOption | null> =>
+    (await api.delete(`/aso-ebi/${id}/options/${optionId}/`)).data || null,
+
+  orders: async (id: string): Promise<AsoEbiOrder[]> => (await api.get(`/aso-ebi/${id}/orders/`)).data,
+  addOrder: async (id: string, data: AsoEbiOrderInput & { payment_method?: 'transfer' | 'cash' | '' }): Promise<AsoEbiOrder> =>
+    (await api.post(`/aso-ebi/${id}/orders/`, data)).data,
+  updateOrder: async (
+    id: string,
+    orderId: string,
+    data: { status?: AsoEbiOrderStatus; payment_method?: 'transfer' | 'cash'; collected?: boolean; note?: string },
+  ): Promise<AsoEbiOrder> => (await api.patch(`/aso-ebi/${id}/orders/${orderId}/`, data)).data,
+  exportOrders: async (id: string): Promise<Blob> =>
+    (await api.get(`/aso-ebi/${id}/orders/export/`, { responseType: 'blob' })).data,
+
+  payoutAccount: async (): Promise<PayoutAccountInfo> => (await api.get('/payout-account/')).data,
+  savePayoutAccount: async (bankCode: string, accountNumber: string): Promise<PayoutAccountInfo> =>
+    (await api.put('/payout-account/', { bank_code: bankCode, account_number: accountNumber })).data,
+  banks: async (): Promise<{ name: string; code: string }[]> => (await api.get('/payout-account/banks/')).data,
+
+  publicGet: async (id: string): Promise<PublicAsoEbi> => (await api.get(`/aso-ebi-shop/${id}/`)).data,
+  publicOrder: async (
+    id: string,
+    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean },
+  ): Promise<PublicAsoEbiOrder> => (await api.post(`/aso-ebi-shop/${id}/orders/`, data)).data,
+  myOrder: async (orderId: string): Promise<PublicAsoEbiOrder> => (await api.get(`/aso-ebi-orders/${orderId}/`)).data,
+  transferSent: async (orderId: string): Promise<PublicAsoEbiOrder> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/transfer-sent/`)).data,
+  pay: async (orderId: string, email: string): Promise<{ authorization_url: string }> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/pay/`, { email })).data,
+  verify: async (orderId: string): Promise<PublicAsoEbiOrder> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/verify/`)).data,
 };

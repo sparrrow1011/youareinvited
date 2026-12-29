@@ -54,16 +54,62 @@ def _request(method: str, path: str, **kwargs) -> dict:
 
 
 def initialize_transaction(*, email: str, amount_kobo: int, reference: str,
-                           callback_url: str, metadata: dict) -> dict:
-    """Start a checkout. Returns data with `authorization_url` to send the customer to."""
-    return _request('POST', '/transaction/initialize', json={
+                           callback_url: str, metadata: dict, subaccount: str = '',
+                           transaction_charge_kobo: int | None = None) -> dict:
+    """Start a checkout. Returns data with `authorization_url` to send the customer to.
+
+    With `subaccount`, Paystack settles the payment to that subaccount (the
+    host's bank) except `transaction_charge_kobo`, which stays with bidden.
+    bidden's share also bears Paystack's own fee.
+    """
+    payload = {
         'email': email,
         'amount': amount_kobo,
         'currency': 'NGN',
         'reference': reference,
         'callback_url': callback_url,
         'metadata': metadata,
+    }
+    if subaccount:
+        payload['subaccount'] = subaccount
+        payload['bearer'] = 'account'
+        if transaction_charge_kobo is not None:
+            payload['transaction_charge'] = transaction_charge_kobo
+    return _request('POST', '/transaction/initialize', json=payload)
+
+
+def list_banks() -> list[dict]:
+    """Nigerian banks Paystack can pay into: [{name, code}, ...]."""
+    data = _request('GET', '/bank', params={'country': 'nigeria', 'currency': 'NGN', 'perPage': 100})
+    banks = data if isinstance(data, list) else []
+    return [{'name': bank.get('name', ''), 'code': bank.get('code', '')} for bank in banks if bank.get('active', True)]
+
+
+def resolve_account(account_number: str, bank_code: str) -> str:
+    """The account holder's name, as the bank has it."""
+    data = _request('GET', '/bank/resolve', params={'account_number': account_number, 'bank_code': bank_code})
+    return (data.get('account_name') or '').strip()
+
+
+def create_subaccount(*, business_name: str, bank_code: str, account_number: str) -> str:
+    """Register the host's bank account with Paystack. Returns the subaccount code."""
+    data = _request('POST', '/subaccount', json={
+        'business_name': business_name[:100],
+        'settlement_bank': bank_code,
+        'account_number': account_number,
+        # Ignored when each checkout sets transaction_charge; required by Paystack.
+        'percentage_charge': 0,
     })
+    return data.get('subaccount_code') or ''
+
+
+def update_subaccount(code: str, *, business_name: str, bank_code: str, account_number: str) -> str:
+    data = _request('PUT', f'/subaccount/{requests.utils.quote(code, safe="")}', json={
+        'business_name': business_name[:100],
+        'settlement_bank': bank_code,
+        'account_number': account_number,
+    })
+    return data.get('subaccount_code') or code
 
 
 def verify_transaction(reference: str) -> dict:
