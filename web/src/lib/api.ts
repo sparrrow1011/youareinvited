@@ -263,6 +263,20 @@ export const authService = {
 };
 
 // Event types
+export type Occasion = 'wedding' | 'trad' | 'birthday' | 'owambe' | 'naming' | 'thanksgiving' | 'remembrance' | 'other';
+
+/** Same list and order as the backend's Occasion choices. */
+export const OCCASIONS: { id: Occasion; label: string; icon: string }[] = [
+  { id: 'wedding', label: 'Wedding', icon: 'favorite' },
+  { id: 'trad', label: 'Traditional engagement', icon: 'diversity_1' },
+  { id: 'birthday', label: 'Birthday', icon: 'cake' },
+  { id: 'owambe', label: 'Owambe party', icon: 'celebration' },
+  { id: 'naming', label: 'Naming ceremony', icon: 'child_care' },
+  { id: 'thanksgiving', label: 'Thanksgiving service', icon: 'church' },
+  { id: 'remembrance', label: 'Celebration of life', icon: 'local_florist' },
+  { id: 'other', label: 'Something else', icon: 'event' },
+];
+
 export interface Event {
   id: string;
   owner: number;
@@ -291,6 +305,8 @@ export interface Event {
   gift_links: EventGiftLink[];
   /** Shown on the guest page, e.g. "#AdeAndTolu2027". Empty means none. */
   hashtag?: string;
+  /** What kind of event: picks the starting template and invite wording. */
+  occasion?: Occasion | '';
   /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
   guest_consent_at?: string | null;
   created_at: string;
@@ -333,6 +349,7 @@ export interface EventCreate {
   hotel_info?: string;
   travel_note?: string;
   hashtag?: string;
+  occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
   theme_secondary_image?: File | string | null;
   theme?: string;
@@ -508,6 +525,7 @@ export interface Invitation {
   event_gift_links: EventGiftLink[];
   gift_page?: { id: string; title: string } | null;
   event_hashtag?: string;
+  event_occasion?: Occasion | '';
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;
   event_has_template: boolean;
@@ -1199,7 +1217,7 @@ export interface PublicCelebrationGuest {
   guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
   events: PublicCelebrationEvent[];
   aso_ebis: { id: string; title: string }[];
-  gift_page?: { id: string; title: string } | null;
+  gift_page?: { id: string; title: string; remembrance?: boolean } | null;
 }
 
 export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
@@ -1259,6 +1277,7 @@ export interface AsoEbiTarget {
   id: string;
   name: string;
   date: string | null;
+  occasion?: Occasion | '';
 }
 
 export interface AsoEbiOption {

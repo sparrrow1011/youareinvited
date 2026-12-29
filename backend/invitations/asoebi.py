@@ -100,12 +100,18 @@ def _image_url(option: AsoEbiOption, request=None) -> str | None:
 
 def _target_payload(aso: AsoEbi) -> dict:
     if aso.celebration_id:
-        dates = [d for d in aso.celebration.events.values_list('date', flat=True) if d]
+        events = list(aso.celebration.events.values_list('date', 'occasion'))
+        dates = [d for d, _ in events if d]
+        kinds = {o for _, o in events}
         return {
             'type': 'celebration', 'id': str(aso.celebration_id), 'name': aso.celebration.name,
             'date': min(dates) if dates else None,
+            'occasion': 'remembrance' if 'remembrance' in kinds else '',
         }
-    return {'type': 'event', 'id': str(aso.event_id), 'name': aso.event.name, 'date': aso.event.date}
+    return {
+        'type': 'event', 'id': str(aso.event_id), 'name': aso.event.name, 'date': aso.event.date,
+        'occasion': aso.event.occasion,
+    }
 
 
 # Serializers -----------------------------------------------------------------

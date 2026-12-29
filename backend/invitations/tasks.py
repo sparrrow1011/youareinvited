@@ -22,7 +22,6 @@ from .plans import shows_watermark
 logger = logging.getLogger(__name__)
 
 IMAGE_BATCH_SIZE = 25
-DEFAULT_WHATSAPP_TEMPLATE = "{name} invited you! 🎉\nView your invitation: {link}"
 
 
 def uses_job_queue() -> bool:
@@ -167,12 +166,9 @@ def refresh_event_cards(*, event_id: str) -> dict:
 
 
 def build_whatsapp_message(template: str, invitation) -> str:
-    message = (template or '').strip() or DEFAULT_WHATSAPP_TEMPLATE
-    return (
-        message
-        .replace('{name}', invitation.name)
-        .replace('{link}', invitation.get_invitation_url())
-    )
+    from .invite_message import render
+
+    return render(template, invitation)
 
 
 @task()

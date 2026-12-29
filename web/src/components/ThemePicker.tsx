@@ -19,6 +19,8 @@ interface Props {
   themeHeroImage?: string | null;
   themeSecondaryImage?: string | null;
   hasTemplate?: boolean;
+  /** The event's occasion: matching templates are listed first. */
+  occasion?: string;
 }
 
 const NONE_THEME = {
@@ -26,7 +28,7 @@ const NONE_THEME = {
   name: 'No Theme',
   description: 'Keep the invite page minimal and let your uploaded artwork or plain layout carry the moment.',
   accentColor: '#ECEEF1',
-  extraFields: [] as { key: string; label: string; placeholder?: string }[],
+  extraFields: [] as { key: string; label: string; placeholder?: string; multiline?: boolean; hint?: string }[],
 };
 
 export default function ThemePicker({
@@ -43,6 +45,7 @@ export default function ThemePicker({
   themeHeroImage,
   themeSecondaryImage,
   hasTemplate = false,
+  occasion = '',
 }: Props) {
   const [draftTheme, setDraftTheme] = useState(selectedTheme);
   const [draftThemeData, setDraftThemeData] = useState<Record<string, unknown>>(themeData);
@@ -59,7 +62,11 @@ export default function ThemePicker({
   const previewEventName = eventName?.trim() || 'Aurelia at Thirty';
   const previewEventDate = eventDate || '2026-10-24';
 
-  const themeOptions = useMemo(() => [NONE_THEME, ...THEMES], []);
+  const themeOptions = useMemo(() => {
+    const matching = THEMES.filter((theme) => occasion && theme.occasions.includes(occasion));
+    const others = THEMES.filter((theme) => !matching.includes(theme));
+    return [NONE_THEME, ...matching, ...others];
+  }, [occasion]);
 
   const handleThemeSelect = (themeId: string) => {
     setDraftTheme(themeId);
@@ -263,13 +270,24 @@ export default function ThemePicker({
                       <label className="mb-2 block text-xs font-label font-bold uppercase tracking-widest text-on-surface-variant">
                         {field.label}
                       </label>
-                      <input
-                        type="text"
-                        value={String(draftThemeData[field.key] ?? '')}
-                        onChange={(event) => handleFieldChange(field.key, event.target.value)}
-                        placeholder={field.placeholder}
-                        className="h-12 w-full rounded-2xl border border-outline-variant/20 bg-surface-container-lowest px-4 text-sm text-on-surface outline-none transition-all placeholder:text-on-surface-variant/45 focus:ring-2 focus:ring-brand/20"
-                      />
+                      {field.multiline ? (
+                        <textarea
+                          value={String(draftThemeData[field.key] ?? '')}
+                          onChange={(event) => handleFieldChange(field.key, event.target.value)}
+                          placeholder={field.placeholder}
+                          rows={4}
+                          className="w-full rounded-2xl border border-outline-variant/20 bg-surface-container-lowest px-4 py-3 text-sm text-on-surface outline-none transition-all placeholder:text-on-surface-variant/45 focus:ring-2 focus:ring-brand/20"
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          value={String(draftThemeData[field.key] ?? '')}
+                          onChange={(event) => handleFieldChange(field.key, event.target.value)}
+                          placeholder={field.placeholder}
+                          className="h-12 w-full rounded-2xl border border-outline-variant/20 bg-surface-container-lowest px-4 text-sm text-on-surface outline-none transition-all placeholder:text-on-surface-variant/45 focus:ring-2 focus:ring-brand/20"
+                        />
+                      )}
+                      {field.hint && <p className="mt-1.5 text-xs text-on-surface-variant">{field.hint}</p>}
                     </div>
                   ))}
                 </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { eventService, authService, celebrationService, AuthUser } from '@/lib/api';
+import { eventService, authService, celebrationService, AuthUser, OCCASIONS, type Occasion } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 import Wordmark from '@/components/bidden/Wordmark';
 
@@ -14,12 +14,22 @@ const Aurora = () => (
   </div>
 );
 
+const NAME_PLACEHOLDER: Partial<Record<Occasion | '', string>> = {
+  trad: 'Adaeze & Tunde',
+  birthday: "Tolu's 30th",
+  owambe: "Mama Ronke's 60th",
+  naming: 'Baby Adewale',
+  thanksgiving: 'The Okonkwo Family Thanksgiving',
+  remembrance: 'Chief (Mrs) Abosede Adeleke',
+};
+
 export default function NewEventPage() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
   const [description, setDescription] = useState('');
+  const [occasion, setOccasion] = useState<Occasion | ''>('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // Opened from a celebration page (?celebration=<id>): the new event joins that celebration.
@@ -40,7 +50,7 @@ export default function NewEventPage() {
     setError('');
     setLoading(true);
     try {
-      const event = await eventService.create({ name, date, description });
+      const event = await eventService.create({ name, date, description, ...(occasion ? { occasion } : {}) });
       if (celebration) {
         await celebrationService.addEvent(celebration.id, event.id);
         router.push(`/celebrations/${celebration.id}`);
@@ -81,6 +91,33 @@ export default function NewEventPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <fieldset>
+                <legend className="text-xs font-label font-semibold text-on-surface-variant uppercase tracking-wider mb-2 block">
+                  What are you celebrating?
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {OCCASIONS.map((item) => {
+                    const chosen = occasion === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setOccasion(chosen ? '' : item.id)}
+                        aria-pressed={chosen}
+                        className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-xs font-semibold transition-all ${chosen ? 'border-brand bg-brand text-white' : 'border-outline-variant/30 bg-surface-container text-on-lp-background hover:border-brand/40'}`}
+                      >
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs text-on-surface-variant">
+                  {occasion && occasion !== 'other'
+                    ? 'We’ll start you with a matching invitation design and message. You can change both later.'
+                    : 'Optional. Picks a matching invitation design and message for you.'}
+                </p>
+              </fieldset>
               <div>
                 <label htmlFor="new-event-name" className="text-xs font-label font-semibold text-on-surface-variant uppercase tracking-wider mb-2 block">
                   Event Name
@@ -95,7 +132,7 @@ export default function NewEventPage() {
                   required
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? 'new-event-error' : undefined}
-                  placeholder="Sarah & James Wedding"
+                  placeholder={NAME_PLACEHOLDER[occasion] ?? "Sarah & James Wedding"}
                   className="w-full h-11 rounded-2xl bg-surface-container border border-outline-variant/30 px-4 text-sm text-on-lp-background placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand/40 transition-all"
                 />
               </div>

@@ -35,6 +35,7 @@ from .serializers import (
     EventSerializer,
     SetSecurityPinSerializer,
 )
+from . import invite_message, occasions
 from . import tasks as jobs
 from . import billing
 from . import messaging
@@ -76,20 +77,11 @@ def _hour_label(hour: int) -> str:
 
 def _generate_whatsapp_link(invitation: Invitation, event: Event) -> str:
     """Generate a WhatsApp share link for a guest invitation."""
-    invitation_url = invitation.get_invitation_url()
-
-    # Use event's WhatsApp message template if available, otherwise use default
-    message_template = event.whatsapp_message_template.strip() if event.whatsapp_message_template else ''
-    if not message_template:
-        # Use placeholder template consistent with custom templates
-        message_template = "{name} invited you! 🎉\nView your invitation: {link}"
-
-    # Replace placeholders with actual values
-    message_template = message_template.replace('{name}', invitation.name)
-    message_template = message_template.replace('{link}', invitation_url)
+    # The event's message, or the default one
+    message = invite_message.render(event.whatsapp_message_template, invitation)
 
     # Encode message for URL
-    encoded_message = quote(message_template)
+    encoded_message = quote(message)
 
     # Return wa.me link with phone number if available
     if invitation.phone_number:
@@ -903,9 +895,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         )
 
         # Prepare message template
-        message_template = event.whatsapp_message_template.strip() if event.whatsapp_message_template else ''
-        if not message_template:
-            message_template = "{name} invited you! 🎉\nView your invitation: {link}"
+        message_template = (event.whatsapp_message_template or '').strip() or invite_message.DEFAULT_WHATSAPP_TEMPLATE
 
         # Track results
         now = timezone.now()
@@ -967,8 +957,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             with transaction.atomic():
                 for invitation in invitations:
                     # Prepare personalized message
-                    personalized_message = message_template.replace('{name}', invitation.name)
-                    personalized_message = personalized_message.replace('{link}', invitation.get_invitation_url())
+                    personalized_message = invite_message.render(message_template, invitation)
 
                     # Encode for wa.me/
                     encoded_message = quote(personalized_message)
@@ -1014,16 +1003,21 @@ class EventViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         profile = getattr(self.request.user, 'profile', None)
         default_template = getattr(profile, 'default_whatsapp_message_template', '').strip() if profile else ''
-        whatsapp_template = serializer.validated_data.get('whatsapp_message_template', '').strip()
+        data = serializer.validated_data
+        extra = {'owner': self.request.user}
 
-        if not whatsapp_template and default_template:
-            serializer.save(
-                owner=self.request.user,
-                whatsapp_message_template=default_template,
-            )
-            return
+        # The occasion picks the starting template and wording; anything the
+        # host chose themselves (here or as their account default) wins.
+        occasion = occasions.defaults_for(data.get('occasion', ''))
+        if occasion and not data.get('theme'):
+            extra['theme'] = occasion.theme
+        if not data.get('whatsapp_message_template', '').strip():
+            if default_template:
+                extra['whatsapp_message_template'] = default_template
+            elif occasion:
+                extra['whatsapp_message_template'] = occasion.message
 
-        serializer.save(owner=self.request.user)
+        serializer.save(**extra)
 
     def get_permissions(self):
         if self.action in (

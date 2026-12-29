@@ -671,7 +671,13 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
 
 def _open_gift_page(celebration) -> dict | None:
     page = GiftPage.objects.filter(celebration=celebration, is_open=True).first()
-    return {'id': str(page.id), 'title': page.title} if page else None
+    if not page:
+        return None
+    return {
+        'id': str(page.id),
+        'title': page.title,
+        'remembrance': celebration.events.filter(occasion='remembrance').exists(),
+    }
 
 
 @api_view(['GET'])

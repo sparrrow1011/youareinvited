@@ -8,6 +8,8 @@ from django.conf import settings
 from django.core.files import File
 from django.utils.text import slugify
 from django.utils import timezone
+
+from .occasions import Occasion
 from PIL import Image, ImageDraw, ImageFont
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
@@ -228,6 +230,9 @@ class Event(models.Model):
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
     hashtag = models.CharField(max_length=60, blank=True, default='')
+    # What kind of event (wedding, naming, remembrance…). Picks the starting
+    # template and invite wording; blank for events made before it existed.
+    occasion = models.CharField(max_length=20, choices=Occasion.choices, blank=True, default='')
     # Optional event home checklist steps the host chose to skip (see checklist.py).
     checklist_skipped = models.JSONField(default=list, blank=True)
     # NDPA: the host confirmed they may share their guests' details with us

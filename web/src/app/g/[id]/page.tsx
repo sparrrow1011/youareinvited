@@ -91,6 +91,7 @@ export default function GiveGiftPage() {
   const fee = online ? asoEbiFee(amountKobo, page.fee_percent, page.fee_flat_kobo) : 0;
   const choosing = page.accepts_cash || item !== null;
   const hostName = page.host_name || 'the hosts';
+  const remembrance = page.target.occasion === 'remembrance';
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,7 +195,7 @@ export default function GiveGiftPage() {
             {choosing && (
               <section className={`${cardClass} p-5 sm:p-6`} aria-labelledby="your-gift">
                 <h2 id="your-gift" className="font-headline text-xl">
-                  {item ? `Your gift towards ${item.name}` : 'Your gift'}
+                  {item ? `Your gift towards ${item.name}` : remembrance ? 'Your contribution' : 'Your gift'}
                 </h2>
                 {item && page.accepts_cash && (
                   <button type="button" onClick={() => choose(null)} className="mt-1 text-xs font-semibold text-brand">
@@ -234,7 +235,7 @@ export default function GiveGiftPage() {
                   </label>
                   <label className="block text-sm">
                     <span className={labelClass}>Message (optional)</span>
-                    <textarea value={giver.message} onChange={(e) => setGiver({ ...giver, message: e.target.value })} maxLength={1000} rows={3} placeholder="Wishing you a lifetime of love…" className={inputClass} />
+                    <textarea value={giver.message} onChange={(e) => setGiver({ ...giver, message: e.target.value })} maxLength={1000} rows={3} placeholder={remembrance ? 'With deepest sympathy…' : 'Wishing you a lifetime of love…'} className={inputClass} />
                   </label>
                   <label className="block text-sm">
                     <span className={labelClass}>Phone (optional, so they can thank you)</span>
@@ -272,7 +273,7 @@ export default function GiveGiftPage() {
 
                 {fee > 0 && (
                   <dl className="mt-5 space-y-1 border-t border-outline-variant/20 pt-4 text-sm">
-                    <div className="flex justify-between"><dt className="text-on-surface-variant">Gift</dt><dd>{formatNaira(amountKobo)}</dd></div>
+                    <div className="flex justify-between"><dt className="text-on-surface-variant">{remembrance ? 'Contribution' : 'Gift'}</dt><dd>{formatNaira(amountKobo)}</dd></div>
                     <div className="flex justify-between"><dt className="text-on-surface-variant">Payment fee</dt><dd>{formatNaira(fee)}</dd></div>
                     <div className="flex justify-between text-base font-semibold"><dt>Total</dt><dd>{formatNaira(amountKobo + fee)}</dd></div>
                   </dl>

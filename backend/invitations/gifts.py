@@ -61,6 +61,14 @@ class GiftProblem(Exception):
 # Rules -----------------------------------------------------------------------
 
 
+def is_remembrance(target: dict) -> bool:
+    """A celebration of life: guests 'support the family' rather than give gifts."""
+    if target.get('event') is not None:
+        return target['event'].occasion == 'remembrance'
+    celebration = target.get('celebration')
+    return bool(celebration and celebration.events.filter(occasion='remembrance').exists())
+
+
 def can_manage(page: GiftPage, user) -> bool:
     if page.celebration_id:
         return access.can_manage_celebration(page.celebration, user)
@@ -455,6 +463,8 @@ class GiftPageViewSet(viewsets.GenericViewSet):
         serializer = GiftPageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.validated_data.pop('online_payments', None)
+        if 'title' not in request.data and is_remembrance(target):
+            serializer.validated_data['title'] = 'Support the family'
         page = serializer.save(created_by=request.user, **target)
         return Response(page_payload(page, request.user, request), status=status.HTTP_201_CREATED)
 
