@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
 from django.db.utils import OperationalError, ProgrammingError
-from .models import Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
+from .models import AsoEbiOrder, Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
 from .serializers import (
     InvitationSerializer,
     InvitationCreateSerializer,
@@ -1052,6 +1052,15 @@ class EventViewSet(viewsets.ModelViewSet):
             if storage_error is not None:
                 return storage_error
         return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        event = self.get_object()
+        if AsoEbiOrder.objects.filter(aso_ebi__event=event).exists():
+            return Response({
+                'detail': 'This event has aso-ebi orders, so it can\'t be deleted. Close the aso-ebi instead.',
+                'code': 'has_aso_ebi_orders',
+            }, status=status.HTTP_409_CONFLICT)
+        return super().destroy(request, *args, **kwargs)
 
     @action(detail=True, methods=['get'], permission_classes=[], authentication_classes=[])
     def public_info(self, request, pk=None):

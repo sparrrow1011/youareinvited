@@ -10,11 +10,14 @@ const HOME_PAGE_FILE = '/loopwell.html';
 // /join/ shows what a team invite is for before sign-in; accepting needs an account.
 // /invitation/ is the old guest link; it redirects to /invite/.
 // /c/ is a celebration guest's own page (all their events in one link).
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/'];
+// /a/ is an aso-ebi order page anyone with the link can use; /o/ is a buyer's own order.
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
   /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
+  /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
+  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {

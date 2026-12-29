@@ -1055,3 +1055,172 @@ class CheckIn(models.Model):
 
     def __str__(self):
         return f"{self.invitation.name}: {self.count} at {self.gate_name or 'the gate'}"
+
+
+# ── Aso-ebi (roadmap 2.2) ─────────────────────────────────────
+
+
+def aso_ebi_option_image_path(instance, filename):
+    ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'jpg'
+    owner = instance.aso_ebi.owner
+    return f"{_safe_username(owner)}/aso-ebi/{instance.aso_ebi_id}/{instance.id}.{ext}"
+
+
+class PayoutAccount(models.Model):
+    """The bank account a host is paid into when guests pay in the app.
+    Paystack checks the account name and holds it as a subaccount, so money
+    for the host goes straight to their bank (bidden never holds it)."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='payout_account')
+    bank_code = models.CharField(max_length=16)
+    bank_name = models.CharField(max_length=100)
+    account_number = models.CharField(max_length=10)
+    account_name = models.CharField(max_length=150, help_text='Name Paystack returned for this account.')
+    subaccount_code = models.CharField(max_length=40, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.account_name} · {self.bank_name} ····{self.account_number[-4:]}"
+
+    @property
+    def is_ready(self) -> bool:
+        return bool(self.subaccount_code)
+
+
+class AsoEbi(models.Model):
+    """Coordinated fabric for a celebration or a single event. A celebration
+    can have several (for example one per family)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)  # public link
+    celebration = models.ForeignKey(
+        Celebration, null=True, blank=True, on_delete=models.CASCADE, related_name='aso_ebis',
+    )
+    event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name='aso_ebis')
+    title = models.CharField(max_length=120, default='Aso-ebi')
+    description = models.TextField(blank=True, default='')
+    order_deadline = models.DateField(null=True, blank=True)
+    collection_note = models.CharField(
+        max_length=300, blank=True, default='', help_text='Where and when buyers collect their fabric.',
+    )
+    # Shown to buyers who pay by bank transfer.
+    bank_name = models.CharField(max_length=100, blank=True, default='')
+    account_number = models.CharField(max_length=10, blank=True, default='')
+    account_name = models.CharField(max_length=150, blank=True, default='')
+    is_open = models.BooleanField(default=True, help_text='Closed aso-ebi takes no new orders.')
+    online_payments = models.BooleanField(default=False, help_text='Buyers can pay in the app (Paystack).')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(celebration__isnull=False, event__isnull=True)
+                    | models.Q(celebration__isnull=True, event__isnull=False)
+                ),
+                name='aso_ebi_for_celebration_or_event',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.title} · {self.target.name}"
+
+    @property
+    def target(self):
+        return self.celebration or self.event
+
+    @property
+    def owner(self):
+        return self.target.owner
+
+
+class AsoEbiOption(models.Model):
+    """Something buyers can order, e.g. "Fabric, 6 yards" or "Gele"."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    aso_ebi = models.ForeignKey(AsoEbi, on_delete=models.CASCADE, related_name='options')
+    name = models.CharField(max_length=100)
+    colour = models.CharField(max_length=60, blank=True, default='')
+    description = models.CharField(max_length=300, blank=True, default='')
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    quantity_available = models.PositiveIntegerField(
+        null=True, blank=True, help_text='Leave empty for no limit.',
+    )
+    image = models.ImageField(upload_to=aso_ebi_option_image_path, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.aso_ebi.title})"
+
+
+class AsoEbiOrder(models.Model):
+    """One buyer's order. The id is the buyer's private link to it."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting for payment'
+        PAID = 'paid', 'Paid'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    class Method(models.TextChoices):
+        TRANSFER = 'transfer', 'Bank transfer'
+        CASH = 'cash', 'Cash'
+        ONLINE = 'online', 'Paid in the app'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    aso_ebi = models.ForeignKey(AsoEbi, on_delete=models.PROTECT, related_name='orders')
+    buyer_name = models.CharField(max_length=120)
+    buyer_phone = models.CharField(max_length=20, blank=True, default='')
+    buyer_email = models.EmailField(blank=True, default='')
+    note = models.CharField(max_length=300, blank=True, default='', help_text='Sizes, who it is for, etc.')
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=12, choices=Method.choices, blank=True, default='')
+    subtotal_kobo = models.PositiveIntegerField()
+    # Added on top for in-app payments only; the host receives the subtotal.
+    fee_kobo = models.PositiveIntegerField(default=0)
+    # The buyer said they sent a bank transfer; the host still confirms it.
+    transfer_claimed_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    marked_paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    collected_at = models.DateTimeField(null=True, blank=True)
+    paystack_reference = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    paystack_transaction_id = models.CharField(max_length=32, blank=True, default='')
+    channel = models.CharField(max_length=32, blank=True, default='')
+    added_by_host = models.BooleanField(default=False)
+    # The buyer agreed to share their details with the host (NDPA).
+    consent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['aso_ebi', 'status'])]
+
+    def __str__(self):
+        return f"{self.buyer_name} · {self.aso_ebi.title} · {self.get_status_display()}"
+
+    @property
+    def total_kobo(self) -> int:
+        return self.subtotal_kobo + self.fee_kobo
+
+
+class AsoEbiOrderItem(models.Model):
+    order = models.ForeignKey(AsoEbiOrder, on_delete=models.CASCADE, related_name='items')
+    option = models.ForeignKey(AsoEbiOption, on_delete=models.PROTECT, related_name='order_items')
+    # Copied when ordering, so later price or name changes don't alter the order.
+    option_name = models.CharField(max_length=100)
+    unit_price_kobo = models.PositiveIntegerField()
+    quantity = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return f"{self.quantity} × {self.option_name}"

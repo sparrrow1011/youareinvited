@@ -28,7 +28,7 @@ from . import access, privacy
 from . import tasks as jobs
 from .members import InviteSerializer, MAX_PENDING_INVITES, _display_name
 from .models import (
-    MAX_PARTY_SIZE, MEMBER_ROLE_CHOICES, Celebration, CelebrationGuest, CelebrationMember,
+    MAX_PARTY_SIZE, MEMBER_ROLE_CHOICES, AsoEbiOrder, Celebration, CelebrationGuest, CelebrationMember,
     Event, EventInvite, EventRole, Invitation,
 )
 from .phones import InvalidPhoneNumber, digits_only, normalize_phone
@@ -367,6 +367,11 @@ class CelebrationViewSet(viewsets.GenericViewSet):
         celebration = self._get(pk, owner=True)
         if isinstance(celebration, Response):
             return celebration
+        if AsoEbiOrder.objects.filter(aso_ebi__celebration=celebration).exists():
+            return _error(
+                'This celebration has aso-ebi orders, so it can\'t be deleted. Close the aso-ebi instead.',
+                'has_aso_ebi_orders', status.HTTP_409_CONFLICT,
+            )
         celebration.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -649,6 +654,10 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
             'details_removed_at': guest.details_removed_at,
         },
         'events': events,
+        'aso_ebis': [
+            {'id': str(aso.id), 'title': aso.title}
+            for aso in celebration.aso_ebis.filter(is_open=True)
+        ],
     }
 
 
