@@ -41,7 +41,12 @@ const addSecurityHeaders = (res: NextResponse): NextResponse => {
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const jwt = req.cookies.get('access_token')?.value;
-  const hasExpiredJwt = !!jwt && isExpiredJwt(jwt);
+  const refreshJwt = req.cookies.get('refresh_token')?.value;
+  // The 1-hour access token may have run out while the 14-day refresh token is
+  // still good: the page loads and api.ts renews the access token quietly.
+  const canRenew = !!refreshJwt && !isExpiredJwt(refreshJwt);
+  const signedIn = (!!jwt && !isExpiredJwt(jwt)) || canRenew;
+  const hasExpiredJwt = !signedIn && (!!jwt || !!refreshJwt);
 
   const buildExpiredSessionRedirect = (): NextResponse => {
     const loginUrl = new URL('/login', req.url);
@@ -49,13 +54,14 @@ export function middleware(req: NextRequest) {
     loginUrl.searchParams.set('next', `${pathname}${search}`);
     const res = NextResponse.redirect(loginUrl);
     res.cookies.delete('access_token');
+    res.cookies.delete('refresh_token');
     return addSecurityHeaders(res);
   };
 
   // Homepage: signed-in users go to their dashboard; everyone else gets the
   // bidden landing page (static file in public/, see public/loopwell.html).
   if (pathname === '/') {
-    if (jwt && !hasExpiredJwt) {
+    if (signedIn) {
       return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
     }
     const res = NextResponse.rewrite(new URL(`${HOME_PAGE_FILE}${search}`, req.url));
@@ -92,7 +98,7 @@ export function middleware(req: NextRequest) {
       return buildExpiredSessionRedirect();
     }
 
-    if (!jwt) {
+    if (!signedIn) {
       const loginUrl = new URL('/login', req.url);
       loginUrl.searchParams.set('next', `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);

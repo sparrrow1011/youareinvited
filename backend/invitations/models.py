@@ -88,6 +88,8 @@ class UserProfile(models.Model):
     )
     planner_until = models.DateTimeField(null=True, blank=True)
     planner_reminded_at = models.DateTimeField(null=True, blank=True)
+    # Bumped by "sign out everywhere" and password changes; tokens carry it as `sv`.
+    session_version = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

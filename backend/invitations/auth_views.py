@@ -24,6 +24,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from .account_serializers import AccountDeletionSerializer, AccountSettingsUpdateSerializer
 from .models import Event, Invitation
 from .serializers import EventSerializer, InvitationSerializer
+from .sessions import client_from, end_all_sessions, issue_tokens
 
 
 def _brand_logo_url(profile):
@@ -168,12 +169,7 @@ def register(request):
     except Exception:
         logger.exception('Failed to send verification email to user %s', user.id)
 
-    refresh = RefreshToken.for_user(user)
-
-    return Response({
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-    }, status=status.HTTP_201_CREATED)
+    return Response(issue_tokens(user, client_from(request)), status=status.HTTP_201_CREATED)
 
 
 @api_view(['POST'])
@@ -189,22 +185,22 @@ def login(request):
             status=status.HTTP_401_UNAUTHORIZED
         )
 
-    refresh = RefreshToken.for_user(user)
-    return Response({
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-        'is_staff': user.is_staff,
-    })
+    return Response({**issue_tokens(user, client_from(request)), 'is_staff': user.is_staff})
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def logout(request):
+    """Ends this device's session ({refresh}), or every session ({everywhere: true})."""
+    if str(request.data.get('everywhere', '')).lower() in ('true', '1'):
+        end_all_sessions(request.user)
+        return Response({'detail': 'Signed out on every device.'})
     try:
         refresh_token = request.data.get('refresh')
         if refresh_token:
             token = RefreshToken(refresh_token)
-            token.blacklist()
+            if str(token.get('user_id')) == str(request.user.pk):
+                token.blacklist()
     except TokenError:
         # Token invalid or already blacklisted — treat as already logged out
         pass
@@ -242,7 +238,12 @@ def account_settings(request):
     )
     serializer.is_valid(raise_exception=True)
     serializer.save()
-    return Response(_settings_payload(request.user))
+    payload = _settings_payload(request.user)
+    if request.data.get('new_password'):
+        # A new password signs out every other device. This one gets fresh tokens.
+        end_all_sessions(request.user)
+        payload['tokens'] = issue_tokens(request.user, client_from(request))
+    return Response(payload)
 
 
 @api_view(['GET'])
@@ -333,11 +334,7 @@ def verify_email(request):
     else:
         logger.warning('verify_email: no profile found for user %s, email_verified not set', user.id)
 
-    refresh = RefreshToken.for_user(user)
-    return Response({
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-    })
+    return Response(issue_tokens(user, client_from(request)))
 
 
 @api_view(['POST'])
@@ -389,8 +386,4 @@ def google_auth(request):
         profile.terms_accepted_at = timezone.now()
         profile.save(update_fields=['email_verified', 'terms_accepted_at'])
 
-    refresh = RefreshToken.for_user(user)
-    return Response({
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-    })
+    return Response(issue_tokens(user, client_from(request)))

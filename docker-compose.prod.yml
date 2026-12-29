@@ -109,7 +109,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: sh -c "while true; do python manage.py send_due_reminders; sleep 300; done"
+    # Every 5 minutes: due reminders, then clear expired sign-in tokens (one quick delete).
+    command: sh -c "while true; do python manage.py send_due_reminders; python manage.py flushexpiredtokens; sleep 300; done"
     restart: unless-stopped
 
   # Frontend runs on Vercel — not deployed to this Droplet.

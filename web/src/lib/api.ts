@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getToken, setToken, clearToken } from './auth';
+import { getToken, getRefreshToken, setTokens, clearToken, type SessionTokens } from './auth';
 import { isExpiredJwt } from './jwt';
 import { readSignupSource, clearSignupSource } from './signupSource';
 
@@ -96,7 +96,7 @@ export const api = axios.create({
   },
 });
 
-const AUTH_FREE_PATHS = ['/auth/login/', '/auth/register/', '/auth/refresh/'];
+const AUTH_FREE_PATHS = ['/auth/login/', '/auth/register/', '/auth/refresh/', '/auth/google/', '/auth/verify-email/'];
 let hasRedirectedForExpiredSession = false;
 
 const isAuthFreePath = (url?: string): boolean => {
@@ -121,14 +121,65 @@ const redirectToSessionExpiredLogin = (): void => {
   window.location.href = `/login?reason=session-expired&next=${next}`;
 };
 
+// Quiet renewal. When the 1-hour access token is close to running out, the
+// refresh token is swapped for a new pair before the request goes out. One swap
+// runs at a time, across every open tab: refresh tokens change on each use, so
+// two tabs spending the same one would sign the second tab out.
+const EXPIRY_MARGIN_MS = 30_000;
+const REFRESH_LOCK = 'bidden-session-refresh';
+let refreshInFlight: Promise<string | null> | null = null;
+
+const freshAccess = (): string | null => {
+  const access = getToken();
+  return access && !isExpiredJwt(access, Date.now() + EXPIRY_MARGIN_MS) ? access : null;
+};
+
+const swapRefreshToken = async (): Promise<string | null> => {
+  // Another tab may have renewed while this one waited for the lock.
+  const renewed = freshAccess();
+  if (renewed) return renewed;
+
+  const refresh = getRefreshToken();
+  if (!refresh || isExpiredJwt(refresh)) return null;
+  try {
+    const response = await axios.post<SessionTokens>(`${API_BASE_URL}/auth/refresh/`, { refresh });
+    setTokens(response.data);
+    return response.data.access;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response && [400, 401].includes(error.response.status)) {
+      clearToken();  // ended, used elsewhere, or the account is gone
+    }
+    return null;  // offline or a server error: keep the tokens and let the call fail
+  }
+};
+
+export const refreshSession = (): Promise<string | null> => {
+  if (!refreshInFlight) {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    // locks.request resolves with the callback's settled value; TypeScript's DOM types nest the promise.
+    const run = locks
+      ? (locks.request(REFRESH_LOCK, swapRefreshToken) as unknown as Promise<string | null>)
+      : swapRefreshToken();
+    refreshInFlight = run.finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+};
+
+/** A usable access token, renewed first if needed; null when signed out. */
+export const getFreshToken = async (): Promise<string | null> => freshAccess() ?? refreshSession();
+
+const hadSession = (): boolean => !!(getToken() || getRefreshToken());
+
 // Attach JWT to every request
-api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (!token || isAuthFreePath(config.url)) {
+api.interceptors.request.use(async (config) => {
+  if (isAuthFreePath(config.url) || !hadSession()) {
     return config;
   }
 
-  if (isExpiredJwt(token)) {
+  const token = await getFreshToken();
+  if (!token) {
     clearToken();
     if (onGuestPage()) return config;  // carry on signed out
     redirectToSessionExpiredLogin();
@@ -141,11 +192,19 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (
-      error.response?.status === 401 &&
-      !isAuthFreePath(error.config?.url)
-    ) {
+  async (error) => {
+    const config = error.config as (typeof error.config & { _renewed?: boolean }) | undefined;
+    if (error.response?.status === 401 && config && !isAuthFreePath(config.url)) {
+      // The access token was refused early (a password change elsewhere, a clock
+      // that runs fast). Renew once and retry; if that fails the session is over.
+      if (!config._renewed && getRefreshToken()) {
+        config._renewed = true;
+        const token = await refreshSession();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+          return api.request(config);
+        }
+      }
       clearToken();
       redirectToSessionExpiredLogin();
     }
@@ -200,20 +259,30 @@ export const authService = {
     // Tells us when a host signed up from a guest page (see signupSource.ts).
     const source = readSignupSource();
     const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...source });
-    setToken(response.data.access);
+    setTokens(response.data);
     clearSignupSource();
   },
 
   login: async (email: string, password: string): Promise<void> => {
     const response = await api.post<AuthTokens>('/auth/login/', { email, password });
-    setToken(response.data.access);
+    setTokens(response.data);
   },
 
   logout: async (): Promise<void> => {
     try {
-      await api.post('/auth/logout/');
+      // Retires this browser's refresh token so it can't be used again.
+      await api.post('/auth/logout/', { refresh: getRefreshToken() });
     } catch {
       // ignore errors on logout
+    } finally {
+      clearToken();
+    }
+  },
+
+  /** Ends every session on every device, this browser included. */
+  logoutEverywhere: async (): Promise<void> => {
+    try {
+      await api.post('/auth/logout/', { everywhere: true });
     } finally {
       clearToken();
     }
@@ -231,12 +300,15 @@ export const authService = {
 
   updateSettings: async (data: AccountSettingsUpdate | FormData): Promise<AccountSettings> => {
     const isMultipart = typeof FormData !== 'undefined' && data instanceof FormData;
-    const response = await api.patch<AccountSettings>(
+    const response = await api.patch<AccountSettings & { tokens?: AuthTokens }>(
       '/auth/settings/',
       data,
       isMultipart ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
     );
-    return response.data;
+    // A new password signs out every other device; this one gets fresh tokens.
+    const { tokens, ...settings } = response.data;
+    if (tokens) setTokens(tokens);
+    return settings;
   },
 
   exportData: async (): Promise<Blob> => {
@@ -254,7 +326,7 @@ export const authService = {
 
   google: async (idToken: string): Promise<void> => {
     const response = await api.post<AuthTokens>('/auth/google/', { id_token: idToken });
-    setToken(response.data.access);
+    setTokens(response.data);
   },
 
   resendVerification: async (): Promise<void> => {
