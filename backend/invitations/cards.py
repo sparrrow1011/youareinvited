@@ -1,0 +1,429 @@
+"""
+Invitation cards drawn to match the event's template (roadmap 2.5).
+
+One card layout, styled per template: colours, fonts, a motif and the
+template's own wording. The same card is used for the WhatsApp image and
+for printing, so it is drawn at print size (A5 proportions) and scaled
+down for sharing.
+
+Fonts ship with the app (invitations/fonts, SIL Open Font License) because
+the server image has no system fonts.
+"""
+
+from __future__ import annotations
+
+import random
+import unicodedata
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+FONT_DIR = Path(__file__).resolve().parent / 'fonts'
+
+# A5 proportions (148 x 210 mm). 1240 px wide is about 210 dpi on A5.
+CARD_WIDTH = 1240
+CARD_HEIGHT = 1754
+SHARE_WIDTH = 800  # WhatsApp / download image
+
+
+@dataclass(frozen=True)
+class Style:
+    bg: str
+    ink: str
+    accent: str
+    muted: str
+    line: str
+    display: str = 'Newsreader.ttf'
+    display_weight: int = 400
+    label: str = 'JosefinSans.ttf'
+    kicker: str = "You're invited"
+    guest_label: str = 'Admit'
+    motif: str = 'frame'
+    extra: dict = field(default_factory=dict)
+
+
+STYLES: dict[str, Style] = {
+    # No template chosen: bidden's own colours.
+    '': Style(bg='#F4F1EA', ink='#22201C', accent='#1F6F66', muted='#6E6A62', line='#CFC8BA'),
+    'wedding': Style(
+        bg='#F6EFE4', ink='#211D18', accent='#8E7347', muted='#6F6457', line='#D8C7A8',
+        kicker='Together with their families', guest_label='Kindly reserved for', motif='frame',
+    ),
+    'birthday': Style(
+        bg='#14120F', ink='#F8F2E8', accent='#E6BF68', muted='#BCAE98', line='#5A4A2E',
+        kicker='Birthday celebration', guest_label='Special guest', motif='sparkle',
+    ),
+    'trad': Style(
+        bg='#F6EEDF', ink='#2A1C14', accent='#B8432B', muted='#7A6450', line='#C9963A',
+        kicker='Traditional engagement', guest_label='You are welcome', motif='stripes',
+        extra={'green': '#1E4A38', 'gold': '#C9963A'},
+    ),
+    'owambe': Style(
+        bg='#24062F', ink='#FFF6E5', accent='#F4C430', muted='#D9B8DD', line='#7B3D80',
+        display='NotoSerif.ttf', display_weight=800, kicker="It's an owambe",
+        guest_label='Special guest', motif='confetti', extra={'magenta': '#E0218A'},
+    ),
+    'naming': Style(
+        bg='#EAF3F8', ink='#28343C', accent='#5B88A8', muted='#6C7C86', line='#C9DCE7',
+        kicker='Naming ceremony', guest_label='Welcome', motif='soft',
+        extra={'sage': '#7F9C86', 'blush': '#F3DCD4'},
+    ),
+    'thanksgiving': Style(
+        bg='#FAF6EE', ink='#1C2232', accent='#17284A', muted='#6A6F7C', line='#B8913E',
+        display='NotoSerif.ttf', kicker='Thanksgiving service', guest_label='Reserved for', motif='double',
+    ),
+    'remembrance': Style(
+        bg='#F2F0EC', ink='#2E2F33', accent='#8C7FA6', muted='#76757C', line='#DCD6E6',
+        kicker='Celebrating the life of', guest_label='With gratitude for your presence', motif='frame',
+    ),
+}
+
+
+def style_for(theme: str) -> Style:
+    return STYLES.get(theme or '', STYLES[''])
+
+
+# ── fonts and text ────────────────────────────────────────────────────────
+
+
+@lru_cache(maxsize=128)
+def font(name: str, size: int, weight: int = 400) -> ImageFont.FreeTypeFont:
+    """A bundled variable font at one size and weight."""
+    loaded = ImageFont.truetype(str(FONT_DIR / name), max(int(size), 6))
+    try:
+        loaded.set_variation_by_axes([weight])
+    except (OSError, AttributeError):
+        pass  # not a variable font, or FreeType without variation support
+    return loaded
+
+
+# The bundled fonts cover Latin-1 plus a little more. Letters outside that
+# (e.g. Yoruba ẹ, ọ, ṣ) lose their marks rather than printing as boxes.
+_EXTRA = {0x131, 0x152, 0x153, 0x20A6, 0x20AC, 0x2122} | set(range(0x2010, 0x2027))
+
+
+def _supported(char: str) -> bool:
+    return ord(char) <= 0xFF or ord(char) in _EXTRA
+
+
+def printable(value: object) -> str:
+    text = unicodedata.normalize('NFC', str(value or '')).strip()
+    out = []
+    for char in text:
+        if _supported(char):
+            out.append(char)
+            continue
+        base = ''.join(c for c in unicodedata.normalize('NFD', char) if _supported(c))
+        out.append(base)
+    return ''.join(out)
+
+
+def _text_width(draw: ImageDraw.ImageDraw, text: str, typeface, tracking: float = 0) -> float:
+    if not text:
+        return 0
+    width = draw.textlength(text, font=typeface)
+    return width + tracking * (len(text) - 1)
+
+
+def _wrap(draw, text: str, typeface, max_width: float, max_lines: int) -> list[str] | None:
+    """Greedy word wrap. None when the text needs more than max_lines."""
+    lines: list[str] = []
+    current = ''
+    for word in text.split():
+        candidate = f'{current} {word}'.strip()
+        if _text_width(draw, candidate, typeface) <= max_width or not current:
+            current = candidate
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines or any(_text_width(draw, line, typeface) > max_width for line in lines):
+        return None
+    return lines
+
+
+def _fit(draw, text, name, weight, start, minimum, max_width, max_lines):
+    """Largest size (from start down to minimum) at which text wraps into max_lines."""
+    size = start
+    while size > minimum:
+        typeface = font(name, size, weight)
+        lines = _wrap(draw, text, typeface, max_width, max_lines)
+        if lines:
+            return typeface, lines
+        size -= 4
+    typeface = font(name, minimum, weight)
+    return typeface, _wrap(draw, text, typeface, max_width, 99) or [text]
+
+
+class Canvas:
+    """Draws a centred column of text from the top down."""
+
+    def __init__(self, image: Image.Image, style: Style):
+        self.image = image
+        self.draw = ImageDraw.Draw(image)
+        self.style = style
+        self.width, self.height = image.size
+        self.y = 0.0
+        self.dry = False  # measure only: move y without drawing
+        self.scale = 1.0  # sizes in _content are multiplied by this
+
+    def centred(self, text, typeface, fill, tracking=0.0, line_gap=1.0):
+        if not text:
+            return
+        ascent, descent = typeface.getmetrics()
+        line_height = (ascent + descent) * line_gap
+        if self.dry:
+            self.y += line_height
+            return
+        width = _text_width(self.draw, text, typeface, tracking)
+        x = (self.width - width) / 2
+        if tracking:
+            for char in text:
+                self.draw.text((x, self.y), char, font=typeface, fill=fill)
+                x += self.draw.textlength(char, font=typeface) + tracking
+        else:
+            self.draw.text((x, self.y), text, font=typeface, fill=fill)
+        self.y += line_height
+
+    def label(self, text, size, fill, weight=600):
+        """Small spaced-out capitals."""
+        text = printable(text).upper()
+        typeface = font(self.style.label, size, weight)
+        tracking = size * 0.28
+        max_width = self.width * 0.8
+        while size > 14 and _text_width(self.draw, text, typeface, tracking) > max_width:
+            size -= 2
+            typeface = font(self.style.label, size, weight)
+            tracking = size * 0.28
+        self.centred(text, typeface, fill, tracking=tracking, line_gap=1.45)
+
+    def block(self, text, name, weight, start, minimum, fill, max_lines, width_ratio=0.8, line_gap=0.96):
+        text = printable(text)
+        if not text:
+            return
+        typeface, lines = _fit(self.draw, text, name, weight, start, minimum, self.width * width_ratio, max_lines)
+        for line in lines:
+            self.centred(line, typeface, fill, line_gap=line_gap)
+
+    def rule(self, colour, length=110, gap=40):
+        self.y += gap
+        if not self.dry:
+            self.draw.line(
+                [(self.width / 2 - length / 2, self.y), (self.width / 2 + length / 2, self.y)],
+                fill=colour, width=3,
+            )
+        self.y += gap
+
+
+# ── motifs ────────────────────────────────────────────────────────────────
+
+
+def _motif(canvas: Canvas) -> tuple[int, int]:
+    """Draw the template's background motif. Returns (top, bottom) content bounds."""
+    draw, style, w, h = canvas.draw, canvas.style, canvas.width, canvas.height
+    motif = style.motif
+    if motif == 'stripes':
+        colours = [style.accent, style.extra['gold'], style.extra['green'], style.extra['gold'], '#F6EEDF']
+        stripe = 14
+        for band_top in (0, h - 70):
+            for i in range(0, w, stripe):
+                draw.rectangle([i, band_top, i + stripe, band_top + 70], fill=colours[(i // stripe) % len(colours)])
+        return 150, h - 140
+    if motif == 'confetti':
+        rng = random.Random(7)  # same confetti on every card
+        palette = [style.accent, style.extra['magenta'], '#FFF6E5']
+        for _ in range(260):
+            x, y = rng.randrange(w), rng.randrange(h)
+            if 120 < x < w - 120 and 110 < y < h - 110:
+                continue  # keep the words clear
+            r = rng.randrange(5, 13)
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=rng.choice(palette))
+        return 130, h - 120
+    if motif == 'soft':
+        draw.ellipse([-260, -260, 520, 460], fill=style.extra['blush'])
+        draw.ellipse([w - 420, h - 380, w + 260, h + 260], fill='#DCEBDF')
+        draw.rounded_rectangle([60, 60, w - 60, h - 60], radius=60, outline=style.line, width=3)
+        return 140, h - 130
+    if motif == 'double':
+        draw.rectangle([44, 44, w - 44, h - 44], outline=style.line, width=4)
+        draw.rectangle([62, 62, w - 62, h - 62], outline=style.line, width=1)
+        draw.rectangle([0, 0, w, 300], fill=style.accent)
+        draw.rectangle([44, 44, w - 44, 300], outline=style.line, width=4)
+        return 96, h - 120
+    if motif == 'sparkle':
+        rng = random.Random(3)
+        for _ in range(60):
+            x, y = rng.randrange(w), rng.randrange(h)
+            if 120 < x < w - 120 and 120 < y < h - 120:
+                continue
+            r = rng.randrange(2, 6)
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=style.accent)
+        draw.rectangle([56, 56, w - 56, h - 56], outline=style.line, width=2)
+        return 140, h - 130
+    # 'frame'
+    draw.rectangle([56, 56, w - 56, h - 56], outline=style.line, width=3)
+    return 140, h - 130
+
+
+# ── the card ──────────────────────────────────────────────────────────────
+
+
+def _date_line(event) -> str:
+    from django.utils.dateparse import parse_date, parse_time
+
+    date = parse_date(event.date) if isinstance(event.date, str) else event.date
+    if not date:
+        return ''
+    text = f'{date:%A} {date.day} {date:%B %Y}'
+    start = parse_time(event.start_time) if isinstance(event.start_time, str) else event.start_time
+    if start:
+        hour = start.strftime('%I').lstrip('0') or '12'
+        text += f' · {hour}:{start:%M} {"am" if start.hour < 12 else "pm"}'
+    return text
+
+
+def _guest_details(invitation) -> str:
+    parts = []
+    table = invitation.table_number or invitation.seat_number
+    if table:
+        parts.append(f'Table {table}')
+    if invitation.tag:
+        parts.append(invitation.tag)
+    if invitation.party_size and invitation.party_size > 1:
+        parts.append(f'Admits {invitation.party_size}')
+    return '  ·  '.join(printable(p) for p in parts)
+
+
+def _qr(invitation, size: int) -> Image.Image | None:
+    if not invitation.qr_code:
+        return None
+    try:
+        image = invitation._open_storage_image(invitation.qr_code).convert('RGB')
+    except Exception:
+        return None
+    return image.resize((size, size), Image.NEAREST)
+
+
+def _brand(invitation):
+    profile = getattr(getattr(invitation.event, 'owner', None), 'profile', None)
+    if profile and profile.uses_event_branding():
+        return profile
+    return None
+
+
+def render_card(invitation, *, show_watermark: bool) -> Image.Image:
+    """The guest's card at print size (CARD_WIDTH x CARD_HEIGHT), RGB."""
+    event = invitation.event
+    style = style_for(event.theme)
+    image = Image.new('RGB', (CARD_WIDTH, CARD_HEIGHT), style.bg)
+    canvas = Canvas(image, style)
+    top, bottom = _motif(canvas)
+    footer_space = 130 if (show_watermark or _brand(invitation)) else 40
+    space_top = 330 if style.motif == 'double' else top
+    space = bottom - footer_space - space_top
+
+    # Measure first, shrinking until the column fits, then draw it centred.
+    canvas.dry = True
+    for scale in (1.0, 0.92, 0.85, 0.78, 0.72, 0.66, 0.6):
+        canvas.scale = scale
+        qr = _qr(invitation, round(QR_SIZE * scale))
+        canvas.y = 0
+        _content(canvas, invitation, qr)
+        height = canvas.y
+        if height <= space:
+            break
+    canvas.dry = False
+    if style.motif == 'double':
+        canvas.y = top
+        canvas.label(style.kicker, 30, '#FAF6EE')
+    canvas.y = space_top + max(0, (space - height) / 2)
+    _content(canvas, invitation, qr)
+
+    _footer(canvas, invitation, bottom, show_watermark)
+    return image
+
+
+QR_SIZE = 470
+
+
+def _content(canvas: Canvas, invitation, qr) -> None:
+    event, style = invitation.event, canvas.style
+    theme_data = event.theme_data or {}
+
+    def k(value):
+        return round(value * canvas.scale)
+
+    if style.motif != 'double':  # thanksgiving puts its kicker in the navy band
+        canvas.label(style.kicker, k(30), style.accent)
+        canvas.y += k(24)
+
+    canvas.block(event.name, style.display, style.display_weight, k(150), k(64), style.ink, max_lines=3)
+    if event.theme == 'remembrance' and theme_data.get('years'):
+        canvas.y += k(8)
+        canvas.block(theme_data['years'], 'Newsreader-Italic.ttf', 400, k(54), k(34), style.muted, max_lines=1)
+
+    canvas.rule(style.line, gap=k(40))
+    canvas.label(_date_line(event), k(28), style.ink, weight=500)
+    venue = event.venue_name or event.venue_address
+    if venue:
+        canvas.y += k(6)
+        canvas.block(venue, style.display, 400, k(44), k(30), style.muted, max_lines=2, width_ratio=0.74)
+
+    # Guest pass
+    canvas.y += k(64)
+    canvas.label(style.guest_label, k(26), style.muted)
+    canvas.y += k(8)
+    canvas.block(invitation.name, style.display, max(style.display_weight, 500), k(104), k(52), style.ink, max_lines=2)
+    details = _guest_details(invitation)
+    if details:
+        canvas.y += k(10)
+        canvas.label(details, k(24), style.accent, weight=600)
+
+    if qr:
+        pad = k(24)
+        canvas.y += k(40) + pad
+        if not canvas.dry:
+            x = (CARD_WIDTH - qr.width) // 2
+            canvas.draw.rectangle(
+                [x - pad, canvas.y - pad, x + qr.width + pad, canvas.y + qr.height + pad], fill='#FFFFFF',
+            )
+            canvas.image.paste(qr, (x, int(canvas.y)))
+        canvas.y += qr.height + pad + k(26)
+        canvas.label('Show this at the gate', k(24), style.muted)
+
+
+def _footer(canvas: Canvas, invitation, bottom: int, show_watermark: bool) -> None:
+    style = canvas.style
+    brand = _brand(invitation)
+    y = bottom - 40
+    if brand:
+        name = printable(brand.brand_name)
+        logo = None
+        if brand.brand_logo:
+            try:
+                logo = invitation._open_storage_image(brand.brand_logo).convert('RGBA')
+                logo.thumbnail((56, 56))
+            except Exception:
+                logo = None
+        typeface = font(style.label, 22, 600)
+        text_w = _text_width(canvas.draw, name, typeface) if name else 0
+        total = text_w + (logo.width + (14 if name else 0) if logo else 0)
+        x = (canvas.width - total) / 2
+        row_y = y - (60 if show_watermark else 20)
+        if logo:
+            canvas.image.paste(logo, (int(x), int(row_y - logo.height / 2 + 12)), logo)
+            x += logo.width + 14
+        if name:
+            canvas.draw.text((x, row_y), name, font=typeface, fill=style.ink)
+    if show_watermark:
+        canvas.y = y
+        canvas.label('Made with bidden', 22, style.muted, weight=500)
+
+
+def share_image(card: Image.Image) -> Image.Image:
+    """The card scaled for WhatsApp and downloads."""
+    height = round(card.height * SHARE_WIDTH / card.width)
+    return card.resize((SHARE_WIDTH, height), Image.LANCZOS)

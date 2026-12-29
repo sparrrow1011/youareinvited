@@ -1615,3 +1615,38 @@ export const giftService = {
     (await api.post(`/gifts/${giftId}/pay/`, { email })).data,
   verify: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/verify/`)).data,
 };
+
+// ── Printable cards (roadmap 2.5) ───────────────────────────────────────────
+
+export type CardPrintLayout = 'a5' | 'a4';
+export type CardPrintStatus = 'queued' | 'running' | 'done' | 'failed';
+
+export interface CardPrint {
+  id: string;
+  layout: CardPrintLayout;
+  tag: string;
+  status: CardPrintStatus;
+  card_count: number;
+  error: string;
+  created_at: string;
+  finished_at: string | null;
+  download_url: string | null;
+}
+
+export interface CardPrintList {
+  prints: CardPrint[];
+  tags: string[];
+  guest_count: number;
+}
+
+export const cardPrintService = {
+  list: async (eventId: string): Promise<CardPrintList> =>
+    (await api.get(`/events/${eventId}/card-prints/`)).data,
+  create: async (eventId: string, data: { layout: CardPrintLayout; tag?: string }): Promise<CardPrint> =>
+    (await api.post(`/events/${eventId}/card-prints/`, data)).data,
+  get: async (eventId: string, printId: string): Promise<CardPrint> =>
+    (await api.get(`/events/${eventId}/card-prints/${printId}/`)).data,
+  /** The finished PDF. Signed-in only: it holds every guest's gate QR. */
+  download: async (eventId: string, printId: string): Promise<Blob> =>
+    (await api.get(`/events/${eventId}/card-prints/${printId}/download/`, { responseType: 'blob' })).data,
+};

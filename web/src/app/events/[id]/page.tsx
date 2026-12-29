@@ -15,6 +15,7 @@ import InvitationPreviewModal from '@/components/InvitationPreviewModal';
 import BulkWhatsAppModal from '@/components/BulkWhatsAppModal';
 import Dialog from '@/components/Dialog';
 import EventDesignSection from '@/components/EventDesignSection';
+import PrintCardsPanel from '@/components/PrintCardsPanel';
 import FormField from '@/components/FormField';
 import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
@@ -1126,6 +1127,7 @@ export default function EventPage() {
           )}
 
           {activeTab === 'guests' && (
+            <>
             <EventGuestsSection
               invitations={invitations}
               invitationsLoading={invitationsLoading}
@@ -1157,6 +1159,8 @@ export default function EventPage() {
               onSendWhatsApp={() => setShowBulkWhatsAppModal(true)}
               onBulkDelete={handleBulkDelete}
             />
+            <PrintCardsPanel eventId={id} eventName={event?.name ?? ''} guestsVersion={invitations} />
+            </>
           )}
 
           {activeTab === 'design' && (

@@ -266,6 +266,27 @@ STORAGES = {
     'staticfiles': {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
     },
+    # Files only the app may hand out (card PDFs hold every guest's gate QR).
+    # Never under MEDIA_ROOT, which /media/ serves to anyone; on S3 the
+    # objects are private and any URL is signed.
+    'private': (
+        {
+            'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+            'OPTIONS': {
+                'location': 'private',
+                'default_acl': 'private',
+                'querystring_auth': True,
+                'custom_domain': None,
+                'file_overwrite': False,
+                'object_parameters': {'CacheControl': 'private, no-store'},
+            },
+        }
+        if USE_S3_STORAGE
+        else {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+            'OPTIONS': {'location': str(BASE_DIR / 'private_media'), 'base_url': None},
+        }
+    ),
 }
 
 

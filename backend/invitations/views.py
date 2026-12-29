@@ -35,7 +35,7 @@ from .serializers import (
     EventSerializer,
     SetSecurityPinSerializer,
 )
-from . import invite_message, occasions
+from . import card_prints as printing, invite_message, occasions
 from . import tasks as jobs
 from . import billing
 from . import messaging
@@ -1018,6 +1018,37 @@ class EventViewSet(viewsets.ModelViewSet):
                 extra['whatsapp_message_template'] = occasion.message
 
         serializer.save(**extra)
+
+    # Event details drawn on the themed card; changing one redraws the cards.
+    CARD_FIELDS = ('theme', 'theme_data', 'name', 'date', 'start_time', 'venue_name', 'venue_address')
+    INLINE_REFRESH_LIMIT = 50  # without a worker, only redraw small events inline
+
+    def perform_update(self, serializer):
+        before = {name: getattr(serializer.instance, name) for name in self.CARD_FIELDS}
+        event = serializer.save()
+        changed = any(getattr(event, name) != value for name, value in before.items())
+        if not changed or event.has_template():
+            return
+        if jobs.uses_job_queue():
+            if jobs.has_queued_job(jobs.refresh_event_cards, event.id):
+                return
+        elif event.invitations.count() > self.INLINE_REFRESH_LIMIT:
+            return
+        event_id = str(event.id)
+        transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
+
+    @action(detail=True, methods=['get', 'post'], url_path='card-prints')
+    def card_prints(self, request, pk=None):
+        """GET/POST /api/events/{id}/card-prints/ — printable card PDFs."""
+        return printing.list_or_create(request, self.get_object())
+
+    @action(detail=True, methods=['get'], url_path=r'card-prints/(?P<print_id>[0-9a-f-]{36})')
+    def card_print_detail(self, request, pk=None, print_id=None):
+        return printing.detail(request, self.get_object(), print_id)
+
+    @action(detail=True, methods=['get'], url_path=r'card-prints/(?P<print_id>[0-9a-f-]{36})/download')
+    def card_print_download(self, request, pk=None, print_id=None):
+        return printing.download(request, self.get_object(), print_id)
 
     def get_permissions(self):
         if self.action in (
