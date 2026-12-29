@@ -343,11 +343,26 @@ export default function InviteClient({ id }: { id: string }) {
     </div>
   ) : null;
 
-  const giftSection = invitation.event_gift_links.length > 0 ? (
+  const giftPage = invitation.gift_page;
+  const giftSection = invitation.event_gift_links.length > 0 || giftPage ? (
     <div id="gifts" className="w-full bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6">
       <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest mb-3">Gifts</p>
-      <h2 className="font-headline text-xl text-on-lp-background">Gift and contribution links</h2>
-      <div className="mt-4 grid gap-3">
+      <h2 className="font-headline text-xl text-on-lp-background">
+        {giftPage && invitation.event_gift_links.length === 0 ? giftPage.title : 'Gift and contribution links'}
+      </h2>
+      {giftPage && (
+        <a
+          href={`/g/${giftPage.id}?invitation=${invitation.id}`}
+          className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-brand px-4 py-3 text-white transition hover:opacity-90"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">Send a gift</span>
+            <span className="mt-1 block text-xs leading-5 text-white/80">Cash or towards the wishlist, with a message</span>
+          </span>
+          <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">arrow_forward</span>
+        </a>
+      )}
+      <div className={invitation.event_gift_links.length > 0 ? 'mt-4 grid gap-3' : 'hidden'}>
         {invitation.event_gift_links.map((link) => (
           <a
             key={link.id ?? `${link.title}-${link.url}`}

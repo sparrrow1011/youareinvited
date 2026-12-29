@@ -26,7 +26,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.db.models import Q
 from django.db.utils import OperationalError, ProgrammingError
-from .models import AsoEbiOrder, Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
+from .models import AsoEbiOrder, Gift, Invitation, Event, EventPhoto, Gate, Reminder, MAX_PARTY_SIZE
 from .serializers import (
     InvitationSerializer,
     InvitationCreateSerializer,
@@ -1059,6 +1059,11 @@ class EventViewSet(viewsets.ModelViewSet):
             return Response({
                 'detail': 'This event has aso-ebi orders, so it can\'t be deleted. Close the aso-ebi instead.',
                 'code': 'has_aso_ebi_orders',
+            }, status=status.HTTP_409_CONFLICT)
+        if Gift.objects.filter(gift_page__event=event).exists():
+            return Response({
+                'detail': 'This event has gifts, so it can\'t be deleted. Close the gift page instead.',
+                'code': 'has_gifts',
             }, status=status.HTTP_409_CONFLICT)
         return super().destroy(request, *args, **kwargs)
 

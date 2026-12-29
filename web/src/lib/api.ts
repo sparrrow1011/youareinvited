@@ -104,8 +104,15 @@ const isAuthFreePath = (url?: string): boolean => {
   return AUTH_FREE_PATHS.some((path) => url.includes(path));
 };
 
+// Guest pages work without an account. Someone who once signed in on this
+// browser and whose session has expired should still see them, not the login.
+const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
+
+const onGuestPage = (): boolean =>
+  typeof window !== 'undefined' && GUEST_PAGE_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix));
+
 const redirectToSessionExpiredLogin = (): void => {
-  if (typeof window === 'undefined' || hasRedirectedForExpiredSession) {
+  if (typeof window === 'undefined' || hasRedirectedForExpiredSession || onGuestPage()) {
     return;
   }
 
@@ -123,6 +130,7 @@ api.interceptors.request.use((config) => {
 
   if (isExpiredJwt(token)) {
     clearToken();
+    if (onGuestPage()) return config;  // carry on signed out
     redirectToSessionExpiredLogin();
     return Promise.reject(new axios.CanceledError('Session expired.'));
   }
@@ -498,6 +506,7 @@ export interface Invitation {
   event_guest_app_template: 'classic' | 'spotlight';
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
+  gift_page?: { id: string; title: string } | null;
   event_hashtag?: string;
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;
@@ -1190,6 +1199,7 @@ export interface PublicCelebrationGuest {
   guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
   events: PublicCelebrationEvent[];
   aso_ebis: { id: string; title: string }[];
+  gift_page?: { id: string; title: string } | null;
 }
 
 export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
@@ -1443,4 +1453,146 @@ export const asoEbiService = {
     (await api.post(`/aso-ebi-orders/${orderId}/pay/`, { email })).data,
   verify: async (orderId: string): Promise<PublicAsoEbiOrder> =>
     (await api.post(`/aso-ebi-orders/${orderId}/verify/`)).data,
+};
+
+// Digital gifts (roadmap 2.3) ---------------------------------------------------
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  description: string;
+  price_kobo: number;
+  allow_partial: boolean;
+  image_url: string | null;
+  percent: number;
+  remaining_kobo: number;
+  given_kobo?: number;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface GiftSummary {
+  gifts: number;
+  received: number;
+  received_kobo: number;
+  pending: number;
+  pending_kobo: number;
+  transfers_to_confirm: number;
+  to_thank: number;
+}
+
+export interface GiftPage {
+  id: string;
+  title: string;
+  message: string;
+  accepts_cash: boolean;
+  bank_name: string;
+  account_number: string;
+  account_name: string;
+  is_open: boolean;
+  online_payments: boolean;
+  target: AsoEbiTarget;
+  is_owner: boolean;
+  summary: GiftSummary;
+  created_at: string;
+  items?: WishlistItem[];
+  online?: AsoEbi['online'];
+}
+
+export type GiftPageSettings = Partial<Pick<GiftPage,
+  'title' | 'message' | 'accepts_cash' | 'bank_name' | 'account_number' | 'account_name' | 'is_open' | 'online_payments'>>;
+
+export type GiftStatus = 'pending' | 'received' | 'cancelled';
+
+export interface Gift {
+  id: string;
+  giver_name: string;
+  giver_phone: string;
+  giver_email: string;
+  message: string;
+  amount_kobo: number;
+  fee_kobo: number;
+  total_kobo: number;
+  item: { id: string; name: string } | null;
+  status: GiftStatus;
+  payment_method: AsoEbiPaymentMethod;
+  transfer_claimed_at: string | null;
+  received_at: string | null;
+  thanked_at: string | null;
+  added_by_host: boolean;
+  created_at: string;
+}
+
+export interface GiftInput {
+  giver_name: string;
+  giver_phone?: string;
+  giver_email?: string;
+  message?: string;
+  amount_kobo: number;
+  item?: string | null;
+}
+
+export interface PublicGiftPage {
+  id: string;
+  title: string;
+  message: string;
+  accepts_cash: boolean;
+  is_open: boolean;
+  target: AsoEbiTarget;
+  host_name: string;
+  items: WishlistItem[];
+  can_pay_online: boolean;
+  fee_percent: number;
+  fee_flat_kobo: number;
+}
+
+export interface PublicGift extends Omit<Gift, 'added_by_host' | 'thanked_at'> {
+  gift_page: { id: string; title: string; target: AsoEbiTarget; host_name: string };
+  can_pay_online: boolean;
+  online_total_kobo: number;
+  bank?: { bank_name: string; account_number: string; account_name: string } | null;
+  authorization_url?: string | null;
+  payment_error?: string;
+}
+
+export const giftService = {
+  list: async (target: { celebration?: string; event?: string }): Promise<GiftPage[]> =>
+    (await api.get('/gift-pages/', { params: target })).data,
+  get: async (id: string): Promise<GiftPage> => (await api.get(`/gift-pages/${id}/`)).data,
+  create: async (target: { celebration?: string; event?: string }): Promise<GiftPage> =>
+    (await api.post('/gift-pages/', target)).data,
+  update: async (id: string, data: GiftPageSettings): Promise<GiftPage> =>
+    (await api.patch(`/gift-pages/${id}/`, data)).data,
+  remove: async (id: string): Promise<void> => {
+    await api.delete(`/gift-pages/${id}/`);
+  },
+
+  addItem: async (id: string, data: Record<string, unknown>, image?: File | null): Promise<WishlistItem> =>
+    (await api.post(`/gift-pages/${id}/items/`, ...optionBody(data, image))).data,
+  updateItem: async (id: string, itemId: string, data: Record<string, unknown>, image?: File | null): Promise<WishlistItem> =>
+    (await api.patch(`/gift-pages/${id}/items/${itemId}/`, ...optionBody(data, image))).data,
+  removeItem: async (id: string, itemId: string): Promise<WishlistItem | null> =>
+    (await api.delete(`/gift-pages/${id}/items/${itemId}/`)).data || null,
+
+  gifts: async (id: string): Promise<Gift[]> => (await api.get(`/gift-pages/${id}/gifts/`)).data,
+  addGift: async (id: string, data: GiftInput & { payment_method: 'transfer' | 'cash' }): Promise<Gift> =>
+    (await api.post(`/gift-pages/${id}/gifts/`, data)).data,
+  updateGift: async (
+    id: string,
+    giftId: string,
+    data: { status?: GiftStatus; payment_method?: 'transfer' | 'cash'; thanked?: boolean },
+  ): Promise<Gift> => (await api.patch(`/gift-pages/${id}/gifts/${giftId}/`, data)).data,
+  exportGifts: async (id: string): Promise<Blob> =>
+    (await api.get(`/gift-pages/${id}/gifts/export/`, { responseType: 'blob' })).data,
+
+  publicGet: async (id: string): Promise<PublicGiftPage> => (await api.get(`/gift-shop/${id}/`)).data,
+  give: async (
+    id: string,
+    data: GiftInput & { consent: boolean; pay_online: boolean; invitation?: string; guest?: string },
+  ): Promise<PublicGift> => (await api.post(`/gift-shop/${id}/gifts/`, data)).data,
+  myGift: async (giftId: string): Promise<PublicGift> => (await api.get(`/gifts/${giftId}/`)).data,
+  transferSent: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/transfer-sent/`)).data,
+  pay: async (giftId: string, email: string): Promise<{ authorization_url: string }> =>
+    (await api.post(`/gifts/${giftId}/pay/`, { email })).data,
+  verify: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/verify/`)).data,
 };

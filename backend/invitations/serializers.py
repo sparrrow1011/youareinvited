@@ -57,6 +57,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_features = serializers.SerializerMethodField()
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
+    gift_page = serializers.SerializerMethodField()
     event_has_template = serializers.SerializerMethodField()
     invitation_url = serializers.SerializerMethodField()
     whatsapp_share_url = serializers.SerializerMethodField()
@@ -87,6 +88,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_features',
             'event_schedule_items',
             'event_gift_links',
+            'gift_page',
             'event_has_template',
             'name',
             'seat_number',
@@ -151,6 +153,12 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_event_gift_links(self, obj):
         links = [link for link in obj.event.gift_links.all() if link.is_active]
         return EventGiftLinkSerializer(links, many=True).data
+
+    def get_gift_page(self, obj):
+        from .gifts import open_gift_page_for_event
+
+        page = open_gift_page_for_event(obj.event)
+        return {'id': str(page.id), 'title': page.title} if page else None
 
     def get_event_features(self, obj):
         return effective_features(obj.event)
