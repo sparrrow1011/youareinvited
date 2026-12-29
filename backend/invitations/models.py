@@ -10,7 +10,7 @@ from django.utils.text import slugify
 from django.utils import timezone
 
 from .occasions import Occasion
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from django.contrib.auth.models import User
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -405,21 +405,23 @@ class Invitation(models.Model):
         ])
 
     def generate_e_invite(self, show_watermark: bool = True):
-        """Generate e-invite image. Uses uploaded template if available, else dark-theme card."""
+        """Generate the e-invite image: the host's artwork if uploaded, else the themed card."""
+        from . import cards
+
+        img = None
         if self.event_id and self.event.has_template():
             try:
                 img = self._generate_from_template(show_watermark)
             except (FileNotFoundError, OSError) as exc:
                 logger.warning(
-                    'Falling back to default invitation card for %s because template %s '
+                    'Falling back to the themed card for %s because template %s '
                     'could not be opened: %s',
                     self.id,
                     self.event.background_image.name,
                     exc,
                 )
-                img = self._generate_default_card(show_watermark)
-        else:
-            img = self._generate_default_card(show_watermark)
+        if img is None:
+            img = cards.share_image(cards.render_card(self, show_watermark=show_watermark))
 
         buffer = BytesIO()
         img.save(buffer, format='PNG')
@@ -448,13 +450,11 @@ class Invitation(models.Model):
         width, height = bg.size
         draw = ImageDraw.Draw(bg)
 
+        from . import cards
+
         def load_font(size):
-            try:
-                return ImageFont.truetype(
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size
-                )
-            except Exception:
-                return ImageFont.load_default()
+            # Bundled font: the server image has no system fonts.
+            return cards.font('Manrope.ttf', size, 700)
 
         def zone_to_pixels(zone):
             x = int(zone['x_pct'] * width)
@@ -483,10 +483,11 @@ class Invitation(models.Model):
         if nz:
             nx, ny, nw, nh = zone_to_pixels(nz)
             color = nz.get('color', '#ffffff')
-            font, text_w, text_h = fit_text(self.name, nw, nh, scale=1.2)
+            name = cards.printable(self.name)
+            font, text_w, text_h = fit_text(name, nw, nh, scale=1.2)
             draw.text(
                 (nx + (nw - text_w) // 2, ny + (nh - text_h) // 2),
-                self.name, fill=color, font=font,
+                name, fill=color, font=font,
             )
 
         # Draw tag — auto-sized to fill the zone box height
@@ -494,7 +495,7 @@ class Invitation(models.Model):
         if tz and self.tag:
             tx, ty, tw, th = zone_to_pixels(tz)
             tag_color = tz.get('color', '#a8dadc')
-            tag_text = f"Category: {self.tag}"
+            tag_text = cards.printable(f"Category: {self.tag}")
             tag_font, tag_text_w, tag_text_h = fit_text(tag_text, tw, th, scale=1.14)
             draw.text(
                 (tx + (tw - tag_text_w) // 2, ty + (th - tag_text_h) // 2),
@@ -524,129 +525,6 @@ class Invitation(models.Model):
             )
 
         return bg
-
-    def _generate_default_card(self, show_watermark: bool) -> Image:
-        """Generate the original hardcoded dark-theme invitation card."""
-        width, height = 800, 1200
-        img = Image.new('RGB', (width, height), color='#1a1a2e')
-        draw = ImageDraw.Draw(img)
-        profile = getattr(getattr(self.event, 'owner', None), 'profile', None) if self.event_id else None
-
-        border_width = 20
-        draw.rectangle(
-            [border_width, border_width, width - border_width, height - border_width],
-            outline='#16213e', width=3
-        )
-        inner_border = 40
-        draw.rectangle(
-            [inner_border, inner_border, width - inner_border, height - inner_border],
-            outline='#0f3460', width=2
-        )
-
-        try:
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 48)
-            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 52)
-            detail_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 28)
-            tag_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 34)
-            small_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
-        except Exception:
-            title_font = name_font = detail_font = tag_font = small_font = ImageFont.load_default()
-
-        title = "YOU'RE INVITED"
-        title_bbox = draw.textbbox((0, 0), title, font=title_font)
-        draw.text(((width - (title_bbox[2] - title_bbox[0])) / 2, 100), title, fill='#e94560', font=title_font)
-
-        draw.line([(width / 2 - 150, 180), (width / 2 + 150, 180)], fill='#0f3460', width=2)
-
-        name_bbox = draw.textbbox((0, 0), self.name, font=name_font)
-        draw.text(((width - (name_bbox[2] - name_bbox[0])) / 2, 250), self.name, fill='#ffffff', font=name_font)
-
-        seat_text = f"Seat Number: {self.seat_number}"
-        seat_bbox = draw.textbbox((0, 0), seat_text, font=detail_font)
-        draw.text(((width - (seat_bbox[2] - seat_bbox[0])) / 2, 345), seat_text, fill='#a8dadc', font=detail_font)
-
-        tag_text = f"Category: {self.tag}"
-        tag_bbox = draw.textbbox((0, 0), tag_text, font=tag_font)
-        draw.text(((width - (tag_bbox[2] - tag_bbox[0])) / 2, 402), tag_text, fill='#a8dadc', font=tag_font)
-
-        draw.line([(width / 2 - 150, 450), (width / 2 + 150, 450)], fill='#0f3460', width=2)
-
-        if self.qr_code:
-            try:
-                qr_img = self._open_storage_image(self.qr_code)
-                qr_img = qr_img.resize((300, 300))
-                qr_bg = Image.new('RGB', (320, 320), 'white')
-                qr_bg.paste(qr_img, (10, 10))
-                img.paste(qr_bg, (240, 520))
-            except Exception as e:
-                logger.error("Error adding QR code: %s", e)
-
-        scan_text = "Scan to view your invitation"
-        scan_bbox = draw.textbbox((0, 0), scan_text, font=small_font)
-        draw.text(((width - (scan_bbox[2] - scan_bbox[0])) / 2, 870), scan_text, fill='#ffffff', font=small_font)
-
-        if profile and profile.uses_event_branding():
-            brand_name = profile.brand_name.strip()
-            badge_y = 935
-            badge_h = 78
-            logo_size = 44
-            gap = 16
-            horizontal_padding = 22
-            text_w = 0
-            logo_img = None
-
-            if profile.brand_logo:
-                try:
-                    logo_img = self._open_storage_image(profile.brand_logo).convert('RGBA')
-                    logo_img.thumbnail((logo_size, logo_size))
-                except Exception as e:
-                    logger.error("Error loading organizer brand logo for invitation %s: %s", self.id, e)
-                    logo_img = None
-
-            if brand_name:
-                brand_bbox = draw.textbbox((0, 0), brand_name, font=small_font)
-                text_w = brand_bbox[2] - brand_bbox[0]
-
-            content_w = text_w
-            if logo_img:
-                content_w += logo_img.width
-            if logo_img and brand_name:
-                content_w += gap
-
-            badge_w = max(content_w + horizontal_padding * 2, 160)
-            badge_x = int((width - badge_w) / 2)
-            draw.rounded_rectangle(
-                [badge_x, badge_y, badge_x + badge_w, badge_y + badge_h],
-                radius=28,
-                fill='#16213e',
-                outline='#2b4672',
-                width=2,
-            )
-
-            content_x = badge_x + int((badge_w - content_w) / 2)
-            if logo_img:
-                logo_y = badge_y + int((badge_h - logo_img.height) / 2)
-                img.paste(logo_img, (content_x, logo_y), logo_img)
-                content_x += logo_img.width + (gap if brand_name else 0)
-
-            if brand_name:
-                text_bbox = draw.textbbox((0, 0), brand_name, font=small_font)
-                text_h = text_bbox[3] - text_bbox[1]
-                draw.text(
-                    (content_x, badge_y + int((badge_h - text_h) / 2)),
-                    brand_name,
-                    fill='#f3f6fb',
-                    font=small_font,
-                )
-
-        if show_watermark:
-            footer_text = "Made with bidden"
-        else:
-            footer_text = "We look forward to celebrating with you!"
-        footer_bbox = draw.textbbox((0, 0), footer_text, font=small_font)
-        draw.text(((width - (footer_bbox[2] - footer_bbox[0])) / 2, 1050), footer_text, fill='#a8dadc', font=small_font)
-
-        return img
 
     def save(self, *args, **kwargs):
         skip = getattr(self, '_skip_image_generation', False)
@@ -1360,3 +1238,41 @@ class Gift(models.Model):
     @property
     def total_kobo(self) -> int:
         return self.amount_kobo + self.fee_kobo
+
+
+def card_print_path(instance, filename):
+    # Random name: the file holds every guest's gate QR. It is only served
+    # through the signed-in download endpoint, never linked directly.
+    return f"card_prints/{instance.event_id}/{instance.id}.pdf"
+
+
+class CardPrint(models.Model):
+    """A PDF of guests' invitation cards for printing (roadmap 2.5)."""
+
+    class Layout(models.TextChoices):
+        A5 = 'a5', 'One card per A5 page'
+        A4 = 'a4', 'Four cards per A4 sheet'
+
+    class Status(models.TextChoices):
+        QUEUED = 'queued', 'Queued'
+        RUNNING = 'running', 'Making the PDF'
+        DONE = 'done', 'Ready'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='card_prints')
+    requested_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    layout = models.CharField(max_length=2, choices=Layout.choices, default=Layout.A5)
+    tag = models.CharField(max_length=100, blank=True, default='')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.QUEUED)
+    card_count = models.PositiveIntegerField(default=0)
+    file = models.FileField(upload_to=card_print_path, blank=True)
+    error = models.CharField(max_length=300, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.event} · {self.get_layout_display()} · {self.get_status_display()}"
