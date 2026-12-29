@@ -63,3 +63,13 @@ def remove_guest_details(invitation: Invitation) -> Invitation:
     # Message history keeps the outcome but not the number.
     MessageLog.objects.filter(invitation=invitation).update(to='', fallback_text='')
     return invitation
+
+
+def remove_celebration_guest_details(guest) -> None:
+    """A celebration guest is one person across several events: erase their number
+    from the shared guest and from every one of their invitations."""
+    guest.phone_number = ''
+    guest.details_removed_at = guest.details_removed_at or timezone.now()
+    guest.save(update_fields=['phone_number', 'details_removed_at'])
+    for invitation in guest.invitations.all():
+        remove_guest_details(invitation)

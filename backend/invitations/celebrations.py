@@ -206,6 +206,9 @@ def set_guest_events(guest: CelebrationGuest, event_ids, user) -> None:
             data['event_id'] = str(event.id)
             raise GuestSyncError(Response(data, status=status.HTTP_402_PAYMENT_REQUIRED))
 
+    # Checked before unticking, in case the removal was on an invitation being dropped.
+    if to_add and not guest.details_removed_at and details_removed(guest):
+        privacy.remove_celebration_guest_details(guest)
     for invitation in to_remove:
         invitation.delete()
     for event in to_add:
@@ -215,13 +218,19 @@ def set_guest_events(guest: CelebrationGuest, event_ids, user) -> None:
             event=event,
             celebration_guest=guest,
             name=guest.name,
-            phone_number=guest.phone_number or None,
+            phone_number=(guest.phone_number or None) if not guest.details_removed_at else None,
             party_size=guest.party_size,
             details_removed_at=guest.details_removed_at,
         )
         invitation._skip_image_generation = True
         invitation.save()
     _queue_images(event.id for event in to_add)
+
+
+def details_removed(guest: CelebrationGuest) -> bool:
+    """True if the guest removed their details, on the shared page or on any one
+    of their invitations."""
+    return bool(guest.details_removed_at) or guest.invitations.filter(details_removed_at__isnull=False).exists()
 
 
 def update_guest_details(guest: CelebrationGuest, data: dict) -> None:
@@ -231,7 +240,7 @@ def update_guest_details(guest: CelebrationGuest, data: dict) -> None:
         guest.name = data['name']
         fields.append('name')
     if 'phone_number' in data:
-        if guest.details_removed_at and data['phone_number']:
+        if data['phone_number'] and details_removed(guest):
             raise GuestSyncError(_error(
                 'This guest removed their details. Their phone number can\'t be added back.',
                 'details_removed',
@@ -299,6 +308,10 @@ def import_event_guests(celebration: Celebration, event: Event) -> dict:
             linked += 1
         invitation.celebration_guest = match
         invitation.save(update_fields=['celebration_guest'])
+        if invitation.details_removed_at and not match.details_removed_at:
+            # They removed their details on this event: honour it on the shared guest.
+            privacy.remove_celebration_guest_details(match)
+            by_phone = {k: v for k, v in by_phone.items() if v.id != match.id}
         in_event.add(match.id)
     return {'created': created, 'linked': linked}
 
@@ -655,9 +668,5 @@ def public_remove_details(request, guest_id):
     number and notes from every event in the celebration (NDPA)."""
     guest = get_object_or_404(CelebrationGuest.objects.select_related('celebration'), pk=guest_id)
     with transaction.atomic():
-        guest.phone_number = ''
-        guest.details_removed_at = timezone.now()
-        guest.save(update_fields=['phone_number', 'details_removed_at'])
-        for invitation in guest.invitations.all():
-            privacy.remove_guest_details(invitation)
+        privacy.remove_celebration_guest_details(guest)
     return Response(public_guest_payload(guest))
