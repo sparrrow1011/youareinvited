@@ -8,6 +8,7 @@ from . import gifts
 from . import hostpay
 from . import celebrations
 from . import messaging_views
+from . import planner
 
 router = DefaultRouter()
 router.register(r'invitations', InvitationViewSet, basename='invitation')
@@ -25,6 +26,12 @@ urlpatterns = [
     path('messaging/termii/webhook/', messaging_views.termii_webhook),
     path('celebration-guests/<uuid:guest_id>/', celebrations.public_guest),
     path('celebration-guests/<uuid:guest_id>/remove-my-details/', celebrations.public_remove_details),
+    path('planner/', planner.summary),
+    path('planner/checkout/', planner.checkout),
+    path('planner/events/', planner.events_board),
+    path('planner/events/<uuid:event_id>/', planner.event_link),
+    path('planner/clients/', planner.clients),
+    path('planner/clients/<uuid:client_id>/', planner.client_detail),
     path('payout-account/', hostpay.payout_account),
     path('payout-account/banks/', hostpay.payout_banks),
     path('aso-ebi-shop/<uuid:aso_id>/', asoebi.public_aso_ebi),

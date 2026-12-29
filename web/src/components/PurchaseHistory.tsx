@@ -42,19 +42,32 @@ export default function PurchaseHistory() {
           <li key={payment.id} className="py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
               <p className="text-sm font-medium text-on-surface truncate">
-                {payment.event ? (
-                  <Link href={`/events/${payment.event}`} className="hover:text-brand">{payment.event_name}</Link>
+                {payment.kind === 'planner_pass' ? (
+                  <Link href="/planner" className="hover:text-brand">{payment.tier_name}</Link>
                 ) : (
-                  <>{payment.event_name} <span className="text-on-surface-variant">(deleted)</span></>
+                  <>
+                    {payment.event ? (
+                      <Link href={`/events/${payment.event}`} className="hover:text-brand">{payment.event_name}</Link>
+                    ) : (
+                      <>{payment.event_name} <span className="text-on-surface-variant">(deleted)</span></>
+                    )}
+                    {' · '}{payment.tier_name}
+                  </>
                 )}
-                {' · '}{payment.tier_name}
               </p>
               <p className="text-xs text-on-surface-variant">
                 {DATE.format(new Date(payment.paid_at ?? payment.created_at))} · Ref {payment.reference}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold text-on-surface">{formatNaira(payment.amount_kobo)}</span>
+              <span className="text-sm font-semibold text-on-surface">
+                {formatNaira(payment.amount_kobo)}
+                {payment.refunded_kobo > 0 && (
+                  <span className="ml-2 text-xs font-medium text-on-surface-variant">
+                    {formatNaira(payment.refunded_kobo)} refunded
+                  </span>
+                )}
+              </span>
               <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-widest ${status.className}`}>
                 {status.text}
               </span>

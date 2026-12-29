@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import F
+from django.db.models.functions import Lower
 import uuid
 import logging
 import qrcode
@@ -81,6 +82,12 @@ class UserProfile(models.Model):
     )
     # When they agreed to the Terms and Privacy Policy (shown at signup).
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    # Planner plan (roadmap 2.6): paid passes, each adding days to planner_until.
+    planner_plan = models.ForeignKey(
+        'PlannerPlan', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    planner_until = models.DateTimeField(null=True, blank=True)
+    planner_reminded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -91,6 +98,9 @@ class UserProfile(models.Model):
 
     def uses_event_branding(self):
         return self.show_branding_on_event_surfaces and self.has_brand_identity()
+
+    def planner_active(self) -> bool:
+        return bool(self.planner_until and self.planner_until > timezone.now())
 
 
 @receiver(post_save, sender=User)
@@ -633,19 +643,27 @@ class EventGiftLink(models.Model):
 
 
 class Payment(models.Model):
-    """One Paystack checkout for upgrading an event to a plan tier."""
+    """One Paystack checkout: an event upgrade to a plan tier, or a planner pass."""
 
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending'
         SUCCESS = 'success', 'Paid'
         FAILED = 'failed', 'Failed'
 
+    class Kind(models.TextChoices):
+        EVENT_PLAN = 'event_plan', 'Event plan'
+        PLANNER_PASS = 'planner_pass', 'Planner plan'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name='payments')
+    kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.EVENT_PLAN)
     # Kept when an event is deleted so the purchase record survives.
     event = models.ForeignKey(Event, null=True, on_delete=models.SET_NULL, related_name='payments')
-    event_name = models.CharField(max_length=200, help_text='Event name at time of purchase.')
-    tier = models.ForeignKey(PlanTier, on_delete=models.PROTECT, related_name='payments')
+    event_name = models.CharField(max_length=200, blank=True, default='', help_text='Event name at time of purchase.')
+    tier = models.ForeignKey(PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='payments')
+    planner_plan = models.ForeignKey(
+        'PlannerPlan', null=True, blank=True, on_delete=models.PROTECT, related_name='payments',
+    )
     # Tier the event was on when checkout started; the amount is the difference.
     previous_tier = models.ForeignKey(
         PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
@@ -667,6 +685,12 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.reference} {self.status} ₦{self.amount_kobo // 100:,}"
+
+    @property
+    def label(self) -> str:
+        if self.kind == self.Kind.PLANNER_PASS:
+            return self.planner_plan.name if self.planner_plan_id else 'Planner plan'
+        return self.tier.name if self.tier_id else 'Event plan'
 
 
 INVITE_LINK_DAYS = 7
@@ -1281,3 +1305,99 @@ class CardPrint(models.Model):
 
     def __str__(self):
         return f"{self.event} · {self.get_layout_display()} · {self.get_status_display()}"
+
+
+# ── Planners (roadmap 2.6) ────────────────────────────────────
+
+
+class PlannerPlan(models.Model):
+    """A pass a planner buys for a number of days. It unlocks every paid
+    feature on up to `event_limit` upcoming events they own or plan.
+    Prices and limits are edited in the Django admin."""
+
+    code = models.SlugField(max_length=32, unique=True)
+    name = models.CharField(max_length=60)
+    days = models.PositiveSmallIntegerField(help_text='How long one pass lasts.')
+    price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
+    event_limit = models.PositiveSmallIntegerField(default=10, help_text='Upcoming events covered at once.')
+    is_active = models.BooleanField(default=True, help_text='Inactive plans cannot be bought.')
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'price_kobo']
+
+    def __str__(self):
+        return f"{self.name} (₦{self.price_kobo // 100:,} / {self.days} days)"
+
+
+class PlannerClient(models.Model):
+    """Someone a planner works for. Private to that planner."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    planner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='planner_clients')
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20, blank=True, default='')
+    email = models.EmailField(blank=True, default='')
+    notes = models.TextField(blank=True, default='', max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = [Lower('name'), 'created_at']
+
+    def __str__(self):
+        return f"{self.name} (client of {self.planner})"
+
+
+class PlannerEvent(models.Model):
+    """A planner's own notes on an event they run: which client it is for,
+    and whether their planner plan covers it."""
+
+    planner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='planner_events')
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='planner_links')
+    client = models.ForeignKey(
+        PlannerClient, null=True, blank=True, on_delete=models.SET_NULL, related_name='event_links',
+    )
+    covered = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['planner', 'event'], name='unique_planner_event'),
+        ]
+        indexes = [models.Index(fields=['event', 'covered'])]
+
+    def __str__(self):
+        return f"{self.planner} · {self.event.name}{' (covered)' if self.covered else ''}"
+
+
+# ── Refunds (roadmap 2.7) ─────────────────────────────────────
+
+
+class Refund(models.Model):
+    """Money returned on a plan payment, started by staff and sent through Paystack."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PROCESSED = 'processed', 'Refunded'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name='refunds')
+    amount_kobo = models.PositiveIntegerField()
+    reason = models.CharField(max_length=300)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    paystack_refund_id = models.CharField(max_length=32, blank=True, default='')
+    failure_reason = models.CharField(max_length=255, blank=True, default='')
+    # A full refund takes back what was bought (the event's tier or the pass days).
+    undid_purchase = models.BooleanField(default=False)
+    requested_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Refund ₦{self.amount_kobo / 100:,.0f} on {self.payment.reference} ({self.status})"

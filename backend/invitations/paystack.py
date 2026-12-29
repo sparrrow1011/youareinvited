@@ -117,6 +117,18 @@ def verify_transaction(reference: str) -> dict:
     return _request('GET', f'/transaction/verify/{requests.utils.quote(reference, safe="")}')
 
 
+def create_refund(*, transaction: str, amount_kobo: int, note: str) -> dict:
+    """Refund all or part of a transaction (its reference or id). Paystack
+    answers with the refund, usually still pending; a webhook follows."""
+    return _request('POST', '/refund', json={
+        'transaction': transaction, 'amount': amount_kobo, 'merchant_note': note[:300],
+    })
+
+
+def fetch_refund(refund_id: str) -> dict:
+    return _request('GET', f'/refund/{requests.utils.quote(refund_id, safe="")}')
+
+
 def is_valid_webhook_signature(raw_body: bytes, signature: str | None) -> bool:
     """Paystack signs webhook bodies with HMAC-SHA512 using the secret key."""
     if not signature or not is_configured():

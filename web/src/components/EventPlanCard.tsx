@@ -10,7 +10,8 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
   const limited = plan.guest_limit !== null;
   const used = limited ? Math.min(plan.guest_count / Math.max(plan.guest_limit ?? 1, 1), 1) : 0;
   const nearLimit = limited && used >= 0.8;
-  const canUpgrade = plan.source !== 'account_pro' && limited;
+  const unlocked = plan.source === 'account_pro' || plan.source === 'planner';
+  const canUpgrade = !unlocked && limited;
 
   return (
     <section
@@ -21,7 +22,7 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
         <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-2">Event plan</p>
         <h2 id="event-plan-title" className="font-headline text-2xl">
           {plan.tier_name}
-          {plan.source === 'account_pro' && (
+          {unlocked && (
             <span className="ml-2 align-middle text-xs font-semibold text-brand">All features included</span>
           )}
         </h2>

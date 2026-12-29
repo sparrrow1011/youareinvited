@@ -619,6 +619,9 @@ def join_celebration(invite: EventInvite, user) -> Response:
     invite.accepted_by = user
     invite.accepted_at = timezone.now()
     invite.save(update_fields=['accepted_by', 'accepted_at'])
+    if invite.role == EventRole.PLANNER:
+        from .planner import auto_cover  # avoids a circular import
+        auto_cover(user, list(celebration.events.all()))
     return Response(
         {'detail': 'You joined the celebration.', 'code': 'joined',
          'celebration_id': str(celebration.id), 'role': invite.role},

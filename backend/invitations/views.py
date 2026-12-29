@@ -44,7 +44,7 @@ from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
-from .plans import check_guest_limit, event_plan, shows_watermark
+from .plans import check_guest_limit, cover_hint, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
 
@@ -995,6 +995,7 @@ class EventViewSet(viewsets.ModelViewSet):
         user = self.request.user
         return (
             access.with_roles(access.events_for(user), user)
+            .annotate(may_be_covered=cover_hint())
             .select_related('owner__profile', 'plan_tier', 'celebration')
             .prefetch_related('schedule_items', 'gift_links')
             .order_by('-date', '-created_at')
@@ -1017,7 +1018,9 @@ class EventViewSet(viewsets.ModelViewSet):
             elif occasion:
                 extra['whatsapp_message_template'] = occasion.message
 
-        serializer.save(**extra)
+        event = serializer.save(**extra)
+        from . import planner  # imports views' neighbours; keep it lazy
+        planner.on_event_joined(event, self.request.user)
 
     # Event details drawn on the themed card; changing one redraws the cards.
     CARD_FIELDS = ('theme', 'theme_data', 'name', 'date', 'start_time', 'venue_name', 'venue_address')

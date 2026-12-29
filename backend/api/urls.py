@@ -39,6 +39,7 @@ from invitations.superadmin_views import (
     superadmin_user_events,
     superadmin_event_detail,
 )
+from invitations import admin_payments
 
 def health_check(_request):
     return JsonResponse({"status": "ok", "service": "you_are_invited_api lrst"})
@@ -64,6 +65,10 @@ urlpatterns = [
     path('api/superadmin/users/<int:user_id>/', superadmin_user_detail),
     path('api/superadmin/users/<int:user_id>/events/', superadmin_user_events),
     path('api/superadmin/events/<uuid:event_id>/', superadmin_event_detail),
+    path('api/superadmin/payments/', admin_payments.payments),
+    path('api/superadmin/payments/<uuid:payment_id>/refund/', admin_payments.refund),
+    path('api/superadmin/guest-payments/', admin_payments.guest_payments),
+    path('api/superadmin/payouts/', admin_payments.payouts),
 ]
 
 if not settings.USE_S3_STORAGE and not settings.IS_VERCEL:
