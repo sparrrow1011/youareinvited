@@ -938,11 +938,6 @@ export default function EventPage() {
 
   return (
     <div className="bg-lp-background font-body text-on-surface min-h-screen">
-      {/* Aurora background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-brand/10 blur-[150px]" />
-        <div className="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full bg-tertiary/10 blur-[150px]" />
-      </div>
 
       <OrganizerWorkspaceSidebar
         identityName={workspaceIdentityName}
@@ -951,11 +946,8 @@ export default function EventPage() {
         brandLogoUrl={workspaceBrandLogoUrl}
         navLinks={NAV_LINKS}
         primaryAction={(
-          <button
-            onClick={openAddForm}
-            className="w-full bg-brand text-white py-3 rounded-full font-medium shadow-lg shadow-brand/20 hover:scale-[1.02] active:scale-[0.98] transition-all text-sm"
-          >
-            + Add Guest
+          <button onClick={openAddForm} className="fx-pill">
+            Add guest
           </button>
         )}
         secondaryActions={[
@@ -1036,7 +1028,8 @@ export default function EventPage() {
           <div className="mb-8 lg:mb-10">
             <div className="flex flex-col gap-4">
               <div>
-                <h1 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
+                <p className="fx-lbl">Event</p>
+                <h1 className="ba-title mb-3">
                   {event?.name}
                 </h1>
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">

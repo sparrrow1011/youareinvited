@@ -234,7 +234,7 @@ export default function SettingsPage() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'youareinvited-account-export.json';
+      link.download = 'bidden-account-export.json';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -295,11 +295,6 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-lp-background text-on-surface font-body">
       {settings && !settings.email_verified && <VerificationBanner />}
 
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-16 -left-20 w-[520px] h-[520px] rounded-full bg-brand/10 blur-[140px]" />
-        <div className="absolute top-1/3 -right-16 w-[420px] h-[420px] rounded-full bg-tertiary/10 blur-[120px]" />
-        <div className="absolute -bottom-24 left-1/3 w-[460px] h-[460px] rounded-full bg-secondary-container/20 blur-[130px]" />
-      </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-8 lg:py-12">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between mb-10">

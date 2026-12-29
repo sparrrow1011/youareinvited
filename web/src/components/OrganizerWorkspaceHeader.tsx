@@ -17,28 +17,15 @@ export default function OrganizerWorkspaceHeader({
   navLinks = [],
 }: OrganizerWorkspaceHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-lp-background/60 backdrop-blur-md border-b border-outline-variant/10">
+    <header className="ba-head">
       {children}
 
       {navLinks.length > 0 && (
         <div className="lg:hidden px-4 sm:px-6 pb-4 overflow-x-auto">
-          <div className="flex items-center gap-2 min-w-max">
+          <div className="ba-chips">
             {navLinks.map(({ icon, label, href, active }) => (
-              <Link
-                key={label}
-                href={href}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${
-                  active
-                    ? 'bg-brand text-white border-brand shadow-lg shadow-brand/15'
-                    : 'bg-white/70 text-on-surface-variant border-outline-variant/10'
-                }`}
-              >
-                <span
-                  className="material-symbols-outlined text-base"
-                  style={active ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                >
-                  {icon}
-                </span>
+              <Link key={label} href={href} className="ba-chip" aria-current={active ? 'page' : undefined}>
+                <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
                 <span>{label}</span>
               </Link>
             ))}

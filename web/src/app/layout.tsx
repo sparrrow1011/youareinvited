@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Inter, Noto_Serif, Manrope } from 'next/font/google';
+import { Noto_Serif, Manrope, Newsreader, Josefin_Sans } from 'next/font/google';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { DialogProvider } from '@/components/DialogProvider';
 import {
@@ -11,9 +11,8 @@ import {
   softwareApplicationJsonLd,
   websiteJsonLd,
 } from '@/lib/seo';
+import PageTransitions from '@/components/bidden/PageTransitions';
 import './globals.css';
-
-const inter = Inter({ subsets: ['latin'] });
 
 const notoSerif = Noto_Serif({
   subsets: ['latin'],
@@ -28,10 +27,27 @@ const manrope = Manrope({
   weight: ['300', '400', '500', '600', '700'],
 });
 
+// bidden brand fonts, used by pages that opt into the `.bidden` theme.
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  variable: '--font-newsreader',
+  style: ['normal', 'italic'],
+  weight: ['300', '400', '500'],
+  // Next has no fallback metrics for Newsreader; skip the size-adjust step.
+  adjustFontFallback: false,
+  fallback: ['Georgia', 'serif'],
+});
+
+const josefin = Josefin_Sans({
+  subsets: ['latin'],
+  variable: '--font-josefin',
+  weight: ['300', '400', '600', '700'],
+});
+
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
-    default: 'YouAreInvited | Digital Invitations With QR Check-In',
+    default: 'bidden | Digital Invitations With QR Check-In',
     template: `%s | ${siteName}`,
   },
   description: defaultDescription,
@@ -55,7 +71,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'YouAreInvited | Digital Invitations With QR Check-In',
+    title: 'bidden | Digital Invitations With QR Check-In',
     description: defaultDescription,
     url: '/',
     siteName,
@@ -65,13 +81,13 @@ export const metadata: Metadata = {
         url: '/img/event.jpg',
         width: 1200,
         height: 630,
-        alt: 'YouAreInvited digital event invitation platform',
+        alt: 'bidden digital event invitation platform',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'YouAreInvited | Digital Invitations With QR Check-In',
+    title: 'bidden | Digital Invitations With QR Check-In',
     description: defaultDescription,
     images: ['/img/event.jpg'],
   },
@@ -79,8 +95,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="bd-first" suppressHydrationWarning>
       <head>
+        {/* Shared bidden nav, menu and footer styles; the static homepage links the same file. */}
+        <link rel="stylesheet" href="/bidden/shell.css" />
         <link
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0,0"
@@ -96,7 +114,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className={`${inter.className} ${notoSerif.variable} ${manrope.variable}`}>
+      <body className={`${notoSerif.variable} ${manrope.variable} ${newsreader.variable} ${josefin.variable} font-body bg-lp-background text-on-lp-background`}>
+        <PageTransitions />
         <GoogleAuthProvider>
           <DialogProvider>
             {children}

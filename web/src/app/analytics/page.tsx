@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Wordmark from '@/components/bidden/Wordmark';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -95,7 +96,7 @@ export default function AnalyticsPage() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'youareinvited-analytics-report.csv';
+      link.download = 'bidden-analytics-report.csv';
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -159,10 +160,6 @@ export default function AnalyticsPage() {
 
   return (
     <div className="bg-lp-background font-body text-on-surface min-h-screen">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-brand/10 blur-[150px]" />
-        <div className="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full bg-tertiary/10 blur-[150px]" />
-      </div>
 
       <OrganizerWorkspaceSidebar
         identityName={workspaceIdentityName}
@@ -190,8 +187,8 @@ export default function AnalyticsPage() {
         <OrganizerWorkspaceHeader navLinks={NAV_LINKS}>
           <div className="px-4 sm:px-6 lg:px-12 py-4 lg:h-20 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center justify-between lg:hidden">
-              <Link href="/" className="text-lg font-headline italic text-tertiary">
-                YouAreInvited
+              <Link href="/" aria-label="bidden home" className="inline-flex">
+                <Wordmark clipId="wm-analytics-mobile" className="h-6 w-[85px] text-on-surface" />
               </Link>
               <div className="flex items-center gap-2">
                 <button

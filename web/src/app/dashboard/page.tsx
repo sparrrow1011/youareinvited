@@ -7,6 +7,8 @@ import { eventService, authService, invitationService, Event, InvitationStats, A
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import VerificationBanner from '@/components/VerificationBanner';
+import Wordmark from '@/components/bidden/Wordmark';
+import { Arrow } from '@/components/bidden/Editorial';
 
 const ATTENTION_ICONS: Record<AttentionItem['kind'], string> = {
   countdown: 'event_upcoming',
@@ -267,12 +269,6 @@ export default function DashboardPage() {
 
   return (
     <div className="bg-lp-background font-body text-on-surface min-h-screen">
-      {/* Aurora background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-brand/10 blur-[150px]" />
-        <div className="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full bg-tertiary/10 blur-[150px]" />
-      </div>
-
       <OrganizerWorkspaceSidebar
         identityName={workspaceIdentityName}
         identityMeta={workspaceIdentityMeta}
@@ -280,11 +276,9 @@ export default function DashboardPage() {
         brandLogoUrl={workspaceBrandLogoUrl}
         navLinks={NAV_LINKS}
         primaryAction={(
-          <button
-            onClick={() => router.push('/events/new')}
-            className="w-full bg-brand text-white py-3 rounded-full font-medium shadow-lg shadow-brand/20 hover:scale-[1.02] active:scale-[0.98] transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
-          >
-            + New Event
+          <button onClick={() => router.push('/events/new')} className="fx-pill">
+            New event
+            <Arrow />
           </button>
         )}
         secondaryActions={[
@@ -299,60 +293,33 @@ export default function DashboardPage() {
         <OrganizerWorkspaceHeader navLinks={NAV_LINKS}>
           <div className="px-4 sm:px-6 lg:px-12 py-4 lg:h-20 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center justify-between lg:hidden">
-              <Link href="/" className="text-lg font-headline italic text-tertiary">
-                YouAreInvited
+              <Link href="/" aria-label="bidden home" className="inline-flex">
+                <Wordmark clipId="wm-dashboard-mobile" className="h-6 w-auto text-[#2b1c24]" />
               </Link>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => router.push('/events/new')}
-                  className="px-4 py-2 rounded-full bg-brand text-white text-xs font-semibold shadow-lg shadow-brand/20 disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  New Event
+                <button onClick={() => router.push('/events/new')} className="fx-pill ba-pill-sm">
+                  New event
                 </button>
-                <Link
-                  href="/settings"
-                  className="p-2 rounded-full bg-surface-container-low text-on-surface-variant"
-                  aria-label="Settings"
-                >
-                  <span className="material-symbols-outlined text-base">settings</span>
+                <Link href="/settings" className="ba-icon-btn" aria-label="Settings">
+                  <span className="material-symbols-outlined" aria-hidden="true">settings</span>
                 </Link>
-                <Link
-                  href="/support"
-                  className="p-2 rounded-full bg-surface-container-low text-on-surface-variant"
-                  aria-label="Support"
-                >
-                  <span className="material-symbols-outlined text-base">support_agent</span>
+                <Link href="/support" className="ba-icon-btn hidden sm:inline-grid" aria-label="Support">
+                  <span className="material-symbols-outlined" aria-hidden="true">support_agent</span>
                 </Link>
-                {workspaceBrandLogoUrl ? (
-                  <img
-                    src={workspaceBrandLogoUrl}
-                    alt={`${workspaceIdentityName} logo`}
-                    className="w-9 h-9 rounded-2xl object-cover border border-white/60 bg-white"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-full bg-brand text-white flex items-center justify-center text-sm font-bold">
-                    {avatarInitial}
-                  </div>
-                )}
-                <button
-                  onClick={handleLogout}
-                  className="p-2 rounded-full bg-surface-container-low text-on-surface-variant"
-                  aria-label="Log out"
-                >
-                  <span className="material-symbols-outlined text-base">logout</span>
+                <button onClick={handleLogout} className="ba-icon-btn" aria-label="Log out">
+                  <span className="material-symbols-outlined" aria-hidden="true">logout</span>
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 bg-surface-container-low px-4 py-2 rounded-full w-full lg:w-96 border border-outline-variant/10 focus-within:border-brand/40 focus-within:ring-2 focus-within:ring-brand/20 transition">
-              <span className="material-symbols-outlined text-on-surface-variant text-sm" aria-hidden="true">search</span>
+            <div className="ba-search w-full lg:w-96">
+              <span className="material-symbols-outlined" aria-hidden="true">search</span>
               <input
                 type="search"
                 value={eventSearch}
                 onChange={(event) => setEventSearch(event.target.value)}
                 placeholder="Search events by name or theme"
                 aria-label="Search events"
-                className="w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant/60 outline-none"
               />
             </div>
 
@@ -360,18 +327,18 @@ export default function DashboardPage() {
               <div className="relative" ref={notificationPanelRef}>
                 <button
                   onClick={() => setNotificationsOpen((open) => !open)}
-                  className="relative p-2 text-on-surface-variant hover:text-brand transition-colors"
+                  className="ba-icon-btn relative"
                   aria-label="Notifications"
                   aria-expanded={notificationsOpen}
                 >
                   <span className="material-symbols-outlined">notifications</span>
                   {notifications.length > 0 && (
-                    <span className="absolute top-2 right-2 w-2 h-2 bg-tertiary rounded-full" />
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#006b5f]" />
                   )}
                 </button>
 
                 {notificationsOpen && (
-                  <div className="absolute right-0 top-full mt-3 w-80 rounded-3xl border border-white/60 bg-white/90 backdrop-blur-xl shadow-2xl overflow-hidden">
+                  <div className="ba-card absolute right-0 top-full mt-3 w-80 overflow-hidden">
                     <div className="px-5 py-4 border-b border-outline-variant/10 flex items-center justify-between">
                       <div>
                         <p className="text-sm font-semibold text-on-surface">Notifications</p>
@@ -398,24 +365,9 @@ export default function DashboardPage() {
                 )}
               </div>
 
-              <div className="h-8 w-px bg-outline-variant/20" />
-              <div className="flex items-center gap-3 rounded-full bg-white/70 px-2 py-2 border border-white/50">
-                {workspaceBrandLogoUrl ? (
-                  <img
-                    src={workspaceBrandLogoUrl}
-                    alt={`${workspaceIdentityName} logo`}
-                    className="w-10 h-10 rounded-2xl object-cover border border-white/60 bg-white"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-brand text-white flex items-center justify-center text-sm font-bold">
-                    {avatarInitial}
-                  </div>
-                )}
-                <div className="pr-2">
-                  <p className="text-sm font-medium text-on-surface leading-tight">{workspaceIdentityName}</p>
-                  <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">{workspaceIdentityMeta}</p>
-                </div>
-              </div>
+              <Link href="/settings" className="ba-icon-btn" aria-label="Settings">
+                <span className="material-symbols-outlined" aria-hidden="true">settings</span>
+              </Link>
             </div>
           </div>
         </OrganizerWorkspaceHeader>
@@ -425,16 +377,17 @@ export default function DashboardPage() {
         <section className="px-4 sm:px-6 lg:px-12 py-8 lg:py-10 max-w-7xl mx-auto pb-24">
           {/* Greeting */}
           <div className="mb-10 lg:mb-12">
-            <h2 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
-              Welcome back, <span className="italic font-normal">{firstName}.</span>
-            </h2>
-            <p className="text-sm sm:text-base text-on-surface-variant">Here is what needs doing across your events.</p>
+            <p className="fx-lbl">Dashboard</p>
+            <h1 className="ba-title">
+              Welcome back, <em>{firstName}.</em>
+            </h1>
+            <p className="ba-sub">Here is what needs doing across your events.</p>
           </div>
 
           {/* Needs attention */}
           {events.length > 0 && (
-            <div className="mb-12 lg:mb-16 rounded-3xl border border-white/40 bg-white/70 p-5 shadow-sm backdrop-blur-xl sm:p-6">
-              <h3 className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Needs attention</h3>
+            <div className="ba-card mb-12 lg:mb-16 p-5 sm:p-7">
+              <h2 className="ba-kicker">Needs attention</h2>
               {!attention ? (
                 <div className="mt-4 space-y-2">
                   {[0, 1].map((i) => <div key={i} className="h-12 animate-pulse rounded-2xl bg-surface-container" />)}
@@ -453,7 +406,7 @@ export default function DashboardPage() {
                             : 'bg-surface-container/70 text-on-surface hover:bg-surface-container-high'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-[20px] text-brand" aria-hidden="true">{ATTENTION_ICONS[item.kind]}</span>
+                        <span className="material-symbols-outlined text-[20px] text-[#006b5f]" aria-hidden="true">{ATTENTION_ICONS[item.kind]}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-medium">{item.text}</span>
                           {item.kind !== 'countdown' && (
@@ -472,37 +425,24 @@ export default function DashboardPage() {
           <div className="space-y-12 lg:space-y-14">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
               <div>
-                <h3 className="font-headline text-2xl sm:text-3xl font-normal text-on-surface">My Events</h3>
-                <p className="text-sm text-on-surface-variant mt-2">
-                  Design, manage, and monitor each event from a single editorial-style workspace.
-                </p>
+                <h2 className="ba-h2">My <em>events</em></h2>
+                <p className="ba-sub">Design, manage and monitor each event from one place.</p>
               </div>
-              <button
-                onClick={() => router.push('/events/new')}
-                className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline underline-offset-4 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <span className="material-symbols-outlined text-base">add</span>
-                New Event
+              <button onClick={() => router.push('/events/new')} className="fx-link self-start sm:self-auto">
+                New event
+                <Arrow />
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-              <div className="group relative overflow-hidden rounded-[2rem] p-[1px] bg-gradient-to-br from-brand-container via-tertiary-container to-secondary-container shadow-xl min-h-[420px] flex flex-col">
-                <div className="bg-white/90 backdrop-blur-md rounded-[calc(2rem-1px)] flex-1 flex flex-col items-center justify-center text-center p-10 sm:p-12">
-                  <div className="w-20 h-20 rounded-full bg-brand/10 flex items-center justify-center mb-6 transition-colors group-hover:bg-brand/20">
-                    <span className="material-symbols-outlined text-4xl text-brand">add</span>
-                  </div>
-                  <h4 className="font-headline text-2xl mb-2 text-on-surface">Design New Event</h4>
-                  <p className="text-on-surface-variant text-sm leading-relaxed max-w-xs mb-8">
-                    Begin a new celebration and step straight into the design studio.
-                  </p>
-                  <button
-                    onClick={() => router.push('/events/new')}
-                    className="bg-brand text-white px-10 py-3 rounded-full font-semibold shadow-md transition-all hover:bg-brand-dim disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Create Event
-                  </button>
-                </div>
+              <div className="ba-new group">
+                <span className="ba-new-plus" aria-hidden="true">+</span>
+                <h3 className="ba-card-title">Design a new event</h3>
+                <p className="ba-sub max-w-xs">Begin a new celebration and step straight into the design studio.</p>
+                <button onClick={() => router.push('/events/new')} className="fx-pill mt-7">
+                  Create event
+                  <Arrow />
+                </button>
               </div>
 
               {loading && Array.from({ length: 2 }).map((_, index) => (
@@ -560,7 +500,7 @@ export default function DashboardPage() {
                 return (
                   <article
                     key={event.id}
-                    className="group relative bg-surface-container-lowest rounded-[2rem] overflow-hidden shadow-[0_12px_40px_rgba(47,51,54,0.04)] hover:shadow-2xl transition-all duration-500 flex flex-col min-h-[420px]"
+                    className="ba-card ba-event group relative overflow-hidden flex flex-col min-h-[420px]"
                   >
                     <div className="h-40 overflow-hidden relative bg-surface-container">
                       {imageUrl ? (
@@ -576,25 +516,19 @@ export default function DashboardPage() {
                         <div className={`w-full h-full bg-gradient-to-br ${EVENT_GRADIENTS[idx % EVENT_GRADIENTS.length]}`} />
                       )}
 
-                      <div className="absolute top-4 left-4 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface">
-                          {getEventCategoryLabel(event)}
-                        </span>
-                      </div>
+                      <span className="ba-tag absolute top-4 left-4">{getEventCategoryLabel(event)}</span>
 
-                      <div className={`absolute top-4 right-4 ${status.badgeClass} backdrop-blur-md px-3 py-1 rounded-full flex items-center gap-2`}>
-                        <span className={`w-2 h-2 rounded-full ${status.dotClass}`} />
-                        <span className="text-[10px] font-bold uppercase tracking-widest">{status.label}</span>
-                      </div>
+                      <span className="ba-tag absolute top-4 right-4">
+                        <span className={`w-2 h-2 rounded-full ${status.dotClass}`} aria-hidden="true" />
+                        {status.label}
+                      </span>
                     </div>
 
                     <div className="p-6 sm:p-8 flex-1 flex flex-col">
                       <div className="flex justify-between items-start gap-4 mb-4">
                         <div className="min-w-0">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-tertiary mb-1">
-                            {formatEventDate(event.date)}
-                          </p>
-                          <h4 className="font-headline text-2xl text-on-surface line-clamp-2">{event.name}</h4>
+                          <p className="ba-kicker">{formatEventDate(event.date)}</p>
+                          <h3 className="ba-card-title line-clamp-2">{event.name}</h3>
                           {sharedRole && (
                             <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand">
                               <span className="material-symbols-outlined text-sm" aria-hidden="true">group</span>
@@ -606,9 +540,9 @@ export default function DashboardPage() {
                         <button
                           onClick={() => router.push(eventHref)}
                           aria-label={`Open ${event.name}`}
-                          className="w-10 h-10 rounded-full border border-outline-variant/20 bg-white/75 text-on-surface-variant flex items-center justify-center transition-colors hover:text-brand hover:border-brand/20 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          className="ba-icon-btn shrink-0"
                         >
-                          <span className="material-symbols-outlined text-base">arrow_outward</span>
+                          <span className="material-symbols-outlined" aria-hidden="true">arrow_outward</span>
                         </button>
                       </div>
 
@@ -637,7 +571,7 @@ export default function DashboardPage() {
                           </div>
                           <div className="mt-2 h-1.5 w-full rounded-full bg-surface-container" aria-hidden="true">
                             <div
-                              className="h-full rounded-full bg-brand"
+                              className="h-full rounded-full bg-[#006b5f]"
                               style={{ width: `${summary.progress.total ? (summary.progress.done / summary.progress.total) * 100 : 0}%` }}
                             />
                           </div>
@@ -649,7 +583,7 @@ export default function DashboardPage() {
                           {eventPills.map((pill) => (
                             <span
                               key={`${event.id}-${pill}`}
-                              className="inline-flex items-center rounded-full bg-surface-container px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant"
+                              className="ba-tag ba-tag-quiet"
                             >
                               {pill}
                             </span>
@@ -660,7 +594,7 @@ export default function DashboardPage() {
                           {isEventOwner(event) ? (
                             <button
                               onClick={() => handleDelete(event.id)}
-                              className="text-xs font-bold uppercase tracking-[0.18em] text-on-surface-variant hover:text-tertiary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                              className="fx-link opacity-60 hover:opacity-100 hover:text-[#a8432b]"
                             >
                               Delete
                             </button>
@@ -669,10 +603,10 @@ export default function DashboardPage() {
                           )}
                           <button
                             onClick={() => router.push(eventHref)}
-                            className="inline-flex items-center gap-2 text-sm font-bold text-brand transition-transform group-hover:translate-x-1 disabled:opacity-40 disabled:cursor-not-allowed disabled:translate-x-0"
+                            className="fx-link"
                           >
-                            {canManageEvent(event) ? 'Manage Event' : 'Open gate'}
-                            <span className="material-symbols-outlined text-base">arrow_forward</span>
+                            {canManageEvent(event) ? 'Manage event' : 'Open gate'}
+                            <Arrow />
                           </button>
                         </div>
                       </div>
@@ -689,9 +623,10 @@ export default function DashboardPage() {
       {/* FAB */}
       <button
         onClick={() => router.push('/events/new')}
-        className="fixed bottom-6 right-4 sm:bottom-8 sm:right-8 bg-on-lp-background text-lp-background w-14 h-14 rounded-full flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all z-50 disabled:opacity-40 disabled:cursor-not-allowed disabled:scale-100"
+        aria-label="New event"
+        className="lg:hidden fixed bottom-6 right-4 sm:bottom-8 sm:right-8 bg-[#2b1c24] text-[#fff3e6] w-14 h-14 rounded-full flex items-center justify-center shadow-[0_18px_36px_-14px_rgb(43_28_36/0.6)] active:scale-95 transition-transform z-50"
       >
-        <span className="material-symbols-outlined">add</span>
+        <span className="material-symbols-outlined" aria-hidden="true">add</span>
       </button>
     </div>
   );

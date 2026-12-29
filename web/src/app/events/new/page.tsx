@@ -1,17 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Wordmark from '@/components/bidden/Wordmark';
 import { useRouter } from 'next/navigation';
 import { eventService, authService, AuthUser } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 
-const Aurora = () => (
-  <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-    <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-brand-container/40 blur-[120px]" />
-    <div className="absolute top-1/3 -right-32 w-[500px] h-[500px] rounded-full bg-tertiary-container/30 blur-[100px]" />
-    <div className="absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-secondary-container/35 blur-[110px]" />
-  </div>
-);
 
 export default function NewEventPage() {
   const router = useRouter();
@@ -42,15 +36,14 @@ export default function NewEventPage() {
 
   return (
     <div className="min-h-screen bg-lp-background flex flex-col px-4 sm:px-6 py-8 sm:py-10">
-      <Aurora />
 
       {user && !user.email_verified && <VerificationBanner />}
 
       <div className="flex-1 flex items-center justify-center">
         <div className="w-full max-w-sm">
           <div className="text-center mb-6 sm:mb-8">
-            <span className="font-headline italic text-brand text-2xl tracking-tight select-none">
-              youareinvited
+            <span role="img" aria-label="bidden" className="inline-flex">
+              <Wordmark clipId="wm-new-event" className="h-8 w-[114px] text-on-surface" />
             </span>
           </div>
 

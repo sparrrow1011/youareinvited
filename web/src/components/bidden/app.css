@@ -1,0 +1,153 @@
+/* Organiser app (dashboard, events, analytics, settings) in the bidden theme.
+   Scoped to .ba-app, which AppTheme.tsx puts beside .bidden (Tailwind tokens) and .fx (editorial kit). */
+
+.fx.ba-app {
+  --card: #fcfbf8;
+  --card-line: rgb(74 47 58 / 0.1);
+  --card-shadow: 0 1px 0 rgb(74 47 58 / 0.04), 0 22px 44px -32px rgb(43 28 36 / 0.32);
+  /* one step lighter than the marketing surfaces: inputs, tabs and table heads sit quieter */
+  --c-surface-container-low: 246 242 235;
+  --c-surface-container: 241 236 228;
+  --c-surface-container-high: 234 226 213;
+  min-height: 100vh;
+  overflow-x: visible; /* keep sticky headers working */
+}
+.fx.ba-app img { display: revert; }
+
+/* ───── the old frosted-glass look → flat Paper ───── */
+.ba-app .backdrop-blur-sm,
+.ba-app .backdrop-blur,
+.ba-app .backdrop-blur-md,
+.ba-app .backdrop-blur-lg,
+.ba-app .backdrop-blur-xl { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+.ba-app .bg-white,
+.ba-app .bg-white\/50,
+.ba-app .bg-white\/55,
+.ba-app .bg-white\/60,
+.ba-app .bg-white\/70,
+.ba-app .bg-white\/75,
+.ba-app .bg-white\/80,
+.ba-app .bg-white\/85,
+.ba-app .bg-white\/90 { background-color: var(--card); }
+
+.ba-app .border-white\/40,
+.ba-app .border-white\/50,
+.ba-app .border-white\/60 { border-color: var(--card-line); }
+
+.ba-app .shadow-sm,
+.ba-app .shadow-md,
+.ba-app .shadow-lg,
+.ba-app .shadow-xl { box-shadow: var(--card-shadow); }
+
+.ba-app .material-symbols-outlined { font-variation-settings: 'wght' 300; }
+
+.ba-app :focus-visible { outline-color: var(--accent); }
+.ba-app ::selection { background: rgb(0 107 95 / 0.2); }
+
+/* ───── sidebar (OrganizerWorkspaceSidebar) ───── */
+.ba-side {
+  position: fixed; inset: 0 auto 0 0; z-index: 40; width: 16rem; height: 100vh;
+  display: none; flex-direction: column; padding: 30px 0 24px;
+  background: #f1ece4; border-right: 1px solid var(--line);
+}
+@media (min-width: 1024px) { .ba-side { display: flex; } }
+.ba-side-logo { display: inline-flex; margin: 0 28px 34px; color: var(--ink); }
+.ba-side-logo svg { height: 28px; width: auto; }
+.ba-side-id { display: flex; align-items: center; gap: 12px; margin: 0 20px 30px; padding: 12px; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); }
+.ba-side-id p { margin: 0; }
+.ba-side-name { font-size: 0.9375rem; font-weight: 400; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-side-meta { margin-top: 2px !important; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.ba-avatar {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--ink); color: #fff3e6; font-family: var(--serif); font-size: 1.15rem; font-style: italic;
+}
+.ba-avatar-img { flex: none; width: 40px; height: 40px; border-radius: 12px; object-fit: cover; background: #fff; box-shadow: 0 0 0 1px var(--card-line); }
+
+.ba-side-nav { flex: 1; display: grid; align-content: start; gap: 2px; }
+.ba-side-link {
+  position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 28px;
+  border: 0; background: none; cursor: pointer; text-align: left;
+  font: 600 0.75rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum);
+  opacity: 0.72; transition: opacity 0.2s, background-color 0.2s;
+}
+.ba-side-link .material-symbols-outlined { font-size: 20px; }
+.ba-side-link:hover { opacity: 1; }
+.ba-side-link[aria-current='page'] { opacity: 1; color: var(--ink); background: rgb(74 47 58 / 0.06); }
+.ba-side-link[aria-current='page']::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+.ba-side-cta { padding: 16px 20px 0; }
+.ba-side-cta .fx-pill { width: 100%; height: 48px; justify-content: center; border: 0; cursor: pointer; font-family: var(--sans); }
+.ba-side-foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 0; }
+.ba-side-foot .ba-side-link { padding-top: 10px; padding-bottom: 10px; }
+
+/* ───── header (OrganizerWorkspaceHeader) ───── */
+.ba-head { position: sticky; top: 0; z-index: 30; background: rgb(246 243 238 / 0.98); border-bottom: 1px solid var(--line); }
+.ba-chips { display: flex; align-items: center; gap: 8px; min-width: max-content; }
+.ba-chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px;
+  font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--plum); background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line);
+}
+.ba-chip .material-symbols-outlined { font-size: 18px; }
+.ba-chip[aria-current='page'] { background: var(--ink); color: #fff3e6; box-shadow: none; }
+
+/* ───── shared app pieces ───── */
+.ba-card { background: var(--card); border-radius: 24px; box-shadow: 0 0 0 1px var(--card-line), var(--card-shadow); }
+.ba-icon-btn {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  color: var(--plum); background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); transition: color 0.2s, box-shadow 0.2s;
+}
+.ba-icon-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px rgb(74 47 58 / 0.3); }
+.ba-icon-btn .material-symbols-outlined { font-size: 20px; }
+.ba-search {
+  display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 18px; border-radius: 999px;
+  background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); transition: box-shadow 0.2s;
+}
+.ba-search:focus-within { box-shadow: inset 0 0 0 1px var(--plum); }
+.ba-search input { width: 100%; border: 0; background: none; outline: none; font: 300 0.9375rem/1 var(--sans); color: var(--ink); }
+.ba-search input::placeholder { color: rgb(74 47 58 / 0.5); }
+.ba-search .material-symbols-outlined { font-size: 20px; color: var(--plum); opacity: 0.7; }
+.ba-app .ba-pill-sm { height: 40px; padding: 0 18px; white-space: nowrap; border: 0; cursor: pointer; font-family: var(--sans); font-size: 0.6875rem; }
+
+/* ───── type for app pages ───── */
+.ba-title, .ba-h2 { margin: 0.35em 0 0; font-family: var(--serif); font-weight: 300; text-transform: uppercase; line-height: 0.98; letter-spacing: 0.005em; color: var(--ink); }
+.ba-title { font-size: clamp(2.3rem, 3.8vw, 3.6rem); }
+.ba-h2 { margin-top: 0; font-size: clamp(1.9rem, 2.8vw, 2.6rem); }
+.ba-title em, .ba-h2 em { font-style: italic; text-transform: none; font-size: 1.15em; letter-spacing: -0.01em; }
+.ba-sub { margin-top: 0.7em; font-size: 1.0625rem; line-height: 1.5; color: var(--plum); }
+.ba-kicker { margin: 0 0 0.5em; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+.ba-card-title { font-family: var(--serif); font-weight: 400; font-size: clamp(1.5rem, 1.9vw, 1.75rem); line-height: 1.1; color: var(--ink); }
+
+/* ───── dashboard pieces ───── */
+.ba-new {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  min-height: 420px; padding: 40px 32px; border-radius: 24px; border: 1.5px dashed rgb(74 47 58 / 0.22);
+  transition: border-color 0.25s, background-color 0.25s;
+}
+.ba-new:hover { border-color: var(--accent); background: rgb(252 251 248 / 0.7); }
+.ba-new-plus {
+  display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 22px; border-radius: 50%;
+  font-family: var(--serif); font-weight: 300; font-size: 2.6rem; line-height: 1; color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgb(0 107 95 / 0.35);
+}
+.ba-new .fx-pill { border: 0; cursor: pointer; font-family: var(--sans); }
+.ba-tag {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  background: var(--card); color: var(--ink); font-size: 0.625rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  box-shadow: 0 0 0 1px var(--card-line);
+}
+.ba-tag-quiet { background: transparent; color: var(--plum); }
+.ba-event { transition: box-shadow 0.35s, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.ba-event:hover { transform: translateY(-3px); box-shadow: 0 0 0 1px var(--card-line), 0 34px 60px -34px rgb(43 28 36 / 0.45); }
+.ba-event .fx-link { border: 0; background-color: transparent; cursor: pointer; font-family: var(--sans); }
+@media (max-width: 639px) { .ba-app .ba-pill-sm { display: none; } }
+
+/* ───── gate screens (security/event) ───── */
+.ba-gate-ico { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; color: var(--accent); box-shadow: inset 0 0 0 1px rgb(0 107 95 / 0.35); }
+.ba-gate-ico .material-symbols-outlined { font-size: 28px; }
+.ba-field-lbl { display: block; margin-bottom: 8px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-pill-full { width: 100%; height: 52px; justify-content: center; border: 0; cursor: pointer; font-family: var(--sans); }
+.ba-app .ba-pill-full:disabled { opacity: 0.5; cursor: not-allowed; }
+.ba-seg { padding: 4px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); }
+.ba-seg button { white-space: nowrap; font-family: var(--sans); font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; }
+@media (max-width: 400px) { .ba-seg button .material-symbols-outlined { display: none; } }
