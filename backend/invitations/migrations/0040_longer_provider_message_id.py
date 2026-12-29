@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('invitations', '0037_privacy_consent'),
+        ('invitations', '0039_aso_ebi'),
     ]
 
     operations = [

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { eventService, authService, invitationService, Event, InvitationStats, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS, type Attention, type AttentionItem } from '@/lib/api';
+import { eventService, authService, invitationService, celebrationService, Event, InvitationStats, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS, type Attention, type AttentionItem, type Celebration } from '@/lib/api';
 import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
 import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
 import VerificationBanner from '@/components/VerificationBanner';
@@ -161,6 +161,11 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [eventSearch, setEventSearch] = useState('');
+  const [celebrations, setCelebrations] = useState<Celebration[]>([]);
+  const [newCelebrationOpen, setNewCelebrationOpen] = useState(false);
+  const [newCelebrationName, setNewCelebrationName] = useState('');
+  const [creatingCelebration, setCreatingCelebration] = useState(false);
+  const [celebrationError, setCelebrationError] = useState('');
   const notificationPanelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -178,7 +183,22 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
     // Loaded on its own so a slow checklist never holds up the event list.
     eventService.attention().then(setAttention).catch(console.error);
+    celebrationService.list().then(setCelebrations).catch(console.error);
   }, []);
+
+  const handleCreateCelebration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCelebrationName.trim()) return;
+    setCreatingCelebration(true);
+    setCelebrationError('');
+    try {
+      const celebration = await celebrationService.create(newCelebrationName.trim());
+      router.push(`/celebrations/${celebration.id}`);
+    } catch {
+      setCelebrationError('Could not create the celebration. Try again.');
+      setCreatingCelebration(false);
+    }
+  };
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -258,13 +278,29 @@ export default function DashboardPage() {
   ];
 
   const normalizedSearch = eventSearch.trim().toLowerCase();
-  const filteredEvents = normalizedSearch
-    ? events.filter((event) => {
-        const name = event.name?.toLowerCase() ?? '';
-        const theme = formatThemeLabel(event.theme).toLowerCase();
-        return name.includes(normalizedSearch) || theme.includes(normalizedSearch);
-      })
-    : events;
+  const matchesSearch = (event: Event) => {
+    if (!normalizedSearch) return true;
+    const name = event.name?.toLowerCase() ?? '';
+    const theme = formatThemeLabel(event.theme).toLowerCase();
+    const celebrationName = event.celebration?.name.toLowerCase() ?? '';
+    return name.includes(normalizedSearch) || theme.includes(normalizedSearch) || celebrationName.includes(normalizedSearch);
+  };
+  // Events in a celebration the user can open show inside that celebration's card, not again below.
+  const celebrationIds = new Set(celebrations.map((celebration) => celebration.id));
+  const eventsByCelebration = new Map<string, Event[]>();
+  events.forEach((event) => {
+    if (event.celebration && celebrationIds.has(event.celebration.id)) {
+      eventsByCelebration.set(event.celebration.id, [...(eventsByCelebration.get(event.celebration.id) ?? []), event]);
+    }
+  });
+  const visibleCelebrations = celebrations.filter((celebration) =>
+    !normalizedSearch
+    || celebration.name.toLowerCase().includes(normalizedSearch)
+    || (eventsByCelebration.get(celebration.id) ?? []).some(matchesSearch),
+  );
+  const filteredEvents = events.filter(
+    (event) => !(event.celebration && celebrationIds.has(event.celebration.id)) && matchesSearch(event),
+  );
 
   return (
     <div className="bg-lp-background font-body text-on-surface min-h-screen">
@@ -470,6 +506,141 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {/* Celebrations: several events with one guest list */}
+          <div className="mb-12 lg:mb-16">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+              <div>
+                <h3 className="font-headline text-2xl sm:text-3xl font-normal text-on-surface">Celebrations</h3>
+                <p className="text-sm text-on-surface-variant mt-2">
+                  A wedding with a trad, a church service and a reception? Group them: one guest list, one link per guest.
+                </p>
+              </div>
+              {!newCelebrationOpen && (
+                <button
+                  type="button"
+                  onClick={() => setNewCelebrationOpen(true)}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline underline-offset-4"
+                >
+                  <span className="material-symbols-outlined text-base" aria-hidden="true">add</span>
+                  New celebration
+                </button>
+              )}
+            </div>
+
+            {newCelebrationOpen && (
+              <form
+                onSubmit={handleCreateCelebration}
+                className="mb-6 flex flex-col gap-3 rounded-3xl border border-white/40 bg-white/70 p-5 backdrop-blur-xl sm:flex-row sm:items-end"
+              >
+                <label className="flex-1 text-sm">
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Name your celebration</span>
+                  <input
+                    autoFocus
+                    value={newCelebrationName}
+                    onChange={(e) => setNewCelebrationName(e.target.value)}
+                    placeholder="e.g. Ada & Tolu's wedding"
+                    maxLength={200}
+                    className="w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50 focus:ring-2 focus:ring-brand/20"
+                  />
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setNewCelebrationOpen(false); setNewCelebrationName(''); setCelebrationError(''); }}
+                    className="rounded-full px-5 py-3 text-sm font-medium text-on-surface-variant hover:bg-surface-container"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creatingCelebration || !newCelebrationName.trim()}
+                    className="rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {creatingCelebration ? 'Creating…' : 'Create'}
+                  </button>
+                </div>
+                {celebrationError && <p className="text-sm text-red-600 sm:basis-full" role="alert">{celebrationError}</p>}
+              </form>
+            )}
+
+            {visibleCelebrations.length === 0 && !newCelebrationOpen ? (
+              <p className="rounded-3xl border border-dashed border-outline-variant/30 bg-white/50 px-5 py-4 text-sm text-on-surface-variant">
+                {normalizedSearch ? 'No celebrations match your search.' : 'No celebrations yet. Your separate events still work on their own.'}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                {visibleCelebrations.map((celebration) => {
+                  const celebrationEvents = (eventsByCelebration.get(celebration.id) ?? [])
+                    .slice()
+                    .sort((a, b) => a.date.localeCompare(b.date));
+                  const sharedRole = celebration.my_role && celebration.my_role !== 'owner' ? celebration.my_role : null;
+                  const manages = sharedRole !== 'usher';
+                  return (
+                    <article key={celebration.id} className="rounded-[2rem] border border-white/50 bg-white/80 p-6 shadow-[0_12px_40px_rgba(47,51,54,0.05)] backdrop-blur-xl sm:p-8">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-tertiary mb-1">
+                            {celebration.events.length} event{celebration.events.length === 1 ? '' : 's'} · {celebration.guest_count} guest{celebration.guest_count === 1 ? '' : 's'}
+                          </p>
+                          <h4 className="font-headline text-2xl text-on-surface line-clamp-2">{celebration.name}</h4>
+                          {sharedRole && (
+                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand">
+                              <span className="material-symbols-outlined text-sm" aria-hidden="true">group</span>
+                              {ROLE_LABELS[sharedRole]} · {celebration.owner_name}&apos;s celebration
+                            </p>
+                          )}
+                        </div>
+                        {manages && (
+                          <Link
+                            href={`/celebrations/${celebration.id}`}
+                            aria-label={`Open ${celebration.name}`}
+                            className="w-10 h-10 shrink-0 rounded-full border border-outline-variant/20 bg-white/75 text-on-surface-variant flex items-center justify-center transition-colors hover:text-brand hover:border-brand/20"
+                          >
+                            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_outward</span>
+                          </Link>
+                        )}
+                      </div>
+
+                      <ul className="mt-5 divide-y divide-outline-variant/10 rounded-2xl bg-surface-container-low/60">
+                        {celebrationEvents.length === 0 && (
+                          <li className="px-4 py-3 text-sm text-on-surface-variant">No events yet. Add them from the celebration page.</li>
+                        )}
+                        {celebrationEvents.map((event) => {
+                          const href = canManageEvent(event) ? `/events/${event.id}` : `/security/event/${event.id}`;
+                          const status = getEventStatus(event.date);
+                          return (
+                            <li key={event.id}>
+                              <Link href={href} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-container">
+                                <span className={`h-2 w-2 shrink-0 rounded-full ${status.dotClass}`} aria-hidden="true" />
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm font-medium text-on-surface">{event.name}</span>
+                                  <span className="block text-xs text-on-surface-variant">{formatEventDate(event.date)}</span>
+                                </span>
+                                <span className="text-xs font-semibold text-brand">{canManageEvent(event) ? 'Manage' : 'Open gate'}</span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+
+                      {manages && (
+                        <div className="mt-5 flex justify-end">
+                          <Link
+                            href={`/celebrations/${celebration.id}`}
+                            className="inline-flex items-center gap-2 text-sm font-bold text-brand"
+                          >
+                            Guest list &amp; team
+                            <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
+                          </Link>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-12 lg:space-y-14">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
               <div>
@@ -531,7 +702,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {!loading && events.length > 0 && filteredEvents.length === 0 && (
+              {!loading && events.length > 0 && filteredEvents.length === 0 && normalizedSearch && (
                 <div className="md:col-span-1 xl:col-span-2 rounded-[2rem] border border-dashed border-outline-variant/20 bg-white/55 backdrop-blur-xl min-h-[420px] p-10 sm:p-12 flex flex-col items-center justify-center text-center">
                   <span className="material-symbols-outlined text-4xl text-outline-variant mb-4" aria-hidden="true">search_off</span>
                   <h4 className="font-headline text-2xl text-on-surface mb-2">No events match &quot;{eventSearch.trim()}&quot;</h4>

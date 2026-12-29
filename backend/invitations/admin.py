@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount
 
 
 @admin.register(Invitation)
@@ -184,4 +184,59 @@ class CheckInAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+class AsoEbiOptionInline(admin.TabularInline):
+    model = AsoEbiOption
+    extra = 0
+    fields = ['name', 'colour', 'price_kobo', 'quantity_available', 'is_active']
+
+
+@admin.register(AsoEbi)
+class AsoEbiAdmin(admin.ModelAdmin):
+    list_display = ['title', 'celebration', 'event', 'is_open', 'online_payments', 'created_at']
+    list_filter = ['is_open', 'online_payments']
+    search_fields = ['title', 'celebration__name', 'event__name']
+    raw_id_fields = ['celebration', 'event', 'created_by']
+    inlines = [AsoEbiOptionInline]
+
+
+class AsoEbiOrderItemInline(admin.TabularInline):
+    model = AsoEbiOrderItem
+    extra = 0
+    readonly_fields = ['option', 'option_name', 'unit_price_kobo', 'quantity']
+    can_delete = False
+
+
+@admin.register(AsoEbiOrder)
+class AsoEbiOrderAdmin(admin.ModelAdmin):
+    """Read-only. Hosts change orders in the app; in-app payments only through Paystack."""
+    list_display = ['buyer_name', 'aso_ebi', 'subtotal_naira', 'fee_kobo', 'status', 'payment_method', 'paid_at', 'created_at']
+    list_filter = ['status', 'payment_method', 'created_at']
+    search_fields = ['buyer_name', 'buyer_phone', 'paystack_reference', 'aso_ebi__title']
+    date_hierarchy = 'created_at'
+    inlines = [AsoEbiOrderItemInline]
+
+    @admin.display(description='Amount (₦)', ordering='subtotal_kobo')
+    def subtotal_naira(self, obj):
+        return f"{obj.subtotal_kobo / 100:,.0f}"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PayoutAccount)
+class PayoutAccountAdmin(admin.ModelAdmin):
+    list_display = ['user', 'account_name', 'bank_name', 'subaccount_code', 'updated_at']
+    search_fields = ['user__email', 'account_name', 'subaccount_code']
+    readonly_fields = ['user', 'bank_code', 'bank_name', 'account_number', 'account_name', 'subaccount_code']
+
+    def has_add_permission(self, request):
         return False

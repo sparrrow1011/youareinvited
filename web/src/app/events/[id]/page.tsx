@@ -26,6 +26,7 @@ import EventTeamSection from '@/components/EventTeamSection';
 import EventRemindersSection from '@/components/EventRemindersSection';
 import EventGatesSection from '@/components/EventGatesSection';
 import EventHomeSection from '@/components/EventHomeSection';
+import AsoEbiList from '@/components/AsoEbiList';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
 const NAV_LINKS = [
@@ -78,6 +79,12 @@ const EVENT_TABS = [
     label: 'Photos',
     icon: 'photo_camera',
     description: 'Guest photo gallery, venue QR, and album download.',
+  },
+  {
+    id: 'aso_ebi',
+    label: 'Aso-ebi',
+    icon: 'checkroom',
+    description: 'Fabric orders, payments and the collection list.',
   },
   {
     id: 'team',
@@ -1036,6 +1043,15 @@ export default function EventPage() {
           <div className="mb-8 lg:mb-10">
             <div className="flex flex-col gap-4">
               <div>
+                {event?.celebration && (
+                  <Link
+                    href={`/celebrations/${event.celebration.id}`}
+                    className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand/15"
+                  >
+                    <span className="material-symbols-outlined text-sm" aria-hidden="true">celebration</span>
+                    Part of {event.celebration.name}
+                  </Link>
+                )}
                 <h1 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
                   {event?.name}
                 </h1>
@@ -1183,6 +1199,24 @@ export default function EventPage() {
 
           {activeTab === 'reminders' && event && (
             <EventRemindersSection event={event} onUpgrade={() => openUpgrade('Automatic RSVP reminders come with a paid plan.')} />
+          )}
+
+          {activeTab === 'aso_ebi' && event && (
+            <div className="-mt-12">
+              {event.celebration && (
+                <p className="mt-12 rounded-3xl border border-white/50 bg-white/70 px-5 py-4 text-sm text-on-surface-variant">
+                  This event is part of{' '}
+                  <Link href={`/celebrations/${event.celebration.id}`} className="font-semibold text-brand hover:underline">
+                    {event.celebration.name}
+                  </Link>
+                  . Aso-ebi for the whole celebration lives there.
+                </p>
+              )}
+              <AsoEbiList
+                target={{ event: event.id }}
+                intro={event.celebration ? 'Aso-ebi just for this event.' : undefined}
+              />
+            </div>
           )}
 
           {activeTab === 'team' && event && (

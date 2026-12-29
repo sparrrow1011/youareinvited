@@ -251,12 +251,18 @@ function CheckInContent() {
   }, [eventId, router]);
 
   const guestById = useMemo(() => new Map(guests.map((g) => [g.id, g])), [guests]);
+  // A celebration guest's one QR code holds their guest id, not this event's invitation id.
+  const idByCelebrationGuest = useMemo(
+    () => new Map(guests.filter((g) => g.celebration_guest_id).map((g) => [g.celebration_guest_id as string, g.id])),
+    [guests],
+  );
   const selected = selectedId ? guestById.get(selectedId) ?? null : null;
 
   const openInvitation = useCallback((raw: string) => {
-    const id = extractInvitationId(raw);
-    if (!id) return false;
+    const scanned = extractInvitationId(raw);
+    if (!scanned) return false;
     if (!snapshot) return false;
+    const id = idByCelebrationGuest.get(scanned) ?? scanned;
     if (guestById.has(id)) {
       setSelectedId(id);
       setLookupError(null);
@@ -266,7 +272,7 @@ function CheckInContent() {
       setLookupError('This QR code is not on this event\'s guest list.');
     }
     return true;
-  }, [guestById, snapshot]);
+  }, [guestById, idByCelebrationGuest, snapshot]);
 
   // A QR scanned with the phone's own camera app opens this page with ?invitation=.
   const invitationParam = searchParams.get('invitation');

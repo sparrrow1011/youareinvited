@@ -17,9 +17,15 @@ const DEAD_LINK_TEXT: Record<string, string> = {
 const formatDate = (iso: string): string =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 
-/** Where each role lands after joining: ushers go to the gate, everyone else to the event. */
-const destinationFor = (eventId: string, role?: string | null): string =>
-  role === 'usher' ? `/security/event/${eventId}` : `/events/${eventId}`;
+/** Where each role lands after joining: ushers go to the gate, everyone else to the event.
+ *  A celebration invite lands on the celebration page (ushers on the dashboard, which lists its events). */
+const destinationFor = (
+  target: { eventId?: string; celebrationId?: string },
+  role?: string | null,
+): string => {
+  if (target.celebrationId) return role === 'usher' ? '/dashboard' : `/celebrations/${target.celebrationId}`;
+  return role === 'usher' ? `/security/event/${target.eventId}` : `/events/${target.eventId}`;
+};
 
 export default function JoinEventPage() {
   const params = useParams();
@@ -46,15 +52,21 @@ export default function JoinEventPage() {
     setError(null);
     try {
       const result = await teamService.acceptInvite(token);
-      router.push(destinationFor(result.event_id, result.role ?? preview?.role));
+      router.push(destinationFor(
+        { eventId: result.event_id, celebrationId: result.celebration_id },
+        result.role ?? preview?.role,
+      ));
     } catch (err) {
       const detail = isAxiosError(err) ? (err.response?.data as { detail?: string } | undefined)?.detail : undefined;
-      setError(detail ?? 'Could not join the event. Try again.');
+      setError(detail ?? 'Could not join. Try again.');
       setJoining(false);
     }
   };
 
   const nextParam = encodeURIComponent(`/join/${token}`);
+  const isCelebration = Boolean(preview?.celebration);
+  const noun = isCelebration ? 'celebration' : 'event';
+  const target = { eventId: preview?.event?.id, celebrationId: preview?.celebration?.id };
 
   return (
     <main className="min-h-screen bg-lp-background flex items-center justify-center px-4 sm:px-6 py-10">
@@ -76,13 +88,25 @@ export default function JoinEventPage() {
         {preview && (
           <>
             <p className="text-xs font-semibold uppercase tracking-widest text-brand mb-3">Team invite</p>
-            <h1 className="font-headline text-3xl text-on-surface leading-tight">{preview.event.name}</h1>
-            <p className="mt-1 text-sm text-on-surface-variant">{formatDate(preview.event.date)}</p>
+            <h1 className="font-headline text-3xl text-on-surface leading-tight">
+              {preview.celebration?.name ?? preview.event?.name}
+            </h1>
+            {preview.event && <p className="mt-1 text-sm text-on-surface-variant">{formatDate(preview.event.date)}</p>}
+            {preview.celebration && (
+              <ul className="mt-3 space-y-1 text-sm text-on-surface-variant">
+                {preview.celebration.events.map((event) => (
+                  <li key={event.id}>
+                    <span className="font-semibold text-on-surface">{event.name}</span> · {formatDate(event.date)}
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="mt-6 rounded-2xl bg-surface-container/60 px-4 py-3">
               <p className="text-sm text-on-surface">
                 <span className="font-semibold">{preview.invited_by || 'The host'}</span> invited you to join as{' '}
-                <span className="font-semibold">{ROLE_LABELS[preview.role].toLowerCase()}</span>.
+                <span className="font-semibold">{ROLE_LABELS[preview.role].toLowerCase()}</span>
+                {isCelebration ? ' for every event in this celebration.' : '.'}
               </p>
               <p className="mt-1 text-xs text-on-surface-variant">{ROLE_DESCRIPTIONS[preview.role]}</p>
             </div>
@@ -90,13 +114,13 @@ export default function JoinEventPage() {
             {preview.your_role ? (
               <div className="mt-6">
                 <p className="text-sm text-on-surface-variant mb-4">
-                  You&apos;re already on this event as {ROLE_LABELS[preview.your_role].toLowerCase()}.
+                  You&apos;re already on this {noun} as {ROLE_LABELS[preview.your_role].toLowerCase()}.
                 </p>
                 <Link
-                  href={destinationFor(preview.event.id, preview.your_role)}
+                  href={destinationFor(target, preview.your_role)}
                   className="flex h-12 w-full items-center justify-center rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-dim transition-colors"
                 >
-                  Open the event
+                  Open the {noun}
                 </Link>
               </div>
             ) : preview.status !== 'pending' ? (
@@ -111,7 +135,7 @@ export default function JoinEventPage() {
                   disabled={joining}
                   className="h-12 w-full rounded-full bg-brand text-white text-sm font-semibold hover:bg-brand-dim transition-colors disabled:opacity-60"
                 >
-                  {joining ? 'Joining…' : 'Join event'}
+                  {joining ? 'Joining…' : `Join ${noun}`}
                 </button>
                 {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
               </div>
