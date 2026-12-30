@@ -64,7 +64,7 @@ export default function RemembranceTheme({
         )}
       </section>
 
-      <section style={{ background: C.paper, margin: '0 16px', padding: '24px 22px' }}>
+      <section data-theme-details="" style={{ background: C.paper, margin: '0 16px', padding: '24px 22px' }}>
         <div style={{ ...label, textAlign: 'center' }}>Order of events</div>
         {events.map((item, index) => (
           <div key={`${item.title}-${index}`} style={{ display: 'grid', gridTemplateColumns: '14px 1fr', gap: 14, padding: '16px 0', borderTop: index ? `1px solid ${C.lilacSoft}` : 'none' }}>

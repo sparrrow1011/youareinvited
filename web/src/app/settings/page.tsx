@@ -11,6 +11,10 @@ import {
 } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
 import PurchaseHistory from '@/components/PurchaseHistory';
+import AppTopBar from '@/components/bidden/AppTopBar';
+import '@/components/bidden/home.css';
+import '@/components/bidden/guestpage.css';
+import '@/components/bidden/settings.css';
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (
@@ -32,6 +36,15 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 const getPlanLabel = (plan?: AccountSettings['plan']) => (
   plan === 'pro' ? 'Pro Organizer' : 'Free Organizer'
 );
+
+const SECTIONS = [
+  { id: 'brand', label: 'Brand', icon: 'palette' },
+  { id: 'profile', label: 'Profile', icon: 'person' },
+  { id: 'plan', label: 'Plan & billing', icon: 'receipt_long' },
+  { id: 'security', label: 'Gate security', icon: 'shield_lock' },
+  { id: 'ready', label: 'What’s ready', icon: 'task_alt' },
+  { id: 'data', label: 'Your data', icon: 'database' },
+];
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<AccountSettings | null>(null);
@@ -283,540 +296,455 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-lp-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
-          <p className="text-sm text-on-surface-variant">Loading settings…</p>
-        </div>
+      <div className="ba-home min-h-screen">
+        <AppTopBar user={settings} />
+        <main className="ba-home-main">
+          <div className="ba-st-skel" role="status" aria-label="Loading settings"><i /><i /><i /></div>
+        </main>
       </div>
     );
   }
 
   if (!settings) {
     return (
-      <div className="min-h-screen bg-lp-background flex items-center justify-center px-6">
-        <div className="max-w-md text-center">
-          <p className="text-tertiary text-sm">{pageError || 'Unable to load settings.'}</p>
-          <Link href="/dashboard" className="inline-flex items-center gap-2 mt-4 text-brand font-semibold">
-            <span className="material-symbols-outlined text-base">arrow_back</span>
-            Back to dashboard
-          </Link>
-        </div>
+      <div className="ba-home min-h-screen">
+        <AppTopBar user={null} />
+        <main className="ba-home-main">
+          <div className="ba-card ba-st-sec ba-st-fail">
+            <p className="ba-st-err" role="alert">{pageError || 'Unable to load settings.'}</p>
+            <Link href="/dashboard" className="ba-ghost">
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+              Back to home
+            </Link>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-lp-background text-on-surface font-body">
-      {settings && !settings.email_verified && <VerificationBanner />}
+    <div className="ba-home min-h-screen">
+      <AppTopBar user={settings} />
+      {!settings.email_verified && <VerificationBanner />}
 
-      <div className="fixed inset-0 overflow-hidden pointer-events-none -z-10">
-        <div className="absolute -top-16 -left-20 w-[520px] h-[520px] rounded-full bg-brand/10 blur-[140px]" />
-        <div className="absolute top-1/3 -right-16 w-[420px] h-[420px] rounded-full bg-tertiary/10 blur-[120px]" />
-        <div className="absolute -bottom-24 left-1/3 w-[460px] h-[460px] rounded-full bg-secondary-container/20 blur-[130px]" />
-      </div>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-8 lg:py-12">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between mb-10">
+      <main className="ba-home-main">
+        <div className="ba-hello">
           <div>
-            <div className="flex items-center gap-3 mb-5">
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/70 border border-white/60 text-sm font-semibold text-on-surface shadow-sm"
-              >
-                <span className="material-symbols-outlined text-base">arrow_back</span>
-                Dashboard
-              </Link>
-              <Link
-                href="/support"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/60 border border-white/50 text-sm font-semibold text-on-surface-variant"
-              >
-                <span className="material-symbols-outlined text-base">support_agent</span>
-                Support
-              </Link>
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-brand mb-3">Organizer Settings</p>
-            <h1 className="font-headline text-4xl sm:text-5xl leading-tight text-on-lp-background">
-              Control your profile,
-              <br />
-              brand identity, and event defaults.
-            </h1>
-            <p className="text-sm sm:text-base text-on-surface-variant mt-4 max-w-2xl">
-              Shape how your workspace looks, decide whether your brand appears on guest-facing event surfaces, and review what is available for your events.
-            </p>
+            <p className="ba-kicker">Settings</p>
+            <h1 className="ba-title">Your <em>workspace.</em></h1>
           </div>
-
-          <div className="rounded-[2rem] bg-white/75 backdrop-blur-xl border border-white/60 px-5 py-4 shadow-sm min-w-[280px]">
-            <div className="flex items-center gap-4">
-              {organizerBrandLogoUrl ? (
-                <img
-                  src={organizerBrandLogoUrl}
-                  alt={`${organizerIdentityName} logo`}
-                  className="w-14 h-14 rounded-[1.4rem] object-cover border border-white/60 bg-white"
-                />
-              ) : (
-                <div className="w-14 h-14 rounded-full bg-brand text-white flex items-center justify-center text-lg font-bold">
-                  {settings.avatar_initial}
-                </div>
-              )}
-              <div>
-                <p className="text-lg font-semibold text-on-lp-background">{organizerIdentityName}</p>
-                <p className="text-xs uppercase tracking-[0.2em] text-on-surface-variant">{organizerIdentityMeta}</p>
-                <p className="text-xs text-on-surface-variant mt-1">{settings.email}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <span className="inline-flex items-center rounded-full bg-surface-container-low px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
-                {hasBrandIdentity ? 'Brand identity ready' : 'No brand identity yet'}
-              </span>
-              <span className="inline-flex items-center rounded-full bg-surface-container-low px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
-                {brandForm.showEventBranding ? 'Event branding on' : 'Event branding off'}
-              </span>
+          <div className="ba-st-id">
+            {organizerBrandLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={organizerBrandLogoUrl} alt={`${organizerIdentityName} logo`} className="ba-st-id-logo" />
+            ) : (
+              <span className="ba-st-id-av" aria-hidden="true">{settings.avatar_initial}</span>
+            )}
+            <div className="ba-st-id-text">
+              <p className="ba-st-id-name">{organizerIdentityName}</p>
+              <p className="ba-st-id-meta">{organizerIdentityMeta}</p>
             </div>
           </div>
         </div>
 
-        {pageError && (
-          <div className="mb-6 rounded-2xl border border-tertiary/15 bg-tertiary-container/20 px-4 py-3 text-sm text-tertiary">
-            {pageError}
-          </div>
-        )}
+        {pageError && <p className="ba-st-alert" role="alert">{pageError}</p>}
 
-        <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_0.9fr] gap-6 lg:gap-8">
-          <form onSubmit={handleBrandSubmit} className="order-first xl:col-span-2 bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Brand Identity</p>
-                <h2 className="font-headline text-2xl text-on-lp-background">Organizer brand and event surfaces</h2>
-                <p className="text-sm text-on-surface-variant mt-3 max-w-2xl">
-                  Your workspace can always use your brand identity. The toggle below decides whether guest-facing invitation pages, default invite cards, security pages, and share tone should carry that brand too.
-                </p>
-              </div>
-              {brandStatus && <span className="text-xs font-semibold text-brand">{brandStatus}</span>}
-            </div>
+        <div className="ba-st-wrap">
+          <nav className="ba-st-nav" aria-label="Settings sections">
+            {SECTIONS.map((section) => (
+              <a key={section.id} href={`#${section.id}`} className="ba-st-nav-link">
+                <span className="material-symbols-outlined" aria-hidden="true">{section.icon}</span>
+                {section.label}
+              </a>
+            ))}
+            <Link href="/support" className="ba-st-nav-link is-muted">
+              <span className="material-symbols-outlined" aria-hidden="true">support_agent</span>
+              Support
+            </Link>
+          </nav>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-6">
-              <div className="rounded-3xl border border-outline-variant/10 bg-surface-container-low p-5">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-3">Brand preview</p>
-                <div className="rounded-[1.75rem] border border-dashed border-outline-variant/20 bg-white/70 aspect-[4/3] flex items-center justify-center overflow-hidden">
-                  {brandLogoUrl ? (
-                    <img src={brandLogoUrl} alt="Brand logo preview" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="text-center px-6">
-                      <div className="w-14 h-14 rounded-full bg-brand-container/30 text-brand mx-auto mb-3 flex items-center justify-center">
-                        <span className="material-symbols-outlined">imagesmode</span>
+          <div className="ba-st-body">
+            {/* ── Brand ── */}
+            <form id="brand" onSubmit={handleBrandSubmit} className="ba-card ba-st-sec" aria-labelledby="st-brand-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Brand identity</p>
+                  <h2 id="st-brand-title" className="ba-st-h">Your <em>brand</em></h2>
+                  <p className="ba-st-sub">
+                    Your workspace always uses your brand. The switch below decides whether guest-facing pages, default
+                    invite cards, security screens and the share message carry it too.
+                  </p>
+                </div>
+                {brandStatus && <p className="ba-st-ok" role="status"><span className="material-symbols-outlined" aria-hidden="true">check_circle</span>{brandStatus}</p>}
+              </header>
+
+              <div className="ba-st-brand">
+                <div>
+                  <div className={`ba-st-logo${brandLogoUrl ? ' has-img' : ''}`}>
+                    {brandLogoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={brandLogoUrl} alt="Brand logo preview" />
+                    ) : (
+                      <div className="ba-st-logo-empty">
+                        <span className="ba-st-logo-mark" aria-hidden="true">{(brandForm.brandName || settings.display_name).charAt(0).toUpperCase()}</span>
+                        <p className="ba-st-logo-name">{brandForm.brandName || settings.display_name}</p>
+                        <p className="ba-st-logo-hint">Upload a logo, or keep a simple text brand.</p>
                       </div>
-                      <p className="text-sm font-semibold text-on-lp-background">{brandForm.brandName || settings.display_name}</p>
-                      <p className="text-xs text-on-surface-variant mt-1">Upload a logo or keep the simple text-first brand identity.</p>
-                    </div>
+                    )}
+                  </div>
+                  <div className="ba-st-logo-acts">
+                    <label className={`ba-ghost ba-st-upload${settings.can_upload_brand_logo ? '' : ' is-off'}`}>
+                      <span className="material-symbols-outlined" aria-hidden="true">upload</span>
+                      Upload logo
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="sr-only"
+                        onChange={handleBrandLogoChange}
+                        disabled={!settings.can_upload_brand_logo}
+                      />
+                    </label>
+                    {(brandLogoUrl || settings.brand_logo_url) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClearBrandLogo(true);
+                          setBrandLogoFile(null);
+                          if (brandLogoPreview) {
+                            URL.revokeObjectURL(brandLogoPreview);
+                          }
+                          setBrandLogoPreview('');
+                        }}
+                        className="ba-st-text-btn"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {!settings.can_upload_brand_logo && (
+                    <p className="ba-st-note">Logo uploads aren&apos;t on for this account yet. Contact support to turn them on.</p>
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <label className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold ${settings.can_upload_brand_logo ? 'bg-brand text-white cursor-pointer' : 'bg-surface-container text-on-surface-variant cursor-not-allowed'}`}>
-                    <span className="material-symbols-outlined text-base">upload</span>
-                    Upload logo
+                <div className="ba-st-fields">
+                  <label className="ba-st-field">
+                    <span className="ba-gp-lbl">Brand name</span>
                     <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="hidden"
-                      onChange={handleBrandLogoChange}
-                      disabled={!settings.can_upload_brand_logo}
+                      value={brandForm.brandName}
+                      onChange={(event) => setBrandForm((current) => ({ ...current, brandName: event.target.value }))}
+                      className="ba-in"
+                      placeholder="Your studio or event brand"
                     />
                   </label>
-                  {(brandLogoUrl || settings.brand_logo_url) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setClearBrandLogo(true);
-                        setBrandLogoFile(null);
-                        if (brandLogoPreview) {
-                          URL.revokeObjectURL(brandLogoPreview);
-                        }
-                        setBrandLogoPreview('');
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
-                    >
-                      <span className="material-symbols-outlined text-base">delete</span>
-                      Remove
-                    </button>
-                  )}
-                </div>
 
-                {!settings.can_upload_brand_logo && (
-                  <p className="text-xs text-tertiary mt-3">
-                    Brand logo uploads are not available on this account yet. Contact support if you want this enabled.
-                  </p>
-                )}
+                  <label className="ba-st-field">
+                    <span className="ba-gp-lbl">Default WhatsApp message</span>
+                    <textarea
+                      value={brandForm.defaultWhatsAppMessage}
+                      onChange={(event) => setBrandForm((current) => ({ ...current, defaultWhatsAppMessage: event.target.value }))}
+                      rows={8}
+                      className="ba-in ba-in-area ba-st-area"
+                      placeholder="Use {{brand_name}}, {{name}}, {{seat_number}}, {{tag}}, and {{link}} placeholders."
+                    />
+                    <span className="ba-st-note">New events use this message when their own is left blank.</span>
+                  </label>
 
-                <p className="text-xs text-on-surface-variant mt-3">
-                  Your organizer workspace uses this identity automatically whenever a brand name or logo is available. Event surfaces only use it when the toggle below is on.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <label className="block">
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Brand name</span>
-                  <input
-                    value={brandForm.brandName}
-                    onChange={(event) => setBrandForm((current) => ({ ...current, brandName: event.target.value }))}
-                    className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                    placeholder="Your studio or event brand"
-                  />
-                </label>
-
-                <label className="block">
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Default WhatsApp message template</span>
-                  <textarea
-                    value={brandForm.defaultWhatsAppMessage}
-                    onChange={(event) => setBrandForm((current) => ({ ...current, defaultWhatsAppMessage: event.target.value }))}
-                    rows={20}
-                    className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none resize-none focus:ring-2 focus:ring-brand/30"
-                    placeholder="Use {{brand_name}}, {{name}}, {{seat_number}}, {{tag}}, and {{link}} placeholders."
-                  />
-                </label>
-
-                <div className="rounded-3xl border border-outline-variant/10 bg-surface-container-low px-4 py-4">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="ba-st-switch-row">
                     <div>
-                      <span className="block text-sm font-semibold text-on-lp-background">Use brand on guest-facing event experiences</span>
-                      <span className="block text-sm text-on-surface-variant mt-1">
-                        Apply your brand to public invitation pages, security screens, default invite cards, and the default share tone.
-                      </span>
+                      <p className="ba-st-switch-title">Show my brand to guests</p>
+                      <p className="ba-st-note">
+                        {hasBrandIdentity
+                          ? 'On invitation pages, security screens, default invite cards and the share message.'
+                          : 'Add a brand name or logo first, then this applies across your events.'}
+                      </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setBrandForm((current) => ({ ...current, showEventBranding: !current.showEventBranding }))}
-                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${brandForm.showEventBranding ? 'bg-brand' : 'bg-outline-variant/40'
-                        }`}
-                      aria-pressed={brandForm.showEventBranding}
+                      className="ba-rm-switch ba-st-switch"
+                      role="switch"
+                      aria-checked={brandForm.showEventBranding}
                       aria-label="Toggle guest-facing brand identity"
-                    >
-                      <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${brandForm.showEventBranding ? 'translate-x-6' : 'translate-x-1'
-                          }`}
-                      />
+                    />
+                  </div>
+
+                  <div className="ba-st-save">
+                    <button type="submit" disabled={brandSaving} className="fx-pill ba-st-btn">
+                      {brandSaving ? 'Saving…' : 'Save brand'}
                     </button>
                   </div>
-                  <span className="block text-xs text-on-surface-variant mt-3 uppercase tracking-[0.16em]">
-                    {hasBrandIdentity
-                      ? (brandForm.showEventBranding ? 'Guest-facing brand identity enabled' : 'Guest-facing brand identity disabled')
-                      : 'Add a brand name or logo to activate this across events'}
-                  </span>
-                </div>
-
-
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                  <p className="text-sm text-on-surface-variant">
-                    New events inherit this WhatsApp template automatically if you leave the event template blank.
-                  </p>
-                  <button
-                    type="submit"
-                    disabled={brandSaving}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-brand text-white text-sm font-semibold disabled:opacity-60"
-                  >
-                    {brandSaving ? 'Saving…' : 'Save Brand Settings'}
-                  </button>
                 </div>
               </div>
-            </div>
-          </form>
+            </form>
 
-          <form onSubmit={handleProfileSubmit} className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
-            <div className="flex items-center justify-between gap-4 mb-6">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Organizer Profile</p>
-                <h2 className="font-headline text-2xl text-on-lp-background">Name, email, and password</h2>
-              </div>
-              {profileStatus && <span className="text-xs font-semibold text-brand">{profileStatus}</span>}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Display name</span>
-                <input
-                  value={profileForm.displayName}
-                  onChange={(event) => setProfileForm((current) => ({ ...current, displayName: event.target.value }))}
-                  className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                  placeholder="Your organizer name"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Email</span>
-                <input
-                  type="email"
-                  value={profileForm.email}
-                  onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))}
-                  className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                  placeholder="name@example.com"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Current password</span>
-                <input
-                  type="password"
-                  value={profileForm.currentPassword}
-                  onChange={(event) => setProfileForm((current) => ({ ...current, currentPassword: event.target.value }))}
-                  className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                  placeholder="Required to change password"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">New password</span>
-                <input
-                  type="password"
-                  value={profileForm.newPassword}
-                  onChange={(event) => setProfileForm((current) => ({ ...current, newPassword: event.target.value }))}
-                  className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-surface-container px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-brand/30"
-                  placeholder="Leave blank to keep current password"
-                />
-              </label>
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-on-surface-variant">
-                Your avatar uses the first letter of your organizer username across the dashboard whenever no brand logo is set.
-              </p>
-              <button
-                type="submit"
-                disabled={profileSaving}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-brand text-white text-sm font-semibold disabled:opacity-60"
-              >
-                {profileSaving ? 'Saving…' : 'Save Profile'}
-              </button>
-            </div>
-
-            <div className="mt-6 pt-6 border-t border-outline-variant/15 flex flex-wrap items-center justify-between gap-3">
-              <div className="max-w-md">
-                <p className="text-sm font-semibold text-on-surface">Sign out of all devices</p>
-                <p className="text-sm text-on-surface-variant">
-                  Signs you out everywhere you use bidden, including phones, other browsers and this one. Changing your password does this too.
-                </p>
-              </div>
-              {confirmSignOutAll ? (
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm signing out of all devices">
-                  <span className="text-sm text-on-surface-variant">Sign out everywhere?</span>
-                  <button
-                    type="button"
-                    onClick={handleSignOutEverywhere}
-                    disabled={signingOutAll}
-                    className="inline-flex items-center justify-center px-5 py-3 rounded-full bg-tertiary text-white text-sm font-semibold disabled:opacity-60"
-                  >
-                    {signingOutAll ? 'Signing out…' : 'Yes, sign out'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmSignOutAll(false)}
-                    disabled={signingOutAll}
-                    className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
-                  >
-                    Cancel
-                  </button>
+            {/* ── Profile ── */}
+            <form id="profile" onSubmit={handleProfileSubmit} className="ba-card ba-st-sec" aria-labelledby="st-profile-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Organizer profile</p>
+                  <h2 id="st-profile-title" className="ba-st-h">About <em>you</em></h2>
+                  <p className="ba-st-sub">Your name, sign-in email and password. With no logo set, your avatar uses the first letter of your name.</p>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmSignOutAll(true)}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
-                >
-                  <span className="material-symbols-outlined text-base">devices</span>
-                  Sign out of all devices
+                {profileStatus && <p className="ba-st-ok" role="status"><span className="material-symbols-outlined" aria-hidden="true">check_circle</span>{profileStatus}</p>}
+              </header>
+
+              <div className="ba-st-grid2">
+                <label className="ba-st-field">
+                  <span className="ba-gp-lbl">Display name</span>
+                  <input
+                    value={profileForm.displayName}
+                    onChange={(event) => setProfileForm((current) => ({ ...current, displayName: event.target.value }))}
+                    className="ba-in"
+                    placeholder="Your organizer name"
+                  />
+                </label>
+                <label className="ba-st-field">
+                  <span className="ba-gp-lbl">Email</span>
+                  <input
+                    type="email"
+                    value={profileForm.email}
+                    onChange={(event) => setProfileForm((current) => ({ ...current, email: event.target.value }))}
+                    className="ba-in"
+                    placeholder="name@example.com"
+                  />
+                </label>
+              </div>
+
+              <fieldset className="ba-st-pw">
+                <legend className="ba-st-pw-legend">Change password <span>(optional)</span></legend>
+                <div className="ba-st-grid2">
+                  <label className="ba-st-field">
+                    <span className="ba-gp-lbl">Current password</span>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={profileForm.currentPassword}
+                      onChange={(event) => setProfileForm((current) => ({ ...current, currentPassword: event.target.value }))}
+                      className="ba-in"
+                      placeholder="Needed to change it"
+                    />
+                  </label>
+                  <label className="ba-st-field">
+                    <span className="ba-gp-lbl">New password</span>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={profileForm.newPassword}
+                      onChange={(event) => setProfileForm((current) => ({ ...current, newPassword: event.target.value }))}
+                      className="ba-in"
+                      placeholder="Leave blank to keep it"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+
+              <div className="ba-st-save">
+                <button type="submit" disabled={profileSaving} className="fx-pill ba-st-btn">
+                  {profileSaving ? 'Saving…' : 'Save profile'}
                 </button>
-              )}
-            </div>
-          </form>
-
-          <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Plan and Billing</p>
-            <h2 className="font-headline text-2xl text-on-lp-background mb-5">Plans and purchases</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Active plan</p>
-                <p className="text-xl font-semibold text-on-lp-background">{getPlanLabel(settings.plan)}</p>
-                <p className="text-sm text-on-surface-variant mt-2">
-                  {settings.plan === 'pro'
-                    ? 'Every event you create includes all paid features, with no guest limit.'
-                    : 'You pay per event. Free events allow 50 guests and carry a watermark; upgrade any event from its page.'}
-                </p>
               </div>
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Payment questions</p>
-                <p className="text-sm text-on-surface leading-relaxed">
-                  Payments are processed by Paystack. For refunds or a problem with a payment, contact support with the reference below.
-                </p>
-                <Link href="/support" className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-brand">
-                  <span className="material-symbols-outlined text-base" aria-hidden="true">support_agent</span>
-                  Contact support about billing
-                </Link>
-              </div>
-            </div>
 
-            <div className="mt-6">
-              <h3 className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Purchase history</h3>
-              <PurchaseHistory />
-            </div>
-          </section>
-
-          <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Security Defaults</p>
-            <h2 className="font-headline text-2xl text-on-lp-background mb-5">Staff access and QR flow</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Protected events</p>
-                <p className="text-2xl font-semibold text-on-lp-background">{settings.protected_events}/{settings.total_events}</p>
-                <p className="text-sm text-on-surface-variant mt-2">
-                  QR codes always route into the security check-in flow. PIN protection remains event-specific.
-                </p>
-              </div>
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Team/staff mode</p>
-                <p className="text-lg font-semibold text-on-lp-background">Shared staff links + security PIN</p>
-                <p className="text-sm text-on-surface-variant mt-2">
-                  Separate staff accounts are not built yet. Your team uses the event staff link and PIN instead.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {protectedEvents.slice(0, 3).map((event) => (
-                <Link
-                  key={event.id}
-                  href={`/events/${event.id}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-outline-variant/10 bg-white/60 px-4 py-3"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-on-lp-background">{event.name}</p>
-                    <p className="text-xs text-on-surface-variant">{event.date} · Security PIN active</p>
-                  </div>
-                  <span className="material-symbols-outlined text-brand">north_east</span>
-                </Link>
-              ))}
-
-              {protectedEvents.length === 0 && (
-                <div className="rounded-2xl border border-outline-variant/10 bg-white/60 px-4 py-4 text-sm text-on-surface-variant">
-                  No events currently have a security PIN. Open an event to protect staff check-in access.
+              <div className="ba-st-out">
+                <div>
+                  <p className="ba-st-switch-title">Sign out of all devices</p>
+                  <p className="ba-st-note">
+                    Signs you out everywhere you use bidden, including phones, other browsers and this one. Changing your password does this too.
+                  </p>
                 </div>
-              )}
-
-              {unprotectedEvents.length > 0 && (
-                <p className="text-sm text-on-surface-variant pt-1">
-                  {unprotectedEvents.length} event{unprotectedEvents.length === 1 ? '' : 's'} still need a security PIN.
-                </p>
-              )}
-            </div>
-          </section>
-
-          <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Workspace Readiness</p>
-            <h2 className="font-headline text-2xl text-on-lp-background mb-5">What is ready for your events</h2>
-
-            <div className="space-y-4">
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Guest links</p>
-                <p className="text-sm font-semibold text-on-lp-background">Live and ready</p>
-                <p className="text-xs text-on-surface-variant mt-2">
-                  Invitation pages, QR routes, and staff check-in links follow your live event experience automatically.
-                </p>
-              </div>
-
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Brand uploads</p>
-                <p className="text-sm font-semibold text-on-lp-background">
-                  {settings.can_upload_brand_logo ? 'Ready for logo uploads' : 'Available on request'}
-                </p>
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {settings.can_upload_brand_logo
-                    ? 'You can upload and refresh your organizer logo whenever your brand changes.'
-                    : 'Logo uploads can be enabled for your account. Contact support if you want to add a brand logo.'}
-                </p>
-              </div>
-
-              <div className="rounded-3xl bg-surface-container-low p-5 border border-outline-variant/10">
-                <p className="text-xs uppercase tracking-[0.18em] text-on-surface-variant mb-2">Invitation templates</p>
-                <p className="text-sm font-semibold text-on-lp-background">
-                  {invitationAssetsReady ? 'Ready for uploads and generated invite assets' : 'Available on request'}
-                </p>
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {invitationAssetsReady
-                    ? 'Your invitation templates, QR images, and generated invite assets are available for active events.'
-                    : 'Template uploads and generated invite assets can be enabled for your account. Contact support if you want this turned on.'}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section className="bg-white/70 backdrop-blur-xl rounded-[2rem] border border-white/50 p-6 sm:p-8 shadow-sm xl:col-span-2">
-            <div className="grid grid-cols-1 xl:grid-cols-[0.9fr_1.1fr] gap-6 lg:gap-8">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand mb-2">Data Controls</p>
-                <h2 className="font-headline text-2xl text-on-lp-background mb-4">Export data or delete the account</h2>
-                <p className="text-sm text-on-surface-variant leading-relaxed">
-                  Export your organizer data as JSON for backup or migration. Deleting the account removes your organizer profile, events, guests, and generated invitation assets.
-                </p>
-
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={handleExport}
-                    disabled={exporting}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-brand text-white text-sm font-semibold disabled:opacity-60"
-                  >
-                    <span className="material-symbols-outlined text-base">download</span>
-                    {exporting ? 'Exporting…' : 'Export Account Data'}
+                {confirmSignOutAll ? (
+                  <div className="ba-st-out-acts" role="group" aria-label="Confirm signing out of all devices">
+                    <button type="button" onClick={handleSignOutEverywhere} disabled={signingOutAll} className="fx-pill ba-st-btn">
+                      {signingOutAll ? 'Signing out…' : 'Yes, sign out'}
+                    </button>
+                    <button type="button" onClick={() => setConfirmSignOutAll(false)} disabled={signingOutAll} className="ba-ghost">
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setConfirmSignOutAll(true)} className="ba-ghost">
+                    <span className="material-symbols-outlined" aria-hidden="true">devices</span>
+                    Sign out everywhere
                   </button>
-                  <Link
-                    href="/support"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border border-outline-variant/20 bg-white/70 text-sm font-semibold text-on-surface"
-                  >
-                    <span className="material-symbols-outlined text-base">support_agent</span>
-                    Need help first
+                )}
+              </div>
+            </form>
+
+            {/* ── Plan ── */}
+            <section id="plan" className="ba-card ba-st-sec" aria-labelledby="st-plan-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Plan and billing</p>
+                  <h2 id="st-plan-title" className="ba-st-h">Plan <em>&amp; purchases</em></h2>
+                </div>
+              </header>
+              <div className="ba-st-plan">
+                <div className="ba-st-plan-card">
+                  <p className="ba-st-plan-k">Active plan</p>
+                  <p className="ba-st-plan-name">{getPlanLabel(settings.plan)}</p>
+                  <p className="ba-st-plan-text">
+                    {settings.plan === 'pro'
+                      ? 'Every event you create includes all paid features, with no guest limit.'
+                      : 'You pay per event. Free events allow 50 guests and carry a watermark; upgrade any event from its page.'}
+                  </p>
+                </div>
+                <div className="ba-st-tile">
+                  <p className="ba-gp-lbl">Payment questions</p>
+                  <p className="ba-st-tile-text">
+                    Payments are processed by Paystack. For refunds or a problem with a payment, contact support with the reference below.
+                  </p>
+                  <Link href="/support" className="ba-st-link">
+                    <span className="material-symbols-outlined" aria-hidden="true">support_agent</span>
+                    Contact support about billing
                   </Link>
                 </div>
               </div>
+              <div className="ba-st-history">
+                <h3 className="ba-gp-lbl">Purchase history</h3>
+                <PurchaseHistory />
+              </div>
+            </section>
 
-              <form onSubmit={handleDeleteAccount} className="rounded-[2rem] border border-tertiary/15 bg-tertiary-container/15 p-5 sm:p-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-tertiary mb-2">Delete account</p>
-                <p className="text-sm text-on-surface-variant leading-relaxed mb-5">
-                  This action is permanent. Confirm with your password and type DELETE to continue.
-                </p>
-
-                <div className="space-y-4">
-                  <label className="block">
-                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Password</span>
-                    <input
-                      type="password"
-                      value={deletePassword}
-                      onChange={(event) => setDeletePassword(event.target.value)}
-                      className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-white/80 px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-tertiary/30"
-                      placeholder="Enter your current password"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Type DELETE</span>
-                    <input
-                      value={deleteConfirmation}
-                      onChange={(event) => setDeleteConfirmation(event.target.value)}
-                      className="mt-2 w-full rounded-2xl border border-outline-variant/20 bg-white/80 px-4 py-3 text-sm text-on-surface outline-none focus:ring-2 focus:ring-tertiary/30"
-                      placeholder="DELETE"
-                    />
-                  </label>
-
-                  <button
-                    type="submit"
-                    disabled={deleting}
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-tertiary text-white text-sm font-semibold disabled:opacity-60"
-                  >
-                    <span className="material-symbols-outlined text-base">delete_forever</span>
-                    {deleting ? 'Deleting…' : 'Delete Account'}
-                  </button>
+            {/* ── Security ── */}
+            <section id="security" className="ba-card ba-st-sec" aria-labelledby="st-security-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Gate security</p>
+                  <h2 id="st-security-title" className="ba-st-h">Who gets <em>in</em></h2>
+                  <p className="ba-st-sub">Guest QR codes always open the check-in flow. A gate PIN is set per event, on its Gate &amp; sharing tab.</p>
                 </div>
-              </form>
-            </div>
-          </section>
+                <p className="ba-st-bignum">
+                  {settings.protected_events}<span>of {settings.total_events} event{settings.total_events === 1 ? '' : 's'} {settings.protected_events === 1 ? 'has' : 'have'} a PIN</span>
+                </p>
+              </header>
+
+              <ul className="ba-st-list">
+                {protectedEvents.slice(0, 3).map((event) => (
+                  <li key={event.id}>
+                    <Link href={`/events/${event.id}?tab=sharing`} className="ba-st-row">
+                      <span className="ba-st-row-icon is-on" aria-hidden="true"><span className="material-symbols-outlined">lock</span></span>
+                      <span className="ba-st-row-text">
+                        <span className="ba-st-row-name">{event.name}</span>
+                        <span className="ba-st-row-meta">{event.date} · PIN is on</span>
+                      </span>
+                      <span className="material-symbols-outlined ba-st-row-go" aria-hidden="true">north_east</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {protectedEvents.length === 0 && (
+                <p className="ba-st-empty">No events have a gate PIN yet. Open an event&apos;s Gate &amp; sharing tab to set one.</p>
+              )}
+              {unprotectedEvents.length > 0 && (
+                <p className="ba-st-note ba-st-gap">
+                  {unprotectedEvents.length} event{unprotectedEvents.length === 1 ? '' : 's'} still need a gate PIN.
+                </p>
+              )}
+            </section>
+
+            {/* ── Readiness ── */}
+            <section id="ready" className="ba-card ba-st-sec" aria-labelledby="st-ready-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Workspace readiness</p>
+                  <h2 id="st-ready-title" className="ba-st-h">What&apos;s <em>ready</em></h2>
+                </div>
+              </header>
+              <ul className="ba-st-ready">
+                <li>
+                  <span className="ba-st-row-icon is-on" aria-hidden="true"><span className="material-symbols-outlined">check</span></span>
+                  <div>
+                    <p className="ba-st-row-name">Guest links · live and ready</p>
+                    <p className="ba-st-note">Invitation pages, QR routes and staff check-in links follow your live event automatically.</p>
+                  </div>
+                </li>
+                <li>
+                  <span className={`ba-st-row-icon${settings.can_upload_brand_logo ? ' is-on' : ''}`} aria-hidden="true">
+                    <span className="material-symbols-outlined">{settings.can_upload_brand_logo ? 'check' : 'schedule'}</span>
+                  </span>
+                  <div>
+                    <p className="ba-st-row-name">Brand uploads · {settings.can_upload_brand_logo ? 'ready' : 'available on request'}</p>
+                    <p className="ba-st-note">
+                      {settings.can_upload_brand_logo
+                        ? 'Upload and refresh your logo whenever your brand changes.'
+                        : 'Logo uploads can be turned on for your account. Contact support to add a brand logo.'}
+                    </p>
+                  </div>
+                </li>
+                <li>
+                  <span className={`ba-st-row-icon${invitationAssetsReady ? ' is-on' : ''}`} aria-hidden="true">
+                    <span className="material-symbols-outlined">{invitationAssetsReady ? 'check' : 'schedule'}</span>
+                  </span>
+                  <div>
+                    <p className="ba-st-row-name">Invitation designs · {invitationAssetsReady ? 'ready' : 'available on request'}</p>
+                    <p className="ba-st-note">
+                      {invitationAssetsReady
+                        ? 'Card uploads, QR images and generated invites are available for active events.'
+                        : 'Card uploads and generated invites can be turned on for your account. Contact support to turn this on.'}
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            {/* ── Data ── */}
+            <section id="data" className="ba-card ba-st-sec" aria-labelledby="st-data-title">
+              <header className="ba-st-hd">
+                <div>
+                  <p className="ba-kicker">Data controls</p>
+                  <h2 id="st-data-title" className="ba-st-h">Your <em>data</em></h2>
+                  <p className="ba-st-sub">
+                    Export your organizer data as JSON for backup or moving elsewhere. Deleting the account removes your
+                    profile, events, guests and generated invitations.
+                  </p>
+                </div>
+              </header>
+
+              <div className="ba-st-data">
+                <div className="ba-st-tile">
+                  <p className="ba-gp-lbl">Export</p>
+                  <p className="ba-st-tile-text">A copy of everything in your account, in one file.</p>
+                  <div className="ba-st-tile-acts">
+                    <button type="button" onClick={handleExport} disabled={exporting} className="fx-pill ba-st-btn">
+                      <span className="material-symbols-outlined" aria-hidden="true">download</span>
+                      {exporting ? 'Exporting…' : 'Export my data'}
+                    </button>
+                    <Link href="/support" className="ba-st-link">Need help first?</Link>
+                  </div>
+                </div>
+
+                <form onSubmit={handleDeleteAccount} className="ba-st-danger">
+                  <p className="ba-st-danger-k">Delete account</p>
+                  <p className="ba-st-tile-text">This is permanent. Confirm with your password and type DELETE.</p>
+                  <div className="ba-st-grid2">
+                    <label className="ba-st-field">
+                      <span className="ba-gp-lbl">Password</span>
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        value={deletePassword}
+                        onChange={(event) => setDeletePassword(event.target.value)}
+                        className="ba-in"
+                        placeholder="Your current password"
+                      />
+                    </label>
+                    <label className="ba-st-field">
+                      <span className="ba-gp-lbl">Type DELETE</span>
+                      <input
+                        value={deleteConfirmation}
+                        onChange={(event) => setDeleteConfirmation(event.target.value)}
+                        className="ba-in"
+                        placeholder="DELETE"
+                      />
+                    </label>
+                  </div>
+                  <button type="submit" disabled={deleting} className="ba-st-danger-btn">
+                    <span className="material-symbols-outlined" aria-hidden="true">delete_forever</span>
+                    {deleting ? 'Deleting…' : 'Delete account'}
+                  </button>
+                </form>
+              </div>
+            </section>
+          </div>
         </div>
       </main>
     </div>

@@ -7,7 +7,6 @@ import {
   authService,
   formatNaira,
   plannerService,
-  resolveMediaUrl,
   ROLE_LABELS,
   type AuthUser,
   type PlannerBoard,
@@ -16,15 +15,8 @@ import {
   type PlannerClientInput,
   type PlannerPass,
 } from '@/lib/api';
-import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
-import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
-import Wordmark from '@/components/bidden/Wordmark';
-
-const NAV_LINKS = [
-  { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
-  { icon: 'work', label: 'Planner', href: '/planner', active: true },
-  { icon: 'leaderboard', label: 'Analytics', href: '/analytics' },
-];
+import AppTopBar from '@/components/bidden/AppTopBar';
+import '@/components/bidden/home.css';
 
 const DATE = new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const LONG_DATE = new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -481,50 +473,22 @@ function PlannerWorkspace() {
     load().catch(() => undefined);
   };
 
-  const handleLogout = async () => {
-    await authService.logout();
-    router.push('/login');
-  };
-
-  const displayName = user?.display_name || 'Organizer';
-  const brandName = user?.brand_name?.trim() || '';
   const pass = board?.planner;
 
   return (
-    <div className="bg-lp-background font-body text-on-surface min-h-screen">
-      <OrganizerWorkspaceSidebar
-        identityName={brandName || displayName}
-        identityMeta={pass?.active ? 'Planner plan' : 'Planner workspace'}
-        avatarInitial={user?.avatar_initial || displayName.charAt(0).toUpperCase()}
-        brandLogoUrl={resolveMediaUrl(user?.brand_logo_url)}
-        navLinks={NAV_LINKS}
-        primaryAction={(
-          <button
-            onClick={() => router.push('/events/new')}
-            className="w-full bg-brand text-white py-3 rounded-full font-medium shadow-lg shadow-brand/20 text-sm"
-          >
-            + New Event
-          </button>
-        )}
-        secondaryActions={[
-          { icon: 'settings', label: 'Settings', href: '/settings' },
-          { icon: 'help', label: 'Support', href: '/support' },
-          { icon: 'logout', label: 'Log out', onClick: handleLogout },
-        ]}
-      />
+    <div className="font-body text-on-surface min-h-screen">
+      <AppTopBar user={user} current="planner" />
 
-      <main className="ml-0 lg:ml-64 min-h-screen relative z-10">
-        <OrganizerWorkspaceHeader navLinks={NAV_LINKS}>
-          <div className="px-4 sm:px-6 lg:px-12 py-4 lg:h-20 flex items-center justify-between">
-            <Link href="/" className="lg:hidden inline-flex text-on-lp-background" aria-label="bidden, home">
-              <Wordmark clipId="bwm-planner" className="h-5 w-auto" />
-            </Link>
-            <h1 className="hidden lg:block font-headline text-2xl">Planner workspace</h1>
+      <main className="ba-home-main">
+        <div className="ba-hello">
+          <div>
+            <p className="ba-kicker">For planners</p>
+            <h1 className="ba-title">Your <em>workspace</em></h1>
           </div>
-        </OrganizerWorkspaceHeader>
+          <Link href="/events/new" className="fx-pill shrink-0 whitespace-nowrap">New event</Link>
+        </div>
 
-        <div className="px-4 sm:px-6 lg:px-12 py-8 space-y-8 max-w-6xl">
-          <h1 className="lg:hidden font-headline text-3xl">Planner workspace</h1>
+        <div className="space-y-8">
           {notice && (
             <p className="rounded-2xl bg-brand/10 px-4 py-3 text-sm text-brand" role="status">{notice}</p>
           )}

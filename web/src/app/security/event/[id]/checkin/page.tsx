@@ -17,17 +17,9 @@ type DetectedBarcode = { rawValue?: string };
 type BarcodeDetectorInstance = { detect: (source: ImageBitmapSource) => Promise<DetectedBarcode[]> };
 type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorInstance;
 
-const card = 'bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6';
-const label = 'text-xs font-label font-semibold text-brand uppercase tracking-widest';
+const card = 'ba-card p-5 sm:p-6';
+const label = 'ba-kicker';
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
-
-const Aurora = () => (
-  <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-    <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-brand-container/40 blur-[120px]" />
-    <div className="absolute top-1/3 -right-32 w-[500px] h-[500px] rounded-full bg-tertiary-container/30 blur-[100px]" />
-    <div className="absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-secondary-container/35 blur-[110px]" />
-  </div>
-);
 
 function ConnectionPill({ connection, pending }: { connection: GateConnection; pending: number }) {
   const styles: Record<GateConnection, string> = {
@@ -126,7 +118,7 @@ function SetupScreen({
           </div>
         </fieldset>
       )}
-      <button type="submit" className="w-full h-12 rounded-full bg-brand text-white font-semibold text-sm">
+      <button type="submit" className="fx-pill ba-pill-full">
         Start checking in
       </button>
     </form>
@@ -208,9 +200,7 @@ function GuestCard({
       <button
         type="button"
         onClick={() => onCheckIn(count)}
-        className={`w-full h-12 rounded-full font-semibold text-sm flex items-center justify-center gap-2 ${
-          wouldBeOver > 0 ? 'bg-amber-600 text-white' : 'bg-brand text-white'
-        }`}
+        className={`fx-pill ba-pill-full ${wouldBeOver > 0 ? '!bg-amber-700' : ''}`}
       >
         <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }} aria-hidden="true">how_to_reg</span>
         Check in {people(count)}
@@ -246,7 +236,15 @@ function CheckInContent() {
     setToken(stored);
     setSettings(gateStorage.settings(eventId));
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/gate-sw.js', { scope: '/security/' }).catch(() => undefined);
+      if (process.env.NODE_ENV === 'production') {
+        navigator.serviceWorker.register('/gate-sw.js', { scope: '/security/' }).catch(() => undefined);
+      } else {
+        // Dev file names don't change between edits, so the worker's cache-first
+        // assets would keep serving old code. Drop any worker left from earlier.
+        navigator.serviceWorker.getRegistrations()
+          .then((regs) => regs.filter((r) => r.active?.scriptURL.endsWith('/gate-sw.js')).forEach((r) => r.unregister()))
+          .catch(() => undefined);
+      }
     }
   }, [eventId, router]);
 
@@ -453,10 +451,9 @@ function CheckInContent() {
   if (gate.sessionExpired) {
     return (
       <div className="min-h-screen bg-lp-background flex items-center justify-center px-4">
-        <Aurora />
         <div className={`${card} max-w-sm w-full text-center`}>
           <span className="material-symbols-outlined text-amber-500 text-4xl mb-3 block" aria-hidden="true">schedule</span>
-          <h1 className="font-headline text-2xl text-on-lp-background mb-2">Session expired</h1>
+          <h1 className="ba-card-title mb-2">Session expired</h1>
           <p className="text-on-surface-variant text-sm mb-6">
             {gate.pending.length
               ? `${gate.pending.length} check-in(s) are saved on this phone and will sync once you sign back in.`
@@ -468,7 +465,7 @@ function CheckInContent() {
               localStorage.removeItem(`security_token_${eventId}`);
               router.push(`/security/event/${eventId}`);
             }}
-            className="inline-flex items-center gap-2 bg-brand text-white font-semibold text-sm px-6 py-3 rounded-full"
+            className="fx-pill border-0 cursor-pointer"
           >
             Open the gate again
           </button>
@@ -484,7 +481,6 @@ function CheckInContent() {
 
   return (
     <div className="min-h-screen bg-lp-background pb-24">
-      <Aurora />
       <header className="max-w-xl mx-auto px-4 pt-6 flex flex-wrap items-center justify-between gap-3">
         <ConnectionPill connection={gate.connection} pending={gate.pending.length} />
         <button onClick={handleLogout} className="flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-on-lp-background">
@@ -496,7 +492,7 @@ function CheckInContent() {
       <main className="max-w-xl mx-auto px-4 py-5 space-y-4">
         <div>
           <p className={`${label} mb-1`}>Gate</p>
-          <h1 className="font-headline text-2xl sm:text-3xl text-on-lp-background">{snapshot?.event.name ?? 'Check-in'}</h1>
+          <h1 className="ba-title !mt-1">{snapshot?.event.name ?? 'Check-in'}</h1>
           {snapshot && settings && !needsSetup && (
             <p className="text-sm text-on-surface-variant mt-1">
               {usherName && <>Checking in as <span className="font-semibold text-on-surface">{usherName}</span></>}
@@ -546,7 +542,7 @@ function CheckInContent() {
           />
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-1 rounded-full bg-white/70 p-1 shadow-sm border border-white/40">
+            <div className="ba-seg grid grid-cols-3 gap-1">
               {([
                 { id: 'checkin', label: 'Check in', icon: 'qr_code_scanner' },
                 { id: 'guests', label: 'Guests', icon: 'group' },
@@ -557,8 +553,9 @@ function CheckInContent() {
                   type="button"
                   onClick={() => { if (tab.id !== 'checkin') stopScanner(); setActiveTab(tab.id); }}
                   className={`inline-flex h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold ${
-                    activeTab === tab.id ? 'bg-brand text-white shadow-sm' : 'text-on-surface-variant'
+                    activeTab === tab.id ? 'bg-[#2b1c24] text-[#fff3e6]' : 'text-on-surface-variant'
                   }`}
+                  aria-pressed={activeTab === tab.id}
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{tab.icon}</span>
                   {tab.label}
@@ -577,7 +574,7 @@ function CheckInContent() {
                       onClick={() => (scannerOpen ? stopScanner() : startScanner())}
                       disabled={scannerStarting}
                       aria-expanded={scannerOpen}
-                      className="w-full h-12 rounded-full bg-brand text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="fx-pill ba-pill-full"
                     >
                       <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{scannerOpen ? 'videocam_off' : 'qr_code_scanner'}</span>
                       {scannerStarting ? 'Starting camera…' : scannerOpen ? 'Stop scanning' : 'Scan QR code'}
@@ -645,7 +642,7 @@ function CheckInContent() {
             {activeTab === 'guests' && (
               <div className={card}>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-headline text-xl text-on-lp-background">All guests</h2>
+                  <h2 className="ba-card-title">All guests</h2>
                   <span className="text-xs text-on-surface-variant">{guests.length} invitations</span>
                 </div>
                 <input
@@ -682,7 +679,7 @@ function CheckInContent() {
               <div className={`${card} space-y-5`}>
                 <div>
                   <p className={`${label} mb-1`}>Arrived</p>
-                  <p className="font-headline text-4xl text-on-lp-background tabular-nums">
+                  <p className="font-headline text-5xl font-light text-[#2b1c24] tabular-nums">
                     {arrivedPeople} <span className="text-lg text-on-surface-variant">of {totals.expected_people} people</span>
                   </p>
                   {gate.pendingPeople > 0 && (

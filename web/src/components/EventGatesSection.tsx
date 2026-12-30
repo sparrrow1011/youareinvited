@@ -3,18 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { gateService, type Event, type EventGates, type Gate } from '@/lib/api';
+import './bidden/guestpage.css';
+import './bidden/sharing.css';
 
 interface EventGatesSectionProps {
   event: Event;
   onUpgrade: () => void;
 }
-
-const sectionCard = 'bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6';
-const sectionLabel = 'text-xs font-label font-semibold text-brand uppercase tracking-widest';
-const smallButton =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-outline-variant/30 text-on-surface hover:border-brand/40 hover:text-brand transition-colors disabled:opacity-50';
-const input =
-  'rounded-xl border border-outline-variant/30 bg-white px-3 py-2 text-sm text-on-surface focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
 
 const errorInfo = (error: unknown): { message: string; upgrade: boolean } => {
   if (isAxiosError(error)) {
@@ -64,39 +59,51 @@ export default function EventGatesSection({ event, onUpgrade }: EventGatesSectio
 
   if (loadError) {
     return (
-      <div className={sectionCard}>
-        <p className="text-sm text-red-600" role="alert">{loadError}</p>
-        <button type="button" onClick={load} className={`${smallButton} mt-3`}>Try again</button>
+      <div className="ba-card ba-sh-sec ba-sh-gates-wrap">
+        <p className="ba-sh-err" role="alert">{loadError}</p>
+        <button type="button" onClick={load} className="ba-ghost ba-sh-copy">Try again</button>
       </div>
     );
   }
   if (!data) {
-    return <div className={sectionCard}><p className="text-sm text-on-surface-variant" role="status">Loading gates…</p></div>;
+    return (
+      <div className="ba-card ba-sh-sec ba-sh-gates-wrap">
+        <p className="ba-sh-note" role="status">Loading gates…</p>
+      </div>
+    );
   }
 
   const { totals } = data;
   const canAddMore = data.gates.length < data.max_gates && (data.multiple_gates || data.gates.length === 0);
+  const pct = totals.expected_people > 0 ? Math.min(100, Math.round((totals.arrived_people / totals.expected_people) * 100)) : 0;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 mt-6 lg:mt-8">
-      <section aria-labelledby="gates-title" className={sectionCard}>
-        <p id="gates-title" className={`${sectionLabel} mb-1`}>Gates</p>
-        <p className="text-sm text-on-surface-variant mb-5">
-          Name the entrances at your venue. Each usher picks their gate when they open the gate page, and you see how many
-          people came through each one. The gate page keeps working if the venue network drops.
-        </p>
+    <div className="ba-sh-gates">
+      <section aria-labelledby="gates-title" className="ba-card ba-sh-sec">
+        <header className="ba-sh-hd">
+          <p className="ba-kicker">Your venue</p>
+          <h2 id="gates-title" className="ba-sh-h">
+            The <em>gates</em>
+          </h2>
+          <p className="ba-sh-sub">
+            Name each entrance. Ushers pick theirs when they open the gate page, and you see how many people came through each one.
+          </p>
+        </header>
 
-        {actionError && <p className="text-sm text-red-600 mb-3" role="alert">{actionError}</p>}
+        {actionError && <p className="ba-sh-err" role="alert">{actionError}</p>}
 
         {data.gates.length === 0 ? (
-          <p className="text-sm text-on-surface-variant mb-4">One gate, no name needed. Add names if you have more than one entrance.</p>
+          <p className="ba-sh-empty">
+            <span className="material-symbols-outlined" aria-hidden="true">door_front</span>
+            One gate, no name needed. Add names if you have more than one entrance.
+          </p>
         ) : (
-          <ul className="divide-y divide-outline-variant/15 mb-4">
+          <ul className="ba-sh-gate-list">
             {data.gates.map((gate: Gate) => (
-              <li key={gate.id} className="py-3">
+              <li key={gate.id} className="ba-sh-gate">
                 {editing?.id === gate.id ? (
                   <form
-                    className="flex flex-wrap gap-2"
+                    className="ba-sh-gate-form"
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (await run(() => gateService.rename(event.id, gate.id, editing.name))) setEditing(null);
@@ -108,36 +115,44 @@ export default function EventGatesSection({ event, onUpgrade }: EventGatesSectio
                       value={editing.name}
                       maxLength={60}
                       onChange={(e) => setEditing({ id: gate.id, name: e.target.value })}
-                      className={`${input} flex-1 min-w-0`}
+                      className="ba-in"
                     />
-                    <button type="submit" disabled={busy} className={smallButton}>Save</button>
-                    <button type="button" onClick={() => setEditing(null)} className={smallButton}>Cancel</button>
+                    <button type="submit" disabled={busy} className="fx-pill ba-sh-btn">Save</button>
+                    <button type="button" onClick={() => setEditing(null)} className="ba-sh-text-btn">Cancel</button>
                   </form>
                 ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-                      <span className="material-symbols-outlined text-[18px] text-brand" aria-hidden="true">door_front</span>
-                      {gate.name}
+                  <>
+                    <span className="ba-sh-gate-icon" aria-hidden="true">
+                      <span className="material-symbols-outlined">door_front</span>
                     </span>
-                    <span className="flex gap-2">
-                      <button type="button" onClick={() => setEditing({ id: gate.id, name: gate.name })} disabled={busy} className={smallButton}>
-                        Rename
+                    <span className="ba-sh-gate-name">{gate.name}</span>
+                    <span className="ba-sh-gate-acts">
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ id: gate.id, name: gate.name })}
+                        disabled={busy}
+                        className="ba-icon-btn"
+                        aria-label={`Rename ${gate.name}`}
+                        title="Rename"
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">edit</span>
                       </button>
                       <button
                         type="button"
                         aria-label={`Delete ${gate.name}`}
+                        title="Delete"
                         disabled={busy}
                         onClick={() => {
                           if (confirm(`Delete ${gate.name}? People already checked in there are still counted.`)) {
                             run(() => gateService.remove(event.id, gate.id));
                           }
                         }}
-                        className={smallButton}
+                        className="ba-icon-btn ba-sh-del"
                       >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
+                        <span className="material-symbols-outlined" aria-hidden="true">delete</span>
                       </button>
                     </span>
-                  </div>
+                  </>
                 )}
               </li>
             ))}
@@ -146,7 +161,7 @@ export default function EventGatesSection({ event, onUpgrade }: EventGatesSectio
 
         {canAddMore ? (
           <form
-            className="flex flex-wrap gap-2"
+            className="ba-sh-gate-form ba-sh-gate-add"
             onSubmit={async (e) => {
               e.preventDefault();
               if (await run(() => gateService.create(event.id, newName))) setNewName('');
@@ -160,69 +175,72 @@ export default function EventGatesSection({ event, onUpgrade }: EventGatesSectio
               required
               onChange={(e) => setNewName(e.target.value)}
               placeholder={data.gates.length === 0 ? 'e.g. Main gate' : 'e.g. VIP entrance'}
-              className={`${input} flex-1 min-w-0`}
+              className="ba-in"
             />
-            <button type="submit" disabled={busy} className={smallButton}>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <button type="submit" disabled={busy} className="ba-ghost">
+              <span className="material-symbols-outlined" aria-hidden="true">add</span>
               Add gate
             </button>
           </form>
         ) : !data.multiple_gates ? (
-          <div className="rounded-2xl bg-brand/5 border border-brand/15 p-4">
-            <p className="text-sm text-on-surface mb-3">Several gates, each with its own count, come with a paid plan.</p>
-            <button type="button" onClick={onUpgrade} className="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
-              Upgrade this event
-            </button>
+          <div className="ba-sh-upsell">
+            <p>Several gates, each with its own count, come with a paid plan.</p>
+            <button type="button" onClick={onUpgrade} className="fx-pill ba-sh-btn">Upgrade this event</button>
           </div>
         ) : (
-          <p className="text-xs text-on-surface-variant">An event can have up to {data.max_gates} gates.</p>
+          <p className="ba-sh-note">An event can have up to {data.max_gates} gates.</p>
         )}
       </section>
 
-      <section aria-labelledby="arrivals-title" className={sectionCard}>
-        <p id="arrivals-title" className={`${sectionLabel} mb-1`}>Arrivals</p>
-        <p className="font-headline text-3xl text-on-lp-background tabular-nums">
-          {totals.arrived_people} <span className="text-base text-on-surface-variant">of {totals.expected_people} people</span>
+      <section aria-labelledby="arrivals-title" className="ba-sh-arrivals">
+        <div className="ba-sh-arr-top">
+          <p id="arrivals-title" className="ba-kicker">Arrivals</p>
+          <button type="button" onClick={load} className="ba-sh-refresh" aria-label="Refresh arrivals">
+            <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+          </button>
+        </div>
+        <p className="ba-sh-arr-num">
+          {totals.arrived_people}
+          <span> of {totals.expected_people} people</span>
         </p>
-        <p className="text-sm text-on-surface-variant mb-4">
+        <div className="ba-sh-arr-bar" role="progressbar" aria-label="People arrived" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <i style={{ width: `${pct}%` }} />
+        </div>
+        <p className="ba-sh-arr-sub">
           {totals.parties_arrived} of {totals.invitations} invitations have arrived.
         </p>
         {totals.parties_over > 0 && (
-          <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl p-3 mb-4" role="alert">
+          <p className="ba-sh-arr-warn" role="alert">
             {totals.parties_over} invitation(s) let in more people than they admit. This can happen when two gates are offline at the
             same time. Look for “over by” in the guest list.
           </p>
         )}
         {totals.by_gate.length > 0 && (
-          <div className="mb-4">
-            <p className="text-sm font-semibold text-on-surface mb-2">By gate</p>
-            <ul className="space-y-1 text-sm">
+          <div className="ba-sh-arr-group">
+            <p className="ba-sh-arr-h">By gate</p>
+            <ul className="ba-sh-arr-rows">
               {totals.by_gate.map((row) => (
-                <li key={`${row.gate_id}-${row.name}`} className="flex justify-between">
+                <li key={`${row.gate_id}-${row.name}`}>
                   <span>{row.name}</span>
-                  <span className="tabular-nums font-semibold">{row.people}</span>
+                  <span className="ba-sh-arr-v">{row.people}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
         {totals.by_table.length > 0 && (
-          <div>
-            <p className="text-sm font-semibold text-on-surface mb-2">By table</p>
-            <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm">
+          <div className="ba-sh-arr-group">
+            <p className="ba-sh-arr-h">By table</p>
+            <ul className="ba-sh-arr-tables">
               {totals.by_table.map((row) => (
-                <li key={row.table} className="flex justify-between rounded-xl bg-surface-container/60 px-3 py-2">
+                <li key={row.table}>
                   <span>Table {row.table}</span>
-                  <span className="tabular-nums font-semibold">{row.arrived}/{row.expected}</span>
+                  <span className="ba-sh-arr-v">{row.arrived}/{row.expected}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <button type="button" onClick={load} className={`${smallButton} mt-4`}>
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-          Refresh
-        </button>
       </section>
     </div>
   );

@@ -338,7 +338,7 @@ export default function WeddingTheme({
         </div>
       </section>
 
-      <section style={styles.content}>
+      <section data-theme-details="" style={styles.content}>
         <div style={styles.introCard}>
           <div style={styles.sectionKicker}>With Honour</div>
           <p style={styles.invitationCopy}>{displayNote}</p>
@@ -376,7 +376,7 @@ export default function WeddingTheme({
         </div>
 
         {inviteeName && (
-          <div style={styles.guestPass}>
+          <div data-theme-pass="" style={styles.guestPass}>
             <div style={styles.guestScript}>reserved for</div>
             <div style={styles.guestName}>{inviteeName}</div>
             {(seatNumber || tag) && (
@@ -388,7 +388,7 @@ export default function WeddingTheme({
           </div>
         )}
 
-        <div style={styles.qrFrame}>
+        <div data-theme-pass="" style={styles.qrFrame}>
           <div style={styles.qrLabel}>Entry Pass QR</div>
           {qrContent ? (
             <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>{qrContent as ReactNode}</div>

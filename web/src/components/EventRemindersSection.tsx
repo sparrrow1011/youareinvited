@@ -10,6 +10,9 @@ import {
   type ReminderInput,
   type SendChannel,
 } from '@/lib/api';
+import './bidden/guestpage.css';
+import './bidden/sharing.css';
+import './bidden/reminders.css';
 
 interface EventRemindersSectionProps {
   event: Event;
@@ -55,12 +58,7 @@ const whenLabel = (reminder: Pick<Reminder, 'days_before' | 'send_time'>): strin
 
 const guests = (count: number) => `${count} guest${count === 1 ? '' : 's'}`;
 
-const sectionCard = 'bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-xl p-5 sm:p-6';
-const sectionLabel = 'text-xs font-label font-semibold text-brand uppercase tracking-widest';
-const smallButton =
-  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-outline-variant/30 text-on-surface hover:border-brand/40 hover:text-brand transition-colors disabled:opacity-50';
-const input =
-  'rounded-xl border border-outline-variant/30 bg-white px-3 py-2 text-sm text-on-surface focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+const daysWord = (days: number) => (days === 0 ? 'On the day' : days === 1 ? 'day before' : 'days before');
 
 interface ReminderFormProps {
   initial?: Pick<Reminder, 'days_before' | 'send_time'>;
@@ -76,14 +74,14 @@ function ReminderForm({ initial, submitLabel, busy, onSubmit, onCancel }: Remind
 
   return (
     <form
-      className="flex flex-wrap items-end gap-3"
+      className="ba-rm-form"
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit({ days_before: Number(days), send_time: time });
       }}
     >
-      <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant">
-        Days before
+      <label className="ba-rm-field">
+        <span className="ba-gp-lbl">Days before</span>
         <input
           type="number"
           min={0}
@@ -91,23 +89,21 @@ function ReminderForm({ initial, submitLabel, busy, onSubmit, onCancel }: Remind
           required
           value={days}
           onChange={(e) => setDays(e.target.value)}
-          className={`${input} w-24`}
+          className="ba-in ba-rm-days-in"
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface-variant">
-        Time (Lagos)
-        <input type="time" required value={time} onChange={(e) => setTime(e.target.value)} className={input} />
+      <label className="ba-rm-field">
+        <span className="ba-gp-lbl">Time (Lagos)</span>
+        <input type="time" required value={time} onChange={(e) => setTime(e.target.value)} className="ba-in ba-rm-time-in" />
       </label>
-      <button
-        type="submit"
-        disabled={busy}
-        className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-md shadow-brand/20 disabled:opacity-50"
-      >
-        {submitLabel}
-      </button>
-      {onCancel && (
-        <button type="button" onClick={onCancel} className={smallButton}>Cancel</button>
-      )}
+      <div className="ba-rm-form-acts">
+        <button type="submit" disabled={busy} className="fx-pill ba-sh-btn">
+          {busy ? 'Saving…' : submitLabel}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="ba-sh-text-btn">Cancel</button>
+        )}
+      </div>
     </form>
   );
 }
@@ -154,34 +150,43 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
 
   if (loadError) {
     return (
-      <div className={sectionCard}>
-        <p className="text-sm text-red-600" role="alert">{loadError}</p>
-        <button type="button" onClick={load} className={`${smallButton} mt-3`}>Try again</button>
+      <div className="ba-card ba-sh-sec">
+        <p className="ba-sh-err" role="alert">{loadError}</p>
+        <button type="button" onClick={load} className="ba-ghost ba-sh-copy">Try again</button>
       </div>
     );
   }
 
   if (!data) {
-    return <div className={sectionCard}><p className="text-sm text-on-surface-variant" role="status">Loading reminders…</p></div>;
+    return (
+      <div className="ba-card ba-sh-sec">
+        <p className="ba-sh-note" role="status">Loading reminders…</p>
+      </div>
+    );
   }
 
   if (!data.available) {
     return (
-      <section aria-labelledby="reminders-locked-title" className={sectionCard}>
-        <p id="reminders-locked-title" className={`${sectionLabel} mb-2`}>Automatic reminders</p>
-        <h3 className="text-lg font-semibold text-on-surface mb-2">Let bidden chase RSVPs for you</h3>
-        <p className="text-sm text-on-surface-variant mb-5 max-w-xl">
-          On a paid plan, guests who haven&apos;t answered get a WhatsApp or SMS reminder 7 days and 2 days before
-          the event. You choose when they go out, and you see how many guests RSVP after each one.
-        </p>
-        <button
-          type="button"
-          onClick={onUpgrade}
-          className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand/20"
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">workspace_premium</span>
-          Upgrade this event
-        </button>
+      <section aria-labelledby="reminders-locked-title" className="ba-rm-locked">
+        <div className="ba-rm-locked-copy">
+          <p className="ba-kicker">Automatic reminders</p>
+          <h2 id="reminders-locked-title" className="ba-rm-locked-h">
+            Let bidden <em>chase replies</em> for you
+          </h2>
+          <p className="ba-rm-locked-sub">
+            On a paid plan, guests who haven&apos;t answered get a WhatsApp or SMS reminder 7 days and 2 days before
+            the event. You choose when they go out, and you see how many guests RSVP after each one.
+          </p>
+          <button type="button" onClick={onUpgrade} className="ba-rm-locked-btn">
+            <span className="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
+            Upgrade this event
+          </button>
+        </div>
+        <ol className="ba-rm-locked-line" aria-hidden="true">
+          <li><b>7</b><span>days before</span><i>“Have you opened your invite?”</i></li>
+          <li><b>2</b><span>days before</span><i>“Can you make it? Tap to reply.”</i></li>
+          <li className="is-day"><b>✓</b><span>the day</span><i>Replies are in.</i></li>
+        </ol>
       </section>
     );
   }
@@ -197,20 +202,25 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
   const canAdd = data.reminders.length < data.max_reminders;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-      <section aria-labelledby="reminders-schedule-title" className={sectionCard}>
-        <p id="reminders-schedule-title" className={`${sectionLabel} mb-1`}>Automatic reminders</p>
-        <p className="text-sm text-on-surface-variant mb-5">
-          Sent to guests who haven&apos;t RSVP&apos;d. Guests who never opened the invite are asked to open it; the
-          rest are asked to RSVP.
-        </p>
+    <div className="ba-rm">
+      <section aria-labelledby="reminders-schedule-title" className="ba-card ba-sh-sec">
+        <header className="ba-sh-hd">
+          <p className="ba-kicker">Automatic reminders</p>
+          <h2 id="reminders-schedule-title" className="ba-sh-h">
+            The <em>schedule</em>
+          </h2>
+          <p className="ba-sh-sub">
+            Sent to guests who haven&apos;t RSVP&apos;d. Guests who never opened the invite are asked to open it; the
+            rest are asked to RSVP.
+          </p>
+        </header>
 
-        <div className="rounded-2xl bg-brand/5 border border-brand/15 p-4 mb-5" role="status">
+        <div className={`ba-rm-next${next ? '' : ' is-idle'}`} role="status">
           {next ? (
             <>
-              <p className="text-xs font-semibold text-brand uppercase tracking-wider mb-1">Next reminder</p>
-              <p className="text-base font-semibold text-on-surface">{formatLagos(next.send_at)}</p>
-              <p className="text-sm text-on-surface-variant">
+              <p className="ba-rm-next-k">Next reminder</p>
+              <p className="ba-rm-next-when">{formatLagos(next.send_at)}</p>
+              <p className="ba-rm-next-sub">
                 {next.status === 'sending'
                   ? 'Sending now…'
                   : data.audience_count > 0
@@ -219,7 +229,7 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
               </p>
             </>
           ) : (
-            <p className="text-sm text-on-surface-variant">
+            <p className="ba-rm-next-sub">
               {scheduled.length > 0
                 ? 'All reminders are switched off, so guests won’t be reminded.'
                 : 'No reminders are scheduled. Add one below.'}
@@ -228,93 +238,98 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
         </div>
 
         {noChannel && (
-          <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-5" role="alert">
+          <p className="ba-rm-warn" role="alert">
+            <span className="material-symbols-outlined" aria-hidden="true">warning</span>
             WhatsApp and SMS sending aren&apos;t set up yet, so reminders will be skipped until they are.
           </p>
         )}
 
-        {actionError && <p className="text-sm text-red-600 mb-4" role="alert">{actionError}</p>}
+        {actionError && <p className="ba-sh-err" role="alert">{actionError}</p>}
 
-        <ul className="divide-y divide-outline-variant/15">
-          {scheduled.map((reminder) => (
-            <li key={reminder.id} className="py-4">
-              {editingId === reminder.id ? (
-                <ReminderForm
-                  initial={reminder}
-                  submitLabel="Save"
-                  busy={busy === `update-${reminder.id}`}
-                  onSubmit={async (values) => {
-                    if (await update(reminder, values)) setEditingId(null);
-                  }}
-                  onCancel={() => setEditingId(null)}
-                />
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className={`text-sm font-semibold ${reminder.enabled ? 'text-on-surface' : 'text-on-surface-variant line-through'}`}>
-                      {whenLabel(reminder)}
-                    </p>
-                    <p className="text-xs text-on-surface-variant">
-                      {reminder.enabled ? formatLagos(reminder.send_at) : 'Off'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="sr-only" htmlFor={`reminder-channel-${reminder.id}`}>Send by</label>
-                    <select
-                      id={`reminder-channel-${reminder.id}`}
-                      value={reminder.channel}
-                      disabled={reminder.status !== 'scheduled' || busy !== null}
-                      onChange={(e) => update(reminder, { channel: e.target.value as SendChannel })}
-                      className={`${input} py-1.5 text-xs`}
-                    >
-                      {(Object.keys(CHANNEL_LABELS) as SendChannel[]).map((channel) => (
-                        <option key={channel} value={channel} disabled={!data.channels[channel]}>
-                          {CHANNEL_LABELS[channel]}{data.channels[channel] ? '' : ' (not set up)'}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={reminder.enabled}
-                      aria-label={`${whenLabel(reminder)}: ${reminder.enabled ? 'on' : 'off'}`}
-                      disabled={reminder.status !== 'scheduled' || busy !== null}
-                      onClick={() => update(reminder, { enabled: !reminder.enabled })}
-                      className={`relative h-6 w-11 rounded-full transition-colors disabled:opacity-50 ${reminder.enabled ? 'bg-brand' : 'bg-outline-variant/40'}`}
-                    >
-                      <span
-                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${reminder.enabled ? 'left-[22px]' : 'left-0.5'}`}
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingId(reminder.id)}
-                      disabled={reminder.status !== 'scheduled' || busy !== null}
-                      className={smallButton}
-                    >
-                      Change
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete reminder ${whenLabel(reminder)}`}
-                      disabled={reminder.status !== 'scheduled' || busy !== null}
-                      onClick={() => {
-                        if (confirm('Delete this reminder?')) {
-                          run(`delete-${reminder.id}`, () => reminderService.remove(event.id, reminder.id), 'Could not delete the reminder.');
-                        }
+        {scheduled.length > 0 && (
+          <ul className="ba-rm-list">
+            {scheduled.map((reminder) => {
+              const locked = reminder.status !== 'scheduled' || busy !== null;
+              return (
+                <li key={reminder.id} className={`ba-rm-item${reminder.enabled ? '' : ' is-off'}`}>
+                  {editingId === reminder.id ? (
+                    <ReminderForm
+                      initial={reminder}
+                      submitLabel="Save"
+                      busy={busy === `update-${reminder.id}`}
+                      onSubmit={async (values) => {
+                        if (await update(reminder, values)) setEditingId(null);
                       }}
-                      className={smallButton}
-                    >
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                      onCancel={() => setEditingId(null)}
+                    />
+                  ) : (
+                    <>
+                      <span className="ba-rm-badge" aria-hidden="true">
+                        {reminder.days_before === 0 ? <b className="is-word">Day</b> : <b>{reminder.days_before}</b>}
+                        <span>{reminder.days_before === 0 ? 'of event' : daysWord(reminder.days_before)}</span>
+                      </span>
+                      <div className="ba-rm-info">
+                        <p className="ba-rm-when">{whenLabel(reminder)}</p>
+                        <p className="ba-rm-date">{reminder.enabled ? formatLagos(reminder.send_at) : 'Off'}</p>
+                      </div>
+                      <div className="ba-rm-ctrls">
+                        <label className="sr-only" htmlFor={`reminder-channel-${reminder.id}`}>Send by</label>
+                        <select
+                          id={`reminder-channel-${reminder.id}`}
+                          value={reminder.channel}
+                          disabled={locked}
+                          onChange={(e) => update(reminder, { channel: e.target.value as SendChannel })}
+                          className="ba-in ba-rm-select"
+                        >
+                          {(Object.keys(CHANNEL_LABELS) as SendChannel[]).map((channel) => (
+                            <option key={channel} value={channel} disabled={!data.channels[channel]}>
+                              {CHANNEL_LABELS[channel]}{data.channels[channel] ? '' : ' (not set up)'}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={reminder.enabled}
+                          aria-label={`${whenLabel(reminder)}: ${reminder.enabled ? 'on' : 'off'}`}
+                          disabled={locked}
+                          onClick={() => update(reminder, { enabled: !reminder.enabled })}
+                          className="ba-rm-switch"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(reminder.id)}
+                          disabled={locked}
+                          className="ba-icon-btn"
+                          aria-label={`Change reminder ${whenLabel(reminder)}`}
+                          title="Change"
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete reminder ${whenLabel(reminder)}`}
+                          title="Delete"
+                          disabled={locked}
+                          onClick={() => {
+                            if (confirm('Delete this reminder?')) {
+                              run(`delete-${reminder.id}`, () => reminderService.remove(event.id, reminder.id), 'Could not delete the reminder.');
+                            }
+                          }}
+                          className="ba-icon-btn ba-sh-del"
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">delete</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
-        <div className="mt-5 pt-5 border-t border-outline-variant/15">
+        <div className="ba-rm-add">
           {adding ? (
             <ReminderForm
               submitLabel="Add reminder"
@@ -326,35 +341,46 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
               onCancel={() => setAdding(false)}
             />
           ) : canAdd ? (
-            <button type="button" onClick={() => setAdding(true)} className={smallButton}>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+            <button type="button" onClick={() => setAdding(true)} className="ba-ghost">
+              <span className="material-symbols-outlined" aria-hidden="true">add</span>
               Add a reminder
             </button>
           ) : (
-            <p className="text-xs text-on-surface-variant">An event can have up to {data.max_reminders} reminders.</p>
+            <p className="ba-sh-note">An event can have up to {data.max_reminders} reminders.</p>
           )}
         </div>
       </section>
 
-      <section aria-labelledby="reminders-history-title" className={sectionCard}>
-        <p id="reminders-history-title" className={`${sectionLabel} mb-1`}>History</p>
-        <p className="text-sm text-on-surface-variant mb-5">Reminders that have gone out, and how many guests answered after.</p>
+      <section aria-labelledby="reminders-history-title" className="ba-card ba-sh-sec">
+        <header className="ba-sh-hd">
+          <p className="ba-kicker">What happened</p>
+          <h2 id="reminders-history-title" className="ba-sh-h">
+            <em>History</em>
+          </h2>
+          <p className="ba-sh-sub">Reminders that have gone out, and how many guests answered after.</p>
+        </header>
         {history.length === 0 ? (
-          <p className="text-sm text-on-surface-variant">No reminders have gone out yet.</p>
+          <p className="ba-sh-empty">
+            <span className="material-symbols-outlined" aria-hidden="true">schedule_send</span>
+            No reminders have gone out yet.
+          </p>
         ) : (
-          <ul className="divide-y divide-outline-variant/15">
+          <ul className="ba-rm-hist">
             {history.map((reminder) => (
-              <li key={reminder.id} className="flex items-start justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-on-surface">{formatLagos(reminder.sent_at ?? reminder.send_at)}</p>
+              <li key={reminder.id} className={`ba-rm-hist-item${reminder.status === 'sent' ? '' : ' is-skipped'}`}>
+                <span className="ba-rm-hist-dot" aria-hidden="true" />
+                <div className="ba-rm-hist-body">
+                  <p className="ba-rm-hist-when">{formatLagos(reminder.sent_at ?? reminder.send_at)}</p>
                   {reminder.status === 'sent' ? (
-                    <p className="text-sm text-on-surface-variant">
+                    <p className="ba-rm-hist-sub">
                       Sent to {guests(reminder.sent_count)}
-                      {reminder.rsvp_since !== null && `, ${reminder.rsvp_since} RSVP'd since`}
                       {reminder.failed_count > 0 && ` · ${reminder.failed_count} couldn't be reached`}
                     </p>
                   ) : (
-                    <p className="text-sm text-on-surface-variant">Skipped. {reminder.skip_reason}</p>
+                    <p className="ba-rm-hist-sub">Skipped. {reminder.skip_reason}</p>
+                  )}
+                  {reminder.status === 'sent' && reminder.rsvp_since !== null && (
+                    <p className="ba-rm-hist-gain">+{reminder.rsvp_since} RSVP&apos;d since</p>
                   )}
                 </div>
                 <button
@@ -362,9 +388,9 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
                   aria-label="Remove from history"
                   disabled={busy !== null}
                   onClick={() => run(`delete-${reminder.id}`, () => reminderService.remove(event.id, reminder.id), 'Could not remove it.')}
-                  className="text-on-surface-variant hover:text-red-600 disabled:opacity-50"
+                  className="ba-rm-hist-x"
                 >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
               </li>
             ))}

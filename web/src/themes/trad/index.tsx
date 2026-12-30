@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
-import { Detail, FONTS, GuestPass, frame, parseEventDate, text } from '../shared';
+import { Detail, FONTS, GuestPass, colourSwatches, frame, parseEventDate, text } from '../shared';
 
 const C = {
   cream: '#F6EEDF',
@@ -18,24 +18,6 @@ const asoOke = `repeating-linear-gradient(90deg,
   ${C.cream} 34px 38px, ${C.coral} 38px 46px)`;
 const weave = 'repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 4px)';
 
-const COLOUR_NAMES: Record<string, string> = {
-  wine: '#6E1F2B', burgundy: '#6E1F2B', maroon: '#5C1A1B', red: '#B3261E', coral: '#E3735E', peach: '#F2B48C',
-  orange: '#D9692B', gold: '#C9963A', yellow: '#E8C547', mustard: '#C9A227', champagne: '#E9D8B4', cream: '#F3E9D2',
-  ivory: '#F6F1E3', white: '#FFFFFF', silver: '#BFC3C7', grey: '#8D9196', gray: '#8D9196', black: '#1B1B1B',
-  green: '#1E6B47', emerald: '#1E6B57', olive: '#6B6B2E', teal: '#1F6F6F', blue: '#1F4E9C', navy: '#1C2B4A',
-  royal: '#2547A8', sky: '#7DB3E0', purple: '#5B2A86', lilac: '#B79AD6', lavender: '#B9A7DA', pink: '#E58FB0',
-  rose: '#D98A93', fuchsia: '#C2185B', magenta: '#B0127A', brown: '#6B4426', coffee: '#4B3226', nude: '#D7B79C',
-};
-
-function swatches(colours: string): string[] {
-  return colours
-    .toLowerCase()
-    .split(/[,&/]|\band\b/)
-    .map((part) => part.trim().split(/\s+/).map((word) => COLOUR_NAMES[word]).find(Boolean))
-    .filter((hex): hex is string => Boolean(hex))
-    .slice(0, 5);
-}
-
 const label: CSSProperties = {
   fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.3em', textTransform: 'uppercase', color: C.coral,
 };
@@ -49,7 +31,7 @@ export default function TradTheme({
   const names = text(eventName);
   const [first, second] = names.includes('&') ? names.split('&').map((s) => s.trim()) : [names, ''];
   const coloursText = text(colours);
-  const palette = swatches(coloursText);
+  const palette = colourSwatches(coloursText);
 
   return (
     <div style={{ ...frame, background: C.cream, color: C.ink, fontFamily: FONTS.josefin }}>
@@ -86,7 +68,7 @@ export default function TradTheme({
       </section>
 
       {[note, time, location, coloursText, dressCode].some((v) => text(v)) && (
-      <section style={{ background: C.paper, margin: '0 16px', padding: '26px 24px', borderTop: `3px solid ${C.coral}` }}>
+      <section data-theme-details="" style={{ background: C.paper, margin: '0 16px', padding: '26px 24px', borderTop: `3px solid ${C.coral}` }}>
         {text(note) && (
           <p style={{ margin: '0 0 18px', fontFamily: FONTS.newsreader, fontSize: 18, lineHeight: 1.55, textAlign: 'center', color: C.ink }}>
             {text(note)}

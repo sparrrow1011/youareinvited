@@ -51,7 +51,7 @@ interface PassProps {
 /** The guest's name, seat and entry QR, styled to the theme. */
 export function GuestPass({ inviteeName, seatNumber, tag, qrContent, ink, muted, line, surface, label = 'Admit', font, labelFont }: PassProps) {
   return (
-    <div style={{ margin: '28px 0 0', border: `1px solid ${line}`, background: surface, padding: '24px 20px', textAlign: 'center', color: ink }}>
+    <div data-theme-pass="" style={{ margin: '28px 0 0', border: `1px solid ${line}`, background: surface, padding: '24px 20px', textAlign: 'center', color: ink }}>
       <div style={{ fontFamily: labelFont, fontSize: 10, letterSpacing: '0.32em', textTransform: 'uppercase', color: muted }}>{label}</div>
       <div style={{ fontFamily: font, fontSize: 30, lineHeight: 1.1, marginTop: 8 }}>{inviteeName || 'Our honoured guest'}</div>
       {(seatNumber || tag) && (
@@ -83,4 +83,23 @@ export function Detail({ label, value, labelStyle, valueStyle }: { label: string
       <div style={valueStyle}>{value}</div>
     </div>
   );
+}
+
+const COLOUR_NAMES: Record<string, string> = {
+  wine: '#6E1F2B', burgundy: '#6E1F2B', maroon: '#5C1A1B', red: '#B3261E', coral: '#E3735E', peach: '#F2B48C',
+  orange: '#D9692B', gold: '#C9963A', yellow: '#E8C547', mustard: '#C9A227', champagne: '#E9D8B4', cream: '#F3E9D2',
+  ivory: '#F6F1E3', white: '#FFFFFF', silver: '#BFC3C7', grey: '#8D9196', gray: '#8D9196', black: '#1B1B1B',
+  green: '#1E6B47', emerald: '#1E6B57', olive: '#6B6B2E', teal: '#1F6F6F', blue: '#1F4E9C', navy: '#1C2B4A',
+  royal: '#2547A8', sky: '#7DB3E0', purple: '#5B2A86', lilac: '#B79AD6', lavender: '#B9A7DA', pink: '#E58FB0',
+  rose: '#D98A93', fuchsia: '#C2185B', magenta: '#B0127A', brown: '#6B4426', coffee: '#4B3226', nude: '#D7B79C',
+};
+
+/** Colour names ("Wine & Gold") to up to five hex swatches. */
+export function colourSwatches(colours: string): string[] {
+  return colours
+    .toLowerCase()
+    .split(/[,&/]|\band\b/)
+    .map((part) => part.trim().split(/\s+/).map((word) => COLOUR_NAMES[word]).find(Boolean))
+    .filter((hex): hex is string => Boolean(hex))
+    .slice(0, 5);
 }

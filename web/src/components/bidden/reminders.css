@@ -1,0 +1,92 @@
+/* bidden Reminders tab. Builds on sharing.css (ba-sh-*) and guestpage.css (ba-in). */
+
+.ba-app .ba-rm { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 20px; align-items: start; }
+.ba-app .ba-rm .fx-pill, .ba-app .ba-rm-locked .fx-pill { border: 0; cursor: pointer; font-family: var(--sans); }
+
+/* next reminder */
+.ba-app .ba-rm-next { margin-bottom: 20px; padding: 20px 22px; border-radius: 20px; background: var(--deep); color: var(--cream); }
+.ba-app .ba-rm-next.is-idle { background: var(--ground); color: var(--plum); }
+.ba-app .ba-rm-next-k { margin: 0; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mint); }
+.ba-app .ba-rm-next-when { margin: 10px 0 0; font: 300 clamp(1.6rem, 2.4vw, 2.1rem)/1.1 var(--serif); }
+.ba-app .ba-rm-next-sub { margin: 8px 0 0; font-size: 0.875rem; line-height: 1.5; color: rgb(255 243 230 / 0.78); }
+.ba-app .ba-rm-next.is-idle .ba-rm-next-sub { margin: 0; color: var(--plum); }
+
+.ba-app .ba-rm-warn { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--cream); box-shadow: inset 0 0 0 1px rgb(168 67 43 / 0.25); font-size: 0.8125rem; line-height: 1.5; color: var(--ink); }
+.ba-app .ba-rm-warn .material-symbols-outlined { font-size: 18px; color: var(--rust); }
+
+/* schedule list */
+.ba-app .ba-rm-list { list-style: none; margin: 0; padding: 0; }
+.ba-app .ba-rm-item { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ba-app .ba-rm-item:first-child { border-top: 1px solid var(--line); }
+.ba-app .ba-rm-badge { width: 64px; height: 64px; flex: none; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: var(--cream); color: var(--ink); text-align: center; }
+.ba-app .ba-rm-badge b { font: 400 1.75rem/1 var(--serif); }
+.ba-app .ba-rm-badge b.is-word { font-size: 1.125rem; font-style: italic; }
+.ba-app .ba-rm-badge span { font: 600 0.5rem/1.1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-rm-info { flex: 1; min-width: 0; }
+.ba-app .ba-rm-when { margin: 0; font: 400 1.125rem/1.2 var(--serif); color: var(--ink); }
+.ba-app .ba-rm-date { margin: 4px 0 0; font-size: 0.8125rem; color: var(--plum); }
+.ba-app .ba-rm-item.is-off .ba-rm-badge { background: var(--ground); opacity: 0.6; }
+.ba-app .ba-rm-item.is-off .ba-rm-when { color: var(--plum); text-decoration: line-through; text-decoration-thickness: 1px; }
+.ba-app .ba-rm-ctrls { display: flex; align-items: center; gap: 6px; }
+.ba-app .ba-rm-select { width: auto; height: 38px; padding: 0 32px 0 12px; font-size: 0.8125rem; border-radius: 999px; }
+.ba-app .ba-rm-select:disabled, .ba-app .ba-rm-ctrls .ba-icon-btn:disabled { opacity: 0.45; cursor: default; }
+.ba-app .ba-rm-switch { position: relative; flex: none; width: 42px; height: 24px; margin: 0 6px; border: 0; border-radius: 999px; background: rgb(74 47 58 / 0.2); cursor: pointer; transition: background-color 0.2s; }
+.ba-app .ba-rm-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: transform 0.2s; }
+.ba-app .ba-rm-switch[aria-checked='true'] { background: var(--accent); }
+.ba-app .ba-rm-switch[aria-checked='true']::after { transform: translateX(18px); }
+.ba-app .ba-rm-switch:disabled { opacity: 0.45; cursor: default; }
+.ba-app .ba-rm-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ba-app .ba-rm-add { margin-top: 18px; }
+.ba-app .ba-rm-form { display: flex; flex: 1; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ba-app .ba-rm-field { display: block; }
+.ba-app .ba-rm-days-in { width: 110px; }
+.ba-app .ba-rm-time-in { width: 150px; }
+.ba-app .ba-rm-form-acts { display: flex; align-items: center; gap: 14px; }
+
+/* history */
+.ba-app .ba-rm-hist { list-style: none; margin: 0; padding: 0; }
+.ba-app .ba-rm-hist-item { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr) 32px; gap: 14px; padding-bottom: 18px; }
+.ba-app .ba-rm-hist-item::before { content: ''; position: absolute; left: 5.5px; top: 18px; bottom: 0; width: 1px; background: var(--line); }
+.ba-app .ba-rm-hist-item:last-child { padding-bottom: 0; }
+.ba-app .ba-rm-hist-item:last-child::before { display: none; }
+.ba-app .ba-rm-hist-dot { width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; background: var(--accent); }
+.ba-app .ba-rm-hist-item.is-skipped .ba-rm-hist-dot { background: none; box-shadow: inset 0 0 0 2px rgb(74 47 58 / 0.35); }
+.ba-app .ba-rm-hist-when { margin: 0; font: 400 1.0625rem/1.25 var(--serif); color: var(--ink); }
+.ba-app .ba-rm-hist-sub { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--plum); }
+.ba-app .ba-rm-hist-gain { display: inline-block; margin: 8px 0 0; padding: 4px 10px; border-radius: 999px; background: rgb(0 107 95 / 0.1); font: 600 0.6875rem/1.2 var(--sans); letter-spacing: 0.06em; color: var(--accent); }
+.ba-app .ba-rm-hist-x { width: 32px; height: 32px; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; cursor: pointer; color: var(--plum); opacity: 0.5; }
+.ba-app .ba-rm-hist-x:hover { opacity: 1; color: var(--rust); background: rgb(168 67 43 / 0.08); }
+.ba-app .ba-rm-hist-x:disabled { opacity: 0.25; cursor: default; }
+.ba-app .ba-rm-hist-x .material-symbols-outlined { font-size: 18px; }
+
+/* locked (free plan) */
+.ba-app .ba-rm-locked { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center; padding: 40px; border-radius: 28px; background: var(--deep); color: var(--cream); overflow: hidden; }
+.ba-app .ba-rm-locked .ba-kicker { color: var(--mint); }
+.ba-app .ba-rm-locked-h { margin: 0; font: 300 clamp(2rem, 3.4vw, 2.9rem)/1.02 var(--serif); text-transform: uppercase; }
+.ba-app .ba-rm-locked-h em { font-style: italic; text-transform: none; font-size: 1.1em; color: var(--mint); }
+.ba-app .ba-rm-locked-sub { margin: 16px 0 0; max-width: 48ch; font-size: 0.9375rem; line-height: 1.6; color: rgb(255 243 230 / 0.8); }
+.ba-app .ba-rm-locked-btn { display: inline-flex; align-items: center; gap: 10px; height: 50px; margin-top: 26px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--mint); color: var(--deep); cursor: pointer; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; transition: transform 0.2s; }
+.ba-app .ba-rm-locked-btn:hover { transform: translateY(-1px); }
+.ba-app .ba-rm-locked-btn .material-symbols-outlined { font-size: 18px; }
+.ba-app .ba-rm-locked-line { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ba-app .ba-rm-locked-line li { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 16px; align-items: center; padding: 14px 16px; border-radius: 18px; background: rgb(255 243 230 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 243 230 / 0.1); }
+.ba-app .ba-rm-locked-line b { grid-row: 1 / 3; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--cream); color: var(--ink); font: 400 1.6rem/1 var(--serif); }
+.ba-app .ba-rm-locked-line li.is-day b { background: var(--mint); color: var(--deep); font-size: 1.25rem; }
+.ba-app .ba-rm-locked-line span { font: 600 0.625rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mint); align-self: end; }
+.ba-app .ba-rm-locked-line i { font: italic 400 1rem/1.35 var(--serif); color: var(--cream); align-self: start; margin-top: 4px; }
+
+@media (max-width: 1100px) {
+  .ba-app .ba-rm-item { flex-wrap: wrap; }
+  .ba-app .ba-rm-ctrls { width: 100%; padding-left: 80px; }
+}
+@media (max-width: 960px) {
+  .ba-app .ba-rm, .ba-app .ba-rm-locked { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .ba-app .ba-rm-locked { padding: 26px 20px; gap: 26px; }
+  .ba-app .ba-rm-ctrls { padding-left: 0; flex-wrap: wrap; }
+  .ba-app .ba-rm-select { flex: 1; min-width: 0; }
+  .ba-app .ba-rm-days-in, .ba-app .ba-rm-time-in { width: 100%; }
+  .ba-app .ba-rm-field { flex: 1; min-width: 120px; }
+}

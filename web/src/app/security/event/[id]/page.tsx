@@ -121,22 +121,12 @@ export default function SecurityPinPage() {
     }
   };
 
-  // ── Aurora background ──────────────────────────────────────────────────────
-  const Aurora = () => (
-    <div className="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
-      <div className="absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full bg-brand-container/40 blur-[120px]" />
-      <div className="absolute top-1/3 -right-32 w-[500px] h-[500px] rounded-full bg-tertiary-container/30 blur-[100px]" />
-      <div className="absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-secondary-container/35 blur-[110px]" />
-    </div>
-  );
-
   if (fetchError) {
     return (
       <div className="min-h-screen bg-lp-background flex items-center justify-center px-4 sm:px-6">
-        <Aurora />
-        <div className="bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-2xl p-6 sm:p-10 max-w-sm w-full text-center">
-          <span className="material-symbols-outlined text-red-400 text-4xl mb-4 block">error</span>
-          <h1 className="font-headline text-2xl text-on-lp-background mb-2">Event Not Found</h1>
+        <div className="ba-card p-6 sm:p-10 max-w-sm w-full text-center">
+          <span className="material-symbols-outlined text-[#a8432b] text-4xl mb-4 block" aria-hidden="true">error</span>
+          <h1 className="ba-card-title mb-2">Event not found</h1>
           <p className="text-on-surface-variant text-sm">This event doesn&apos;t exist or the link is invalid.</p>
         </div>
       </div>
@@ -146,7 +136,6 @@ export default function SecurityPinPage() {
   if (checkingAccount) {
     return (
       <div className="min-h-screen bg-lp-background flex items-center justify-center px-4 sm:px-6">
-        <Aurora />
         <p className="text-on-surface-variant text-sm" role="status">Opening the gate…</p>
       </div>
     );
@@ -159,13 +148,11 @@ export default function SecurityPinPage() {
 
   return (
     <div className="min-h-screen bg-lp-background flex items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
-      <Aurora />
-
       <div className="w-full max-w-sm">
         {/* Wordmark */}
         <div className="text-center mb-6 sm:mb-8">
           {showEventBranding ? (
-            <div className="inline-flex items-center gap-3 rounded-full border border-white/50 bg-white/75 px-4 py-2 shadow-sm backdrop-blur-xl">
+            <div className="ba-card inline-flex items-center gap-3 !rounded-full px-4 py-2">
               {publicBrandLogoUrl && (
                 <img
                   src={publicBrandLogoUrl}
@@ -180,23 +167,23 @@ export default function SecurityPinPage() {
             </div>
           ) : (
             <span role="img" aria-label="bidden" className="inline-flex">
-              <Wordmark clipId="wm-gate" className="h-6 w-[85px] text-on-surface" />
+              <Wordmark clipId="wm-gate" className="h-7 w-auto text-[#2b1c24]" />
             </span>
           )}
         </div>
 
         {/* Card */}
-        <div className="bg-white/70 backdrop-blur-xl rounded-3xl border border-white/40 shadow-2xl p-6 sm:p-8">
+        <div className="ba-card p-6 sm:p-8">
           {/* Lock icon */}
-          <div className="w-14 h-14 rounded-2xl bg-brand-container/40 flex items-center justify-center mx-auto mb-6">
-            <span className="material-symbols-outlined text-brand text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span>
+          <div className="ba-gate-ico mx-auto mb-6" aria-hidden="true">
+            <span className="material-symbols-outlined">lock</span>
           </div>
 
           {/* Event name */}
           {eventInfo?.name ? (
             <div className="text-center mb-6">
-              <p className="text-xs font-label font-semibold text-brand uppercase tracking-widest mb-1">Security Access</p>
-              <h1 className="font-headline text-2xl text-on-lp-background">{eventInfo.name}</h1>
+              <p className="ba-kicker">Security access</p>
+              <h1 className="ba-card-title">{eventInfo.name}</h1>
               {showEventBranding && (
                 <p className="text-xs text-on-surface-variant mt-2">
                   Check-in flow powered by <span className="font-semibold text-on-lp-background">{publicBrandLabel}</span>
@@ -213,7 +200,7 @@ export default function SecurityPinPage() {
           {/* PIN form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="security-pin" className="text-xs font-label font-semibold text-on-surface-variant uppercase tracking-wider mb-2 block">
+              <label htmlFor="security-pin" className="ba-field-lbl">
                 Security PIN
               </label>
               <input
@@ -232,7 +219,7 @@ export default function SecurityPinPage() {
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'security-pin-hint security-pin-error' : 'security-pin-hint'}
                 placeholder="••••"
-                className="w-full h-12 rounded-2xl bg-surface-container border border-outline-variant/30 px-4 text-center text-lg sm:text-xl font-semibold tracking-[0.35em] sm:tracking-[0.5em] text-on-lp-background focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand/40 transition-all"
+                className="fx-input w-full h-14 text-center text-xl font-normal tracking-[0.5em]"
                 disabled={loading}
               />
               <p id="security-pin-hint" className="sr-only">Enter the 4 to 6 digit PIN provided by the event organizer.</p>
@@ -250,7 +237,7 @@ export default function SecurityPinPage() {
             <button
               type="submit"
               disabled={loading || pin.length < 4}
-              className="w-full h-12 rounded-full bg-brand text-white font-semibold text-sm hover:bg-brand/90 active:bg-brand/80 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+              className="fx-pill ba-pill-full"
             >
               {loading ? (
                 <>
@@ -259,15 +246,15 @@ export default function SecurityPinPage() {
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>lock_open</span>
-                  Unlock Check-In
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">lock_open</span>
+                  Unlock check-in
                 </>
               )}
             </button>
           </form>
 
           {/* Helper */}
-          <p className="text-center text-xs text-on-surface-variant mt-5">
+          <p className="text-center text-sm text-on-surface-variant mt-5">
             Enter the PIN provided by the event organizer
           </p>
         </div>

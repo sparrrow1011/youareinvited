@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { isAxiosError } from 'axios';
-import { eventService, invitationService, authService, billingService, isGuestLimitError, api, type SendChannel, type ChecklistTab, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
-import OrganizerWorkspaceHeader from '@/components/OrganizerWorkspaceHeader';
-import OrganizerWorkspaceSidebar from '@/components/OrganizerWorkspaceSidebar';
+import { eventService, invitationService, authService, billingService, isGuestLimitError, api, type SendChannel, type ChecklistTab, type EventChecklist, canManageEvent, ROLE_LABELS, Event, Invitation, InvitationStats, AuthUser, EventPhoto, EventGiftLink } from '@/lib/api';
+import AppTopBar from '@/components/bidden/AppTopBar';
+import '@/components/bidden/solo.css';
+import '@/components/bidden/event.css';
 import ZoneEditor, { Zones } from '@/components/ZoneEditor';
 import VerificationBanner from '@/components/VerificationBanner';
 import { resolveMediaUrl } from '@/lib/api';
@@ -31,77 +32,46 @@ import AsoEbiList from '@/components/AsoEbiList';
 import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
-const NAV_LINKS = [
-  { icon: 'dashboard', label: 'Dashboard', href: '/dashboard' },
-  { icon: 'work', label: 'Planner', href: '/planner' },
-  { icon: 'group', label: 'Guest List', href: '#', active: true },
-  // { icon: 'brush', label: 'Design Studio', href: '#' },
-  // { icon: 'card_giftcard', label: 'Registry', href: '#' },
-  { icon: 'leaderboard', label: 'Analytics', href: '/analytics' },
-];
-
+/** Tabs in the order an event is planned. `step` is the checklist step that ticks the tab. */
 const EVENT_TABS = [
-  {
-    id: 'home',
-    label: 'Home',
-    icon: 'home',
-    description: 'Your checklist to a ready event, and the next thing to do.',
-  },
-  {
-    id: 'guests',
-    label: 'Guests',
-    icon: 'group',
-    description: 'Guest list, imports, and invitation previews.',
-  },
-  {
-    id: 'reminders',
-    label: 'Reminders',
-    icon: 'notifications_active',
-    description: "Automatic WhatsApp and SMS reminders to guests who haven't RSVP'd.",
-  },
-  {
-    id: 'design',
-    label: 'Design',
-    icon: 'brush',
-    description: 'Template uploads, zones, and guest-facing styling.',
-  },
-  {
-    id: 'guest_app',
-    label: 'Guest App',
-    icon: 'app_shortcut',
-    description: 'Itinerary, location, and travel details for private guest portals.',
-  },
-  {
-    id: 'sharing',
-    label: 'Sharing',
-    icon: 'share',
-    description: 'Gate access, gates and arrivals, and WhatsApp copy.',
-  },
-  {
-    id: 'photos',
-    label: 'Photos',
-    icon: 'photo_camera',
-    description: 'Guest photo gallery, venue QR, and album download.',
-  },
-  {
-    id: 'aso_ebi',
-    label: 'Aso-ebi',
-    icon: 'checkroom',
-    description: 'Fabric orders, payments and the collection list.',
-  },
-  {
-    id: 'gifts',
-    label: 'Gifts',
-    icon: 'redeem',
-    description: 'Cash gifts, the wishlist and your thank-you list.',
-  },
-  {
-    id: 'team',
-    label: 'Team',
-    icon: 'groups',
-    description: 'Co-hosts, planners and ushers who help run this event.',
-  },
+  { id: 'home', label: 'Overview', step: null, description: 'Where this event stands and the next thing to do.' },
+  { id: 'design', label: 'Design', step: 'design', description: 'Template uploads, zones, and guest-facing styling.' },
+  { id: 'guest_app', label: 'Guest page', step: 'details', description: 'Venue, schedule and travel details on each guest\'s page.' },
+  { id: 'guests', label: 'Guests', step: 'send', description: 'Guest list, imports, sending and invitation previews.' },
+  { id: 'reminders', label: 'Reminders', step: 'reminders', description: "Automatic WhatsApp and SMS reminders to guests who haven't replied." },
+  { id: 'sharing', label: 'Gate & sharing', step: 'gate', description: 'Gate PIN, gates and arrivals, and the WhatsApp message.' },
+  { id: 'photos', label: 'Photos', step: null, description: 'Guest photo gallery, venue QR, and album download.' },
+  { id: 'aso_ebi', label: 'Aso-ebi', step: null, description: 'Fabric orders, payments and the collection list.' },
+  { id: 'gifts', label: 'Gifts', step: null, description: 'Cash gifts, the wishlist and your thank-you list.' },
+  { id: 'team', label: 'Team', step: 'team', description: 'Co-hosts, planners and ushers who help run this event.' },
 ] as const;
+
+const formatEventDay = (date?: string) => {
+  const parsed = date ? new Date(`${date}T00:00:00`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return date || 'Date to be set';
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
+};
+
+const formatStartTime = (time?: string | null) => {
+  if (!time) return '';
+  const [h, m] = time.split(':').map(Number);
+  if (Number.isNaN(h)) return time;
+  const d = new Date();
+  d.setHours(h, m || 0, 0, 0);
+  return new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(d).replace(' ', '').toLowerCase();
+};
+
+const countdownText = (date?: string) => {
+  const parsed = date ? new Date(`${date}T00:00:00`) : null;
+  if (!parsed || Number.isNaN(parsed.getTime())) return '';
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((parsed.getTime() - today.getTime()) / 86_400_000);
+  if (days < 0) return 'Past event';
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  return `${days} days to go`;
+};
 
 type EventTab = (typeof EVENT_TABS)[number]['id'];
 const INVITATIONS_PAGE_SIZE = 20;
@@ -109,10 +79,6 @@ type RSVPFilter = '' | 'attending' | 'not_attending' | 'no_response';
 type CheckInStatusFilter = '' | 'checked_in' | 'pending';
 type OpenStatusFilter = '' | 'opened' | 'not_opened';
 type GuestAppTemplate = 'classic' | 'spotlight';
-
-const getPlanLabel = (plan?: AuthUser['plan']) => (
-  plan === 'pro' ? 'Pro Organizer' : 'Free Organizer'
-);
 
 export default function EventPage() {
   const { id } = useParams<{ id: string }>();
@@ -168,6 +134,9 @@ export default function EventPage() {
   const [themeSaved, setThemeSaved] = useState(false);
   const [savingThemeImageField, setSavingThemeImageField] = useState<'theme_hero_image' | 'theme_secondary_image' | null>(null);
   const [activeTab, setActiveTab] = useState<EventTab>('home');
+  const [checklist, setChecklist] = useState<EventChecklist | null>(null);
+  const [checklistError, setChecklistError] = useState('');
+  const [replies, setReplies] = useState<{ coming: number; notComing: number } | null>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
 
   // Links from the dashboard open a tab directly: /events/<id>?tab=guests
@@ -175,6 +144,33 @@ export default function EventPage() {
     const tab = new URLSearchParams(window.location.search).get('tab');
     if (tab && EVENT_TABS.some((t) => t.id === tab)) setActiveTab(tab as EventTab);
   }, []);
+
+  // Keep the open tab visible in the scrolling tab strip on small screens.
+  useEffect(() => {
+    const strip = tabsRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!strip || !tab) return;
+    const left = tab.offsetLeft; // the strip is the offset parent (position: relative)
+    if (left < strip.scrollLeft || left + tab.offsetWidth > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = Math.max(left - 16, 0);
+    }
+  }, [activeTab, loading]);
+
+  // The checklist ticks the tabs and drives the overview. Reload when the event or its guests change.
+  useEffect(() => {
+    if (!event?.id || !canManageEvent(event)) return;
+    let live = true;
+    eventService.checklist(event.id)
+      .then((data) => { if (live) { setChecklist(data); setChecklistError(''); } })
+      .catch(() => { if (live) setChecklistError('Could not load the checklist.'); });
+    Promise.all([
+      invitationService.getForEvent(event.id, { rsvp: 'attending', pageSize: 1 }),
+      invitationService.getForEvent(event.id, { rsvp: 'not_attending', pageSize: 1 }),
+    ])
+      .then(([yes, no]) => { if (live) setReplies({ coming: yes.count, notComing: no.count }); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [event, stats]);
   const [guestAppForm, setGuestAppForm] = useState({
     guest_app_template: 'classic' as GuestAppTemplate,
     start_time: '',
@@ -918,15 +914,6 @@ export default function EventPage() {
     setPreviewingInvitation({ id: inv.id, name: inv.name });
   };
 
-  const displayName = user?.display_name || 'Organizer';
-  const avatarInitial = user?.avatar_initial || displayName.charAt(0).toUpperCase() || 'O';
-  const planLabel = getPlanLabel(user?.plan);
-  const workspaceBrandName = user?.brand_name?.trim() || '';
-  const workspaceIdentityName = workspaceBrandName || displayName;
-  const workspaceIdentityMeta = workspaceBrandName
-    ? `${displayName} · ${planLabel}`
-    : planLabel;
-  const workspaceBrandLogoUrl = resolveMediaUrl(user?.brand_logo_url);
   const activeEventTab = EVENT_TABS.find((tab) => tab.id === activeTab) ?? EVENT_TABS[0];
   const selectedInvitations = useMemo(
     () => invitations.filter((invitation) => selectedInvitationIds.has(invitation.id)),
@@ -935,196 +922,164 @@ export default function EventPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-lp-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-8 h-8 rounded-full border-2 border-brand border-t-transparent animate-spin" />
-          <p className="text-on-surface-variant text-sm">Loading event…</p>
-        </div>
+      <div className="ba-ev min-h-screen">
+        <AppTopBar user={user} currentEventId={id} />
+        <main className="ba-solo-main">
+          <div role="status" className="ba-ev-wait">
+            <span className="ba-solo-spin" aria-hidden="true" />
+            <p className="ba-solo-sub">Loading event…</p>
+          </div>
+        </main>
       </div>
     );
   }
 
   if (error && !event) {
     return (
-      <div className="min-h-screen bg-lp-background flex items-center justify-center">
-        <p className="text-tertiary">{error}</p>
+      <div className="ba-ev min-h-screen">
+        <AppTopBar user={user} />
+        <main className="ba-solo-main">
+          <div className="ba-card ba-solo-card">
+            <span className="ba-solo-icon is-bad" aria-hidden="true"><span className="material-symbols-outlined">event_busy</span></span>
+            <h1 className="ba-solo-h">Can&apos;t open <em>this event</em></h1>
+            <p className="ba-solo-err" role="alert">{error}</p>
+            <div className="ba-solo-acts">
+              <button type="button" onClick={() => window.location.reload()} className="fx-pill">Try again</button>
+              <Link href="/dashboard" className="ba-ghost">Back to all events</Link>
+            </div>
+          </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="bg-lp-background font-body text-on-surface min-h-screen">
-      {/* Aurora background */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none z-0">
-        <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-brand/10 blur-[150px]" />
-        <div className="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full bg-tertiary/10 blur-[150px]" />
-      </div>
+    <div className="ba-ev min-h-screen">
+      <AppTopBar user={user} currentEventId={event?.id} />
 
-      <OrganizerWorkspaceSidebar
-        identityName={workspaceIdentityName}
-        identityMeta={workspaceIdentityMeta}
-        avatarInitial={avatarInitial}
-        brandLogoUrl={workspaceBrandLogoUrl}
-        navLinks={NAV_LINKS}
-        primaryAction={(
-          <button
-            onClick={openAddForm}
-            className="w-full bg-brand text-white py-3 rounded-full font-medium shadow-lg shadow-brand/20 hover:scale-[1.02] active:scale-[0.98] transition-all text-sm"
-          >
-            + Add Guest
-          </button>
-        )}
-        secondaryActions={[
-          { icon: 'settings', label: 'Settings', href: '/settings' },
-          { icon: 'help', label: 'Support', href: '/support' },
-          { icon: 'arrow_back', label: 'Dashboard', href: '/dashboard' },
-        ]}
-      />
+      {user && !user.email_verified && <VerificationBanner />}
 
-      {/* ── Main ── */}
-      <main className="ml-0 lg:ml-64 min-h-screen relative z-10">
-        <OrganizerWorkspaceHeader>
-          <div className="px-4 sm:px-6 lg:px-12 py-4 flex flex-col gap-4 lg:h-20 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3 min-w-0">
-              <button onClick={() => router.push('/dashboard')} className="shrink-0 text-on-surface-variant hover:text-brand transition-colors">
-                <span className="material-symbols-outlined">arrow_back</span>
-              </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-on-surface-variant text-xs sm:text-sm overflow-x-auto whitespace-nowrap">
-                  <Link href="/dashboard" className="hover:text-brand transition-colors">Dashboard</Link>
-                  <span className="material-symbols-outlined text-xs">chevron_right</span>
-                  <span className="text-on-surface font-medium truncate">{event?.name}</span>
-                </div>
-                <p className="lg:hidden text-xs text-on-surface-variant mt-1">
-                  {activeEventTab.description}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {activeTab === 'guests' && (
-                <>
-                  <button
-                    onClick={openAddForm}
-                    className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-brand text-white rounded-full text-xs sm:text-sm font-medium hover:bg-brand-dim transition-colors shadow-md shadow-brand/20"
-                  >
-                    <span className="material-symbols-outlined text-sm">person_add</span>
-                    Add Guest
-                  </button>
-                  <a
-                    href="/guest-import-template.csv"
-                    download="guest-import-template.csv"
-                    className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-surface-container rounded-full text-xs sm:text-sm font-medium text-on-surface hover:bg-surface-container-high transition-colors border border-outline-variant/20"
-                  >
-                    <span className="material-symbols-outlined text-sm">download</span>
-                    CSV Template
-                  </a>
-                  <label className="cursor-pointer inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-surface-container rounded-full text-xs sm:text-sm font-medium text-on-surface hover:bg-surface-container-high transition-colors border border-outline-variant/20">
-                    <span className="material-symbols-outlined text-sm">upload_file</span>
-                    Import CSV
-                    <input type="file" accept=".csv" onChange={handleCsvFileChange} className="hidden" />
-                  </label>
-                </>
+      <main className="ba-ev-main">
+        {/* ── Event header ── */}
+        <div className="ba-ev-hd">
+          <div className="min-w-0">
+            <p className="ba-kicker ba-ev-kicker">
+              <Link href="/dashboard" className="ba-ev-back">
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                All events
+              </Link>
+              {countdownText(event?.date) && <span>{countdownText(event?.date)}</span>}
+              {event?.my_role && event.my_role !== 'owner' && <span>{ROLE_LABELS[event.my_role]}</span>}
+            </p>
+            {event?.celebration && (
+              <Link href={`/celebrations/${event.celebration.id}`} className="ba-ev-celeb">
+                <span className="material-symbols-outlined" aria-hidden="true">celebration</span>
+                Part of {event.celebration.name}
+              </Link>
+            )}
+            <h1 className="ba-ev-title">{event?.name}</h1>
+            <p className="ba-ev-meta">
+              <span>
+                <span className="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+                {formatEventDay(event?.date)}{event?.start_time ? `, ${formatStartTime(event.start_time)}` : ''}
+              </span>
+              {event?.venue_name && (
+                <span>
+                  <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
+                  {event.venue_name}
+                </span>
               )}
-              {activeTab === 'design' && (
-                <label className="cursor-pointer inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-brand text-white rounded-full text-xs sm:text-sm font-medium hover:bg-brand-dim transition-colors shadow-md shadow-brand/20">
-                  <span className="material-symbols-outlined text-sm">{event?.background_image ? 'upload' : 'upload_file'}</span>
-                  {event?.background_image ? 'Replace Template' : 'Upload Graphic'}
-                  <input type="file" accept="image/*" onChange={handleTemplateFileChange} className="hidden" />
+            </p>
+          </div>
+
+          <div className="ba-ev-actions">
+            {activeTab === 'guests' && (
+              <>
+                <a href="/guest-import-template.csv" download="guest-import-template.csv" className="ba-ghost">
+                  <span className="material-symbols-outlined" aria-hidden="true">download</span>
+                  CSV template
+                </a>
+                <label className="ba-ghost cursor-pointer">
+                  <span className="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                  Import CSV
+                  <input type="file" accept=".csv" onChange={handleCsvFileChange} className="hidden" />
                 </label>
-              )}
-              {activeTab === 'sharing' && (
-                <button
-                  onClick={handleCopyStaffLink}
-                  className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-surface-container rounded-full text-xs sm:text-sm font-medium text-on-surface hover:bg-surface-container-high transition-colors border border-outline-variant/20"
-                >
-                  <span className="material-symbols-outlined text-sm">link</span>
-                  Copy Staff Link
-                </button>
-              )}
-            </div>
-          </div>
-        </OrganizerWorkspaceHeader>
-
-        {user && !user.email_verified && <VerificationBanner />}
-
-        <section className="px-4 sm:px-6 lg:px-12 py-8 lg:py-10 max-w-7xl mx-auto pb-24">
-          {/* Event header */}
-          <div className="mb-8 lg:mb-10">
-            <div className="flex flex-col gap-4">
-              <div>
-                {event?.celebration && (
-                  <Link
-                    href={`/celebrations/${event.celebration.id}`}
-                    className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand hover:bg-brand/15"
-                  >
-                    <span className="material-symbols-outlined text-sm" aria-hidden="true">celebration</span>
-                    Part of {event.celebration.name}
-                  </Link>
-                )}
-                <h1 className="font-headline text-3xl sm:text-4xl font-light tracking-tight text-on-surface mb-2">
-                  {event?.name}
-                </h1>
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">
-                  <span className="flex items-center gap-1.5 text-on-surface-variant text-sm">
-                    <span className="material-symbols-outlined text-sm">calendar_today</span>
-                    {event?.date}
-                  </span>
-                  {event?.description && (
-                    <span className="text-on-surface-variant text-sm">{event.description}</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {paymentNotice && (
-            <div
-              role={paymentNotice.tone === 'error' ? 'alert' : 'status'}
-              className={`mb-6 p-4 rounded-2xl text-sm flex items-start justify-between gap-4 ${
-                paymentNotice.tone === 'success'
-                  ? 'bg-brand-container/20 text-brand'
-                  : paymentNotice.tone === 'error'
-                    ? 'bg-secondary-container/30 text-on-secondary-container'
-                    : 'bg-surface-container text-on-surface'
-              }`}
-            >
-              <p>{paymentNotice.text}</p>
-              <button type="button" onClick={() => setPaymentNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
-                <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+              </>
+            )}
+            {activeTab === 'sharing' && (
+              <button type="button" onClick={handleCopyStaffLink} className="ba-ghost">
+                <span className="material-symbols-outlined" aria-hidden="true">link</span>
+                Copy staff link
               </button>
-            </div>
-          )}
-
-          {event?.plan && <EventPlanCard plan={event.plan} onUpgrade={() => openUpgrade()} />}
-
-          <div ref={tabsRef} className="mb-8 lg:mb-10 scroll-mt-24">
-            <div className="inline-flex flex-wrap gap-2 rounded-[2rem] border border-white/50 bg-white/70 p-2 shadow-sm backdrop-blur-xl">
-              {EVENT_TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-all ${isActive
-                      ? 'bg-brand text-white shadow-md shadow-brand/20'
-                      : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-                      }`}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}>
-                      {tab.icon}
-                    </span>
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-sm text-on-surface-variant mt-4">{activeEventTab.description}</p>
+            )}
+            {(activeTab === 'home' || activeTab === 'guests') && (
+              <button type="button" onClick={openAddForm} className="fx-pill ba-ev-pill">
+                Add guest
+                <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
+              </button>
+            )}
           </div>
+        </div>
+
+        {/* ── Stage tabs ── */}
+        <div ref={tabsRef} className="ba-stages-wrap scroll-mt-24">
+          <nav className="ba-stages" aria-label="Event sections">
+            {EVENT_TABS.map((tab, i) => {
+              const done = !!tab.step && !!checklist?.steps.find((st) => st.key === tab.step)?.done;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  aria-current={activeTab === tab.id ? 'page' : undefined}
+                  className="ba-stage-tab"
+                >
+                  <span className="ba-stage-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                  {tab.label}
+                  {done && (
+                    <span className="ba-stage-ok" title="Done">
+                      <span className="material-symbols-outlined" aria-hidden="true">check</span>
+                      <span className="sr-only">(done)</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+        <p className="ba-stage-desc">{activeEventTab.description}</p>
+
+        {paymentNotice && (
+          <div
+            role={paymentNotice.tone === 'error' ? 'alert' : 'status'}
+            className={`mb-6 p-4 rounded-2xl text-sm flex items-start justify-between gap-4 ${
+              paymentNotice.tone === 'success'
+                ? 'bg-brand-container/20 text-brand'
+                : paymentNotice.tone === 'error'
+                  ? 'bg-secondary-container/30 text-on-secondary-container'
+                  : 'bg-surface-container text-on-surface'
+            }`}
+          >
+            <p>{paymentNotice.text}</p>
+            <button type="button" onClick={() => setPaymentNotice(null)} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+              <span className="material-symbols-outlined text-base" aria-hidden="true">close</span>
+            </button>
+          </div>
+        )}
+
+        {event?.plan && activeTab === 'home' && <EventPlanCard plan={event.plan} onUpgrade={() => openUpgrade()} />}
 
           {activeTab === 'home' && event && (
-            <EventHomeSection event={event} stats={stats} onGoTo={goToTab} />
+            <EventHomeSection
+              event={event}
+              checklist={checklist}
+              checklistError={checklistError}
+              onChecklistChange={setChecklist}
+              replies={replies}
+              arrived={stats?.checked_in ?? 0}
+              onGoTo={goToTab}
+              onEditDesign={() => setActiveTab('design')}
+            />
           )}
 
           {activeTab === 'guests' && (
@@ -1134,6 +1089,11 @@ export default function EventPage() {
               invitationsLoading={invitationsLoading}
               invitationCount={invitationCount}
               totalGuests={stats?.total_invitations ?? invitationCount}
+              rsvpCounts={replies && {
+                coming: replies.coming,
+                notComing: replies.notComing,
+                noReply: Math.max((checklist?.guests ?? stats?.total_invitations ?? invitationCount) - replies.coming - replies.notComing, 0),
+              }}
               invitationPage={invitationPage}
               invitationTotalPages={invitationTotalPages}
               pageSize={INVITATIONS_PAGE_SIZE}
@@ -1214,13 +1174,11 @@ export default function EventPage() {
           )}
 
           {activeTab === 'aso_ebi' && event && (
-            <div className="-mt-12">
+            <div>
               {event.celebration && (
-                <p className="mt-12 rounded-3xl border border-white/50 bg-white/70 px-5 py-4 text-sm text-on-surface-variant">
+                <p className="ba-card ba-ev-note">
                   This event is part of{' '}
-                  <Link href={`/celebrations/${event.celebration.id}`} className="font-semibold text-brand hover:underline">
-                    {event.celebration.name}
-                  </Link>
+                  <Link href={`/celebrations/${event.celebration.id}`}>{event.celebration.name}</Link>
                   . Aso-ebi for the whole celebration lives there.
                 </p>
               )}
@@ -1232,13 +1190,11 @@ export default function EventPage() {
           )}
 
           {activeTab === 'gifts' && event && (
-            <div className="-mt-12">
+            <div>
               {event.celebration && (
-                <p className="mt-12 rounded-3xl border border-white/50 bg-white/70 px-5 py-4 text-sm text-on-surface-variant">
+                <p className="ba-card ba-ev-note">
                   This event is part of{' '}
-                  <Link href={`/celebrations/${event.celebration.id}`} className="font-semibold text-brand hover:underline">
-                    {event.celebration.name}
-                  </Link>
+                  <Link href={`/celebrations/${event.celebration.id}`}>{event.celebration.name}</Link>
                   . Gifts for the whole celebration live there, and guests of this event see them.
                 </p>
               )}
@@ -1290,7 +1246,6 @@ export default function EventPage() {
           {activeTab === 'sharing' && event && (
             <EventGatesSection event={event} onUpgrade={() => openUpgrade('Several gates come with a paid plan.')} />
           )}
-        </section>
       </main>
 
       <GuestConsentDialog
@@ -1594,7 +1549,8 @@ export default function EventPage() {
       {activeTab === 'guests' && (
         <button
           onClick={openAddForm}
-          className="fixed bottom-6 right-4 sm:bottom-8 sm:right-8 bg-on-lp-background text-lp-background w-14 h-14 rounded-full flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all z-50"
+          aria-label="Add guest"
+          className="ba-ev-fab"
         >
           <span className="material-symbols-outlined">person_add</span>
         </button>
