@@ -314,3 +314,14 @@ def send_reminder(*, reminder_id: int) -> dict:
     from .reminders import run_reminder
 
     return run_reminder(reminder_id)
+
+
+@task()
+def refresh_wallet_passes(event_id=None, invitation_ids=None):
+    """Push changed wallet passes to Apple and Google (see invitations/wallet.py)."""
+    from . import wallet
+
+    changed = wallet.refresh(event_id=event_id, invitation_ids=invitation_ids)
+    if changed:
+        logger.info('Wallet passes refreshed: %s changed.', changed)
+    return changed

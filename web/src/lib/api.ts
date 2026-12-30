@@ -605,6 +605,8 @@ export interface Invitation {
   event_occasion?: Occasion | '';
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;
+  /** Which wallets the entry pass can be added to (each is off until its keys are set). */
+  wallet?: { apple: boolean; google: boolean };
   event_has_template: boolean;
   name: string;
   seat_number: string;
@@ -738,6 +740,15 @@ export interface InvitationAnalytics {
 }
 
 export const invitationService = {
+  /** Link that downloads the guest's entry pass as an Apple Wallet .pkpass. */
+  appleWalletUrl: (id: string): string => buildApiUrl(`/invitations/${id}/wallet/apple/`),
+
+  /** The "Save to Google Wallet" link for the guest's entry pass. */
+  googleWalletUrl: async (id: string): Promise<string> => {
+    const response = await api.get<{ url: string }>(`/invitations/${id}/wallet/google/`);
+    return response.data.url;
+  },
+
   // Get all invitations
   getAll: async (): Promise<Invitation[]> => {
     const response = await api.get<Invitation[]>('/invitations/');

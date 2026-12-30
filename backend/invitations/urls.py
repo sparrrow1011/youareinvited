@@ -9,6 +9,7 @@ from . import hostpay
 from . import celebrations
 from . import messaging_views
 from . import planner
+from . import wallet
 
 router = DefaultRouter()
 router.register(r'invitations', InvitationViewSet, basename='invitation')
@@ -48,5 +49,12 @@ urlpatterns = [
     path('gifts/<uuid:gift_id>/verify/', gifts.public_verify),
     path('member-invites/<str:token>/', members.invite_detail),
     path('member-invites/<str:token>/accept/', members.accept_invite),
+    # Apple Wallet's PassKit web service (Apple calls these, not our apps).
+    path('wallet/apple/v1/devices/<str:device_id>/registrations/<str:pass_type_id>/<uuid:serial>',
+         wallet.apple_registration),
+    path('wallet/apple/v1/devices/<str:device_id>/registrations/<str:pass_type_id>',
+         wallet.apple_updated_serials),
+    path('wallet/apple/v1/passes/<str:pass_type_id>/<uuid:serial>', wallet.apple_latest_pass),
+    path('wallet/apple/v1/log', wallet.apple_log),
     path('', include(router.urls)),
 ]

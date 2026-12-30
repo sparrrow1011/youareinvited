@@ -401,3 +401,20 @@ TERMII_WHATSAPP_TEMPLATE_KEYS = (config('TERMII_WHATSAPP_TEMPLATE_KEYS', default
 TERMII_WEBHOOK_SECRET = config('TERMII_WEBHOOK_SECRET', default='').strip()
 # Which provider sends automatic WhatsApp messages: 'termii' or 'twilio'.
 WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()
+
+# Wallet passes (workplan A2). Each wallet switches on once its keys are set;
+# see docs/WALLET_SETUP.md. Certificates and keys are base64-encoded PEM (or JSON).
+APPLE_WALLET_PASS_TYPE_ID = config('APPLE_WALLET_PASS_TYPE_ID', default='').strip()
+APPLE_WALLET_TEAM_ID = config('APPLE_WALLET_TEAM_ID', default='').strip()
+APPLE_WALLET_CERT_B64 = config('APPLE_WALLET_CERT_B64', default='').strip()
+APPLE_WALLET_KEY_B64 = config('APPLE_WALLET_KEY_B64', default='').strip()
+APPLE_WALLET_KEY_PASSWORD = config('APPLE_WALLET_KEY_PASSWORD', default='')
+APPLE_WALLET_WWDR_B64 = config('APPLE_WALLET_WWDR_B64', default='').strip()
+APPLE_WALLET_APNS_HOST = config('APPLE_WALLET_APNS_HOST', default='https://api.push.apple.com').strip().rstrip('/')
+# Must be https in production; Apple Wallet refuses plain http.
+WALLET_WEB_SERVICE_URL = (
+    config('WALLET_WEB_SERVICE_URL', default='').strip().rstrip('/')
+    or (f'{BACKEND_URL.rstrip("/")}/api/wallet/apple' if BACKEND_URL else '')
+)
+GOOGLE_WALLET_ISSUER_ID = config('GOOGLE_WALLET_ISSUER_ID', default='').strip()
+GOOGLE_WALLET_SERVICE_ACCOUNT_B64 = config('GOOGLE_WALLET_SERVICE_ACCOUNT_B64', default='').strip()

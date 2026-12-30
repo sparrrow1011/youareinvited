@@ -1403,3 +1403,45 @@ class Refund(models.Model):
 
     def __str__(self):
         return f"Refund ₦{self.amount_kobo / 100:,.0f} on {self.payment.reference} ({self.status})"
+
+
+# ── Wallet passes (workplan A2) ───────────────────────────────
+
+
+class WalletPass(models.Model):
+    """A guest's entry pass that was added to Apple Wallet or requested for
+    Google Wallet. `fingerprint` is what the pass last showed; when an edit
+    changes it, the pass is pushed again (see invitations/wallet.py)."""
+
+    invitation = models.OneToOneField(Invitation, on_delete=models.CASCADE, related_name='wallet_pass')
+    fingerprint = models.CharField(max_length=64, blank=True, default='')
+    google_requested = models.BooleanField(default=False)
+    # When the pass content last changed; Apple devices ask "what changed since".
+    changed_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Wallet pass for {self.invitation_id}"
+
+
+class AppleWalletDevice(models.Model):
+    """A phone or watch that holds at least one bidden pass in Apple Wallet."""
+
+    device_library_id = models.CharField(max_length=128, unique=True)
+    push_token = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.device_library_id
+
+
+class AppleWalletRegistration(models.Model):
+    device = models.ForeignKey(AppleWalletDevice, on_delete=models.CASCADE, related_name='registrations')
+    wallet_pass = models.ForeignKey(WalletPass, on_delete=models.CASCADE, related_name='apple_registrations')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['device', 'wallet_pass'], name='unique_apple_wallet_registration'),
+        ]

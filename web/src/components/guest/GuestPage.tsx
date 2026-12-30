@@ -45,6 +45,22 @@ function formFrom(invitation: Invitation): RsvpForm {
   };
 }
 
+type WalletChoice = { apple: boolean; google: boolean };
+
+/** Which wallet buttons to offer on this device: Apple on iPhone/iPad/Mac,
+ *  Google on Android, both elsewhere. Only wallets the server has switched on. */
+function walletsForDevice(available: WalletChoice | undefined): WalletChoice {
+  const none = { apple: false, google: false };
+  if (!available || typeof navigator === 'undefined') return none;
+  const ua = navigator.userAgent;
+  const isAndroid = /Android/i.test(ua);
+  const isApple = /iPhone|iPad|iPod|Macintosh/i.test(ua) && !isAndroid;
+  return {
+    apple: available.apple && !isAndroid,
+    google: available.google && !isApple,
+  };
+}
+
 function Icon({ name }: { name: string }) {
   return <span className="ms" aria-hidden="true">{name}</span>;
 }
@@ -59,6 +75,10 @@ type GuestPageProps = {
 /** The page a guest opens from their link: one layout, dressed by the event's theme. */
 export default function GuestPage({ invitation, onChange, preview = false }: GuestPageProps) {
   const [rsvpForm, setRsvpForm] = useState<RsvpForm>(() => formFrom(invitation));
+  // Worked out after mounting so the server and browser render the same HTML.
+  const [wallets, setWallets] = useState<WalletChoice>({ apple: false, google: false });
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState('');
   const [savingRsvp, setSavingRsvp] = useState(false);
   const [rsvpError, setRsvpError] = useState('');
   const [rsvpSaved, setRsvpSaved] = useState(false);
@@ -78,6 +98,22 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
 
   const rootRef = useRef<HTMLDivElement>(null);
   const sections = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    setWallets(preview ? { apple: false, google: false } : walletsForDevice(invitation.wallet));
+  }, [preview, invitation.wallet]);
+
+  const addToGoogleWallet = async () => {
+    setWalletBusy(true);
+    setWalletError('');
+    try {
+      window.location.href = await invitationService.googleWalletUrl(invitation.id);
+    } catch {
+      setWalletError('Could not open Google Wallet. Try again, or save the QR instead.');
+    } finally {
+      setWalletBusy(false);
+    }
+  };
 
   // Reset the form when a different guest (or a preview state) is shown.
   useEffect(() => {
@@ -517,6 +553,19 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
                 <button type="button" onClick={() => { if (preview && rootRef.current) rootRef.current.scrollTop = 0; setFullQr(true); }}><Icon name="fullscreen" />Full screen</button>
               </div>
             )}
+            {!invitation.checked_in && (wallets.apple || wallets.google) && (
+              <div className={`gp-pass-save gp-pass-wallet${wallets.apple && wallets.google ? '' : ' is-one'}`}>
+                {wallets.apple && (
+                  <a href={invitationService.appleWalletUrl(invitation.id)}><Icon name="wallet" />Add to Apple Wallet</a>
+                )}
+                {wallets.google && (
+                  <button type="button" onClick={addToGoogleWallet} disabled={walletBusy}>
+                    <Icon name="wallet" />{walletBusy ? 'Opening…' : 'Add to Google Wallet'}
+                  </button>
+                )}
+              </div>
+            )}
+            {walletError && <p className="gp-err" role="alert">{walletError}</p>}
           </section>
         )}
 
