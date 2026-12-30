@@ -82,6 +82,8 @@ export type CelebrationView = {
   name: string;
   /** The celebration guest's id: the opening plays once for all their events. */
   guestId: string;
+  /** Stands in for the id on shop links, which get shared. */
+  guestRef?: string;
   /** The guest's invitation whose theme and card dress the whole page. */
   look: Invitation;
   tabs: CelebrationTab[];
@@ -313,33 +315,19 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
 
   const removeDetails = async () => {
     if (preview) return;
-    if (celebration) {
-      const sure = window.confirm(
-        'Remove your phone number, meal choices, allergies, notes and any photos you added, from every event? '
-        + 'The host keeps your name so you can still get in at the gate. You will not get messages about these events.',
-      );
-      if (!sure) return;
-      setRemoving(true);
-      setRemoveError('');
-      try {
-        await celebration.onRemoveDetails();
-      } catch {
-        setRemoveError('Could not remove your details. Please try again.');
-      } finally {
-        setRemoving(false);
-      }
-      return;
-    }
     const ok = window.confirm(
-      'Remove your phone number, meal choice, allergies, notes and any photos you added? Your contact details and '
-      + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
-      + 'The host keeps your name so you can still get in at the gate. You will not get messages about this event.',
+      `Remove your phone number, meal choice, allergies, notes and any photos you added${celebration ? ', from every event' : ''}? `
+      + 'Your contact details and messages on gifts and aso-ebi orders go too, so the host may not be able to reach you '
+      + 'about an order. The host keeps your name so you can still get in at the gate. You will not get messages about '
+      + `${celebration ? 'these events' : 'this event'}.`,
     );
     if (!ok) return;
     setRemoving(true);
     setRemoveError('');
     try {
-      onChange?.(await invitationService.removeMyDetails(invitation.id));
+      if (celebration) await celebration.onRemoveDetails();
+      else onChange?.(await invitationService.removeMyDetails(invitation.id));
+      // Take the guest's own photos off the screen too.
       if (photos.length) {
         const forId = invitation.id;
         eventService.listPhotos(invitation.event, forId)
@@ -958,7 +946,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
               <p className="gp-k">Aso-ebi</p>
               <h2 className="gp-h">Order the fabric for the day</h2>
               {celebration.asoEbis.map((aso) => (
-                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}?guest=${celebration.guestId}`}>
+                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}${celebration.guestRef ? `?ref=${celebration.guestRef}` : ''}`}>
                   <Icon name="checkroom" />
                   <div><b>{aso.title}</b></div>
                   <span className="go"><Icon name="arrow_forward" /></span>
@@ -977,7 +965,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                 {giftPage && giftLinks.length === 0 ? giftPage.title : remembrance ? 'Ways to support the family' : 'If you would like to give'}
               </h2>
               {giftPage && (
-                <a className="gp-gift" href={`/g/${giftPage.id}?invitation=${invitation.id}`}>
+                <a className="gp-gift" href={`/g/${giftPage.id}${invitation.guest_ref ? `?ref=${invitation.guest_ref}` : ''}`}>
                   <Icon name={remembrance ? 'volunteer_activism' : 'redeem'} />
                   <div>
                     <b>{remembrance ? 'Support the family' : 'Send a gift'}</b>

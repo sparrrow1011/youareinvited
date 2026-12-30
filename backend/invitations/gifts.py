@@ -33,7 +33,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from . import access, paystack, privacy
+from . import access, guest_refs, paystack, privacy
 from .asoebi import _image_url, _safe_cell, _target_payload
 from .hostpay import fee_for, fee_settings, online_switched_on, payout_account_for, payout_ready
 from .members import public_host_name
@@ -161,6 +161,8 @@ class GiftInputSerializer(serializers.Serializer):
 class PublicGiftInputSerializer(GiftInputSerializer):
     consent = serializers.BooleanField()
     pay_online = serializers.BooleanField(required=False, default=False)
+    # Whose page the gift came from (guest_refs). The ids are the older form, still sent by open pages.
+    ref = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     invitation = serializers.UUIDField(required=False, allow_null=True, default=None)
     guest = serializers.UUIDField(required=False, allow_null=True, default=None)
 
@@ -676,6 +678,12 @@ def _public_gift(gift_id) -> Gift:
 def _giver_link(page: GiftPage, data: dict) -> tuple[Invitation | None, CelebrationGuest | None]:
     """The guest the gift came from, if they used their own link and it belongs here."""
     invitation = guest = None
+    if data.get('ref'):
+        target = Q(event_id=page.event_id) if page.event_id else Q(event__celebration_id=page.celebration_id)
+        invitation = guest_refs.find(data['ref'], Invitation.objects.filter(target))
+        if invitation is None and page.celebration_id:
+            guest = guest_refs.find(data['ref'], CelebrationGuest.objects.filter(celebration_id=page.celebration_id))
+        return invitation, guest
     if data.get('invitation'):
         invitation = Invitation.objects.select_related('event').filter(pk=data['invitation']).first()
         if invitation and not (
@@ -700,7 +708,7 @@ def public_gift_page(request, page_id):
 @throttle_classes([AnonRateThrottle])
 def public_give(request, page_id):
     """POST /api/gift-shop/{id}/gifts/ {giver_name, giver_phone?, giver_email?, message,
-    amount_kobo, item?, consent, pay_online?, invitation?, guest?}"""
+    amount_kobo, item?, consent, pay_online?, ref?}"""
     page = _public_page(page_id)
     if not page.is_open:
         return _error('This gift page is closed.', 'closed')
@@ -732,7 +740,6 @@ def public_gift(request, gift_id):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AnonRateThrottle])
 def public_transfer_sent(request, gift_id):
     """POST /api/gifts/{id}/transfer-sent/"""
     gift = _public_gift(gift_id)
@@ -744,7 +751,6 @@ def public_transfer_sent(request, gift_id):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AnonRateThrottle])
 def public_remove_details(request, gift_id):
     """POST /api/gifts/{id}/remove-my-details/ — the giver erases their contact details and message."""
     privacy.erase_gifts(Gift.objects.filter(pk=gift_id))

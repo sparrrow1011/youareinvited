@@ -1490,3 +1490,14 @@ class AppleWalletRegistration(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['device', 'wallet_pass'], name='unique_apple_wallet_registration'),
         ]
+
+
+class WrongGuess(models.Model):
+    """One wrong PIN or password, kept for a day (see limits.py). The key is a
+    hash, so no address or email is stored."""
+
+    key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['key', 'created_at'], name='wrong_guess_key_time')]

@@ -231,12 +231,20 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_THROTTLE_CLASSES': [
-        'rest_framework.throttling.AnonRateThrottle',
+        'invitations.limits.GuestThrottle',
     ],
+    # Per address and server process; see invitations/limits.py for what gets which.
     'DEFAULT_THROTTLE_RATES': {
         'anon': '10/min',
+        'guest': '300/min',
+        'photo_upload': '60/min',
     },
+    # nginx is the one proxy in front: count by the address it saw, not by the
+    # X-Forwarded-For entries a caller can make up.
+    'NUM_PROXIES': 1,
 }
+
+AUTHENTICATION_BACKENDS = ['invitations.limits.LimitedModelBackend']
 
 # Sign-in sessions (see invitations/sessions.py). Refresh tokens rotate on every use.
 SIMPLE_JWT = {

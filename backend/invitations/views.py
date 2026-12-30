@@ -18,7 +18,6 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from .permissions import EventRolePermission
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from django.contrib.auth.hashers import make_password, check_password
 from django.core import signing
 from django.shortcuts import get_object_or_404
@@ -45,6 +44,7 @@ from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
 from . import wallet
+from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
 from .plans import check_guest_limit, cover_hint, event_plan, shows_watermark
 from . import access
@@ -52,10 +52,6 @@ from .phones import digits_only, try_normalize_phone
 
 logger = logging.getLogger(__name__)
 
-
-
-class PhotoUploadThrottle(AnonRateThrottle):
-    rate = '30/min'
 
 
 def media_storage_unavailable_response(detail: str) -> Response | None:
@@ -414,7 +410,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         })
 
     @action(detail=True, methods=['post'], url_path='remove-my-details',
-            permission_classes=[], authentication_classes=[], throttle_classes=[AnonRateThrottle])
+            permission_classes=[], authentication_classes=[])
     def remove_my_details(self, request, pk=None):
         """POST /api/invitations/{id}/remove-my-details/ — the guest erases their phone
         number, meal and notes (NDPA). The invitation link is the guest's key."""
@@ -1150,8 +1146,7 @@ class EventViewSet(viewsets.ModelViewSet):
             'show_event_branding': show_event_branding,
         })
 
-    @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[],
-            throttle_classes=[AnonRateThrottle])
+    @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])
     def verify_security_pin(self, request, pk=None):
         event = get_object_or_404(Event, pk=pk)
         if event.security_pin is None:
@@ -1159,7 +1154,11 @@ class EventViewSet(viewsets.ModelViewSet):
         pin = request.data.get('pin')
         if pin is None:
             return Response({'detail': 'pin is required.'}, status=status.HTTP_400_BAD_REQUEST)
-        if not check_password(pin, event.security_pin):
+        guesses = Guesses(request, 'pin', event.pk)
+        if guesses.blocked():
+            return too_many_guesses()
+        if not check_password(str(pin), event.security_pin):
+            guesses.wrong()
             return Response({'detail': 'Invalid PIN.'}, status=status.HTTP_401_UNAUTHORIZED)
         return Response({'token': gate_logic.make_gate_token(event)})
 
@@ -1233,7 +1232,8 @@ class EventViewSet(viewsets.ModelViewSet):
             'results': results,
         })
 
-    @action(detail=True, methods=['get', 'post'], url_path='photos', permission_classes=[], throttle_classes=[PhotoUploadThrottle])
+    @action(detail=True, methods=['get', 'post'], url_path='photos', permission_classes=[],
+            throttle_classes=[GuestThrottle, PhotoUploadThrottle])
     def photos(self, request, pk=None):
         """
         GET  /api/events/{id}/photos/?invitation={uuid}  — list photos (guest or owner)
