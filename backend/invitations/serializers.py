@@ -260,17 +260,19 @@ class CheckInSerializer(serializers.Serializer):
 
 
 class RSVPSerializer(serializers.Serializer):
+    """Details left out (a quick yes or no from the celebration page) keep what the
+    guest saved before; sending them blank clears them."""
     attending = serializers.BooleanField()
     guest_count = serializers.IntegerField(min_value=1, max_value=MAX_PARTY_SIZE, required=False, default=1)
-    meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
-    allergies = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+    meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False)
+    allergies = serializers.CharField(max_length=500, allow_blank=True, required=False)
     allergies_consent = serializers.BooleanField(required=False, default=False)
-    needs_parking = serializers.BooleanField(required=False, default=False)
-    needs_hotel_info = serializers.BooleanField(required=False, default=False)
-    note = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+    needs_parking = serializers.BooleanField(required=False)
+    needs_hotel_info = serializers.BooleanField(required=False)
+    note = serializers.CharField(max_length=500, allow_blank=True, required=False)
 
     def validate(self, attrs):
-        if attrs['allergies'] and not attrs['allergies_consent']:
+        if attrs.get('allergies') and not attrs['allergies_consent']:
             raise serializers.ValidationError({
                 'allergies_consent': 'Tick the box to share your allergies with the host, or clear them.',
             })

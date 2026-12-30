@@ -391,27 +391,32 @@ class Invitation(models.Model):
         self,
         attending: bool,
         guest_count: int = 1,
-        meal_preference: str = '',
-        allergies: str = '',
-        needs_parking: bool = False,
-        needs_hotel_info: bool = False,
-        note: str = '',
+        meal_preference: str | None = None,
+        allergies: str | None = None,
+        needs_parking: bool | None = None,
+        needs_hotel_info: bool | None = None,
+        note: str | None = None,
     ):
-        """The caller checks the guest agreed to share any allergies."""
-        consent_at = None
-        if allergies:
+        """Save a reply. A detail left as None keeps what is saved.
+        The caller checks the guest agreed to share any allergies."""
+        details = {
+            'meal_preference': meal_preference,
+            'allergies': allergies,
+            'needs_parking': needs_parking,
+            'needs_hotel_info': needs_hotel_info,
+            'rsvp_note': note,
+        }
+        details = {field: value for field, value in details.items() if value is not None}
+        if allergies is not None:
             same = allergies == self.allergies
-            consent_at = (self.allergies_consent_at if same else None) or timezone.now()
+            details['allergies_consent_at'] = (
+                ((self.allergies_consent_at if same else None) or timezone.now()) if allergies else None
+            )
         type(self).objects.filter(pk=self.pk).update(
             rsvp_attending=attending,
             rsvp_responded_at=timezone.now(),
             rsvp_guest_count=guest_count,
-            meal_preference=meal_preference,
-            allergies=allergies,
-            allergies_consent_at=consent_at,
-            needs_parking=needs_parking,
-            needs_hotel_info=needs_hotel_info,
-            rsvp_note=note,
+            **details,
         )
         self.refresh_from_db(fields=[
             'rsvp_attending',
