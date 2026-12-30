@@ -165,6 +165,11 @@ class Celebration(models.Model):
     guest_consent_by = models.ForeignKey(
         User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
     )
+    # The event whose theme dresses the guest's one page (B3). Blank = the
+    # first event with a theme.
+    look_event = models.ForeignKey(
+        'Event', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -211,6 +216,8 @@ class Event(models.Model):
     parking_info = models.CharField(max_length=500, blank=True, default='')
     hotel_info = models.CharField(max_length=500, blank=True, default='')
     travel_note = models.CharField(max_length=500, blank=True, default='')
+    # What guests should wear to this event, e.g. "Aso-ebi: gold and green" (B3).
+    dress_code = models.CharField(max_length=300, blank=True, default='')
     background_image = models.ImageField(
         upload_to=event_template_path, blank=True, null=True
     )
@@ -338,7 +345,10 @@ class Invitation(models.Model):
         return f"{self.name} - Seat {self.seat_number}"
 
     def get_invitation_url(self):
-        # Dedicated invitee page
+        # A celebration guest gets their one page for every event, opened on this
+        # event (B3). Old /invite/ links keep working.
+        if self.celebration_guest_id:
+            return f"{settings.FRONTEND_URL}/c/{self.celebration_guest_id}?e={self.event_id}"
         return f"{settings.FRONTEND_URL}/invite/{self.id}"
 
     def get_security_checkin_url(self):

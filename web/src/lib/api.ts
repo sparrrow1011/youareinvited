@@ -369,6 +369,7 @@ export interface Event {
   parking_info: string;
   hotel_info: string;
   travel_note: string;
+  dress_code?: string;
   background_image: string | null;
   theme_hero_image: string | null;
   theme_secondary_image: string | null;
@@ -427,6 +428,7 @@ export interface EventCreate {
   parking_info?: string;
   hotel_info?: string;
   travel_note?: string;
+  dress_code?: string;
   hashtag?: string;
   occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
@@ -595,6 +597,7 @@ export interface Invitation {
   event_parking_info: string;
   event_hotel_info: string;
   event_travel_note: string;
+  event_dress_code?: string;
   event_theme: string;
   event_theme_data: Record<string, unknown>;
   event_theme_hero_image: string | null;
@@ -1254,6 +1257,7 @@ export interface CelebrationEventSummary {
   date: string;
   start_time?: string | null;
   venue_name?: string;
+  theme?: string;
   invited?: number;
   rsvp_yes?: number;
   rsvp_no?: number;
@@ -1264,6 +1268,8 @@ export interface Celebration {
   id: string;
   name: string;
   description: string;
+  /** The event whose theme dresses the guest's one page; null = first with a theme. */
+  look_event: string | null;
   guest_consent_at: string | null;
   created_at: string;
   owner_name: string;
@@ -1303,6 +1309,7 @@ export interface PublicCelebrationEvent {
   venue_name: string;
   venue_address: string;
   google_maps_url: string;
+  theme?: string;
   invitation_id: string;
   rsvp: 'yes' | 'no' | null;
   rsvp_guest_count: number;
@@ -1311,10 +1318,16 @@ export interface PublicCelebrationEvent {
 
 export interface PublicCelebrationGuest {
   celebration: { name: string; description: string };
+  /** Which of the guest's invitations dresses the page (theme and card). */
+  look_invitation_id?: string | null;
   guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
   events: PublicCelebrationEvent[];
   aso_ebis: { id: string; title: string }[];
   gift_page?: { id: string; title: string; remembrance?: boolean } | null;
+  /** Each event's full guest page, in the same order as events. */
+  invitations?: Invitation[];
+  /** The tab to open first: the event the link names, else the next one. */
+  open_invitation_id?: string | null;
 }
 
 export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
@@ -1325,7 +1338,7 @@ export const celebrationService = {
   get: async (id: string): Promise<Celebration> => (await api.get(`/celebrations/${id}/`)).data,
   create: async (name: string, description = ''): Promise<Celebration> =>
     (await api.post('/celebrations/', { name, description })).data,
-  update: async (id: string, data: Partial<Pick<Celebration, 'name' | 'description'>>): Promise<Celebration> =>
+  update: async (id: string, data: Partial<Pick<Celebration, 'name' | 'description' | 'look_event'>>): Promise<Celebration> =>
     (await api.patch(`/celebrations/${id}/`, data)).data,
   remove: async (id: string): Promise<void> => {
     await api.delete(`/celebrations/${id}/`);
@@ -1361,8 +1374,17 @@ export const celebrationService = {
     await api.delete(`/celebrations/${id}/members/${memberId}/`);
   },
 
-  publicGuest: async (guestId: string): Promise<PublicCelebrationGuest> =>
-    (await api.get(`/celebration-guests/${guestId}/`)).data,
+  /** One request for the whole page. `open` names the event to open first and
+   *  counts that view; `view` counts a view of another tab. */
+  publicGuest: async (
+    guestId: string,
+    options?: { open?: string | null; view?: string },
+  ): Promise<PublicCelebrationGuest> =>
+    (await api.get(`/celebration-guests/${guestId}/`, {
+      params: options?.view
+        ? { view: options.view }
+        : options && 'open' in options ? { track_view: '1', ...(options.open ? { e: options.open } : {}) } : undefined,
+    })).data,
   removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
     (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
 };

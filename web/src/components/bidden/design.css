@@ -62,6 +62,8 @@
 .ba-app .ba-tp-mini.is-busy { opacity: 0.6; pointer-events: none; }
 .ba-app .ba-tp-mini:disabled { opacity: 0.5; cursor: default; }
 .ba-app .ba-tp-actions { display: grid; gap: 10px; margin-top: 22px; }
+.ba-app .ba-tp-reveal { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--card-line); }
+.ba-app .ba-tp-reveal .ba-toggle { flex: none; }
 .ba-app .ba-tp-apply { width: 100%; height: 50px; justify-content: center; border: 0; cursor: pointer; font-family: var(--sans); }
 .ba-app .ba-tp-apply:disabled { opacity: 0.45; cursor: default; }
 .ba-app .ba-tp-sec { flex: 1; justify-content: center; height: 40px; font-size: 0.6875rem; }

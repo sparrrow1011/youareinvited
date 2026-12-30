@@ -13,6 +13,7 @@ A celebration has one guest list and one team for all its events:
 
 from __future__ import annotations
 
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
@@ -75,6 +76,7 @@ def _event_summary(event: Event) -> dict:
         'date': event.date,
         'start_time': event.start_time,
         'venue_name': event.venue_name,
+        'theme': event.theme,
         'invited': getattr(event, 'invited', 0),
         'rsvp_yes': getattr(event, 'rsvp_yes', 0),
         'rsvp_no': getattr(event, 'rsvp_no', 0),
@@ -85,13 +87,19 @@ def _event_summary(event: Event) -> dict:
 class CelebrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Celebration
-        fields = ['id', 'name', 'description', 'guest_consent_at', 'created_at']
+        fields = ['id', 'name', 'description', 'look_event', 'guest_consent_at', 'created_at']
         read_only_fields = ['id', 'guest_consent_at', 'created_at']
 
     def validate_name(self, value):
         value = value.strip()
         if not value:
             raise serializers.ValidationError('Give the celebration a name.')
+        return value
+
+    def validate_look_event(self, value):
+        # Only one of this celebration's own events can dress its guest page.
+        if value is not None and (self.instance is None or value.celebration_id != self.instance.pk):
+            raise serializers.ValidationError('Pick one of the events in this celebration.')
         return value
 
 
@@ -632,12 +640,18 @@ def join_celebration(invite: EventInvite, user) -> Response:
 # Public guest page -------------------------------------------------------------
 
 
-def public_guest_payload(guest: CelebrationGuest) -> dict:
+def public_guest_payload(guest: CelebrationGuest, request=None) -> dict:
+    from .serializers import InvitationSerializer
+
     celebration = guest.celebration
     invitations = {
-        inv.event_id: inv for inv in guest.invitations.select_related('event')
+        inv.event_id: inv
+        for inv in guest.invitations.select_related('event__owner__profile').prefetch_related(
+            'event__schedule_items', 'event__gift_links',
+        )
     }
     events = []
+    full = []
     for event in celebration.events.order_by('date', 'start_time', 'created_at'):
         invitation = invitations.get(event.id)
         if invitation is None:
@@ -650,13 +664,16 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
             'venue_name': event.venue_name,
             'venue_address': event.venue_address,
             'google_maps_url': event.google_maps_url,
+            'theme': event.theme,
             'invitation_id': str(invitation.id),
             'rsvp': _rsvp(invitation),
             'rsvp_guest_count': invitation.rsvp_guest_count,
             'party_size': invitation.party_size,
         })
+        full.append(invitation)
     return {
         'celebration': {'name': celebration.name, 'description': celebration.description},
+        'look_invitation_id': _look_invitation_id(celebration, events),
         'guest': {
             'id': str(guest.id),
             'name': guest.name,
@@ -669,7 +686,26 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
             for aso in celebration.aso_ebis.filter(is_open=True)
         ],
         'gift_page': _open_gift_page(celebration),
+        # Each event's full guest page, so the page loads in one request (the
+        # anonymous rate limit would not allow one request per event).
+        'invitations': InvitationSerializer(full, many=True, context={'request': request}).data,
     }
+
+
+def _look_invitation_id(celebration: Celebration, events: list[dict]) -> str | None:
+    """Which of the guest's own invitations dresses their page: the host's chosen
+    event if the guest is invited to it, else their first event with a theme,
+    else their first event. Never an event they aren't invited to."""
+    if not events:
+        return None
+    chosen = str(celebration.look_event_id) if celebration.look_event_id else None
+    for item in events:
+        if item['event_id'] == chosen:
+            return item['invitation_id']
+    for item in events:
+        if item['theme']:
+            return item['invitation_id']
+    return events[0]['invitation_id']
 
 
 def _open_gift_page(celebration) -> dict | None:
@@ -686,9 +722,37 @@ def _open_gift_page(celebration) -> dict | None:
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def public_guest(request, guest_id):
-    """GET /api/celebration-guests/{id}/ — the guest's own page. The id is their key."""
+    """GET /api/celebration-guests/{id}/ — the guest's own page. The id is their key.
+    ?view=<invitation id> counts a view of that event's tab."""
     guest = get_object_or_404(CelebrationGuest.objects.select_related('celebration'), pk=guest_id)
-    return Response(public_guest_payload(guest))
+    viewed = request.query_params.get('view')
+    if viewed:
+        try:
+            invitation = guest.invitations.filter(pk=viewed).first()
+        except (ValueError, ValidationError):
+            invitation = None
+        if invitation:
+            invitation.record_view()
+    data = public_guest_payload(guest, request)
+    data['open_invitation_id'] = _open_invitation_id(data['events'], request.query_params.get('e'))
+    if request.query_params.get('track_view') == '1' and data['open_invitation_id'] and not viewed:
+        Invitation.objects.get(pk=data['open_invitation_id']).record_view()
+    return Response(data)
+
+
+def _open_invitation_id(events: list[dict], wanted_event: str | None) -> str | None:
+    """The tab to open first: the event the link names (?e=), else the next one
+    coming up, else the last."""
+    if not events:
+        return None
+    for item in events:
+        if wanted_event and item['event_id'] == wanted_event:
+            return item['invitation_id']
+    today = timezone.localdate()
+    for item in events:
+        if item['date'] >= today:
+            return item['invitation_id']
+    return events[-1]['invitation_id']
 
 
 @api_view(['POST'])
@@ -700,4 +764,4 @@ def public_remove_details(request, guest_id):
     guest = get_object_or_404(CelebrationGuest.objects.select_related('celebration'), pk=guest_id)
     with transaction.atomic():
         privacy.remove_celebration_guest_details(guest)
-    return Response(public_guest_payload(guest))
+    return Response(public_guest_payload(guest, request))

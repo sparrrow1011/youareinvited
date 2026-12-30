@@ -16,6 +16,7 @@ export type GuestAppForm = {
   parking_info: string;
   hotel_info: string;
   travel_note: string;
+  dress_code: string;
   hashtag: string;
   schedule_items: Array<{ time: string; title: string; description: string; sort_order: number }>;
   gift_links: EventGiftLink[];
@@ -34,7 +35,7 @@ const GUEST_APP_TEMPLATES: Array<{ id: GuestAppTemplate; name: string; descripti
   },
 ];
 
-type TextKey = 'start_time' | 'venue_name' | 'venue_address' | 'google_maps_url' | 'parking_info' | 'hotel_info' | 'travel_note' | 'hashtag';
+type TextKey = 'start_time' | 'venue_name' | 'venue_address' | 'google_maps_url' | 'parking_info' | 'hotel_info' | 'travel_note' | 'dress_code' | 'hashtag';
 type FieldDef = { label: string; key: TextKey; type: string; placeholder: string; wide?: boolean };
 
 const VENUE_FIELDS: FieldDef[] = [
@@ -48,6 +49,7 @@ const TRAVEL_FIELDS: FieldDef[] = [
   { label: 'Parking', key: 'parking_info', type: 'text', placeholder: 'Where guests should park' },
   { label: 'Hotel', key: 'hotel_info', type: 'text', placeholder: 'Recommended hotel or area' },
   { label: 'Travel note', key: 'travel_note', type: 'text', placeholder: 'Taxi, airport or arrival notes', wide: true },
+  { label: 'Dress code (optional)', key: 'dress_code', type: 'text', placeholder: 'e.g. Aso-ebi: gold and green', wide: true },
   { label: 'Hashtag (optional)', key: 'hashtag', type: 'text', placeholder: 'e.g. #AdeAndTolu2027', wide: true },
 ];
 

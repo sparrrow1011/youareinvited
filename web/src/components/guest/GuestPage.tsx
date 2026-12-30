@@ -7,6 +7,7 @@ import { invitationService, eventService, resolveMediaUrl, type EventPhoto, type
 import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
+import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import './guest.css';
 
 // Loaded only when needed so the guest page stays small on slow phones and data.
@@ -67,16 +68,61 @@ function Icon({ name }: { name: string }) {
   return <span className="ms" aria-hidden="true">{name}</span>;
 }
 
+/** One event in a celebration, as a tab on the guest's one page (B3). */
+export type CelebrationTab = {
+  invitationId: string;
+  name: string;
+  date: string;
+  startTime: string | null;
+};
+
+/** Turns the guest page into the one page for a whole celebration. */
+export type CelebrationView = {
+  name: string;
+  /** The celebration guest's id: the opening plays once for all their events. */
+  guestId: string;
+  /** The guest's invitation whose theme and card dress the whole page. */
+  look: Invitation;
+  tabs: CelebrationTab[];
+  onSelect: (invitationId: string) => void;
+  asoEbis: { id: string; title: string }[];
+  /** Removes the guest's details from every event in the celebration. */
+  onRemoveDetails: () => Promise<void>;
+  detailsRemoved: boolean;
+};
+
+function tabWhen(tab: CelebrationTab): string {
+  const when = new Date(`${tab.date}T${tab.startTime || '00:00:00'}`);
+  const day = when.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return tab.startTime ? `${day} · ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : day;
+}
+
 type GuestPageProps = {
   invitation: Invitation;
+  /** Set on a celebration guest's one page (/c/…): the events show as tabs. */
+  celebration?: CelebrationView;
   onChange?: (updated: Invitation) => void;
   /** Shown inside the host's preview: nothing is saved, tracked or uploaded. */
   preview?: boolean;
+  /** Host preview only: change this number to play the opening reveal again. */
+  replayReveal?: number;
 };
 
 /** The page a guest opens from their link: one layout, dressed by the event's theme. */
-export default function GuestPage({ invitation, onChange, preview = false }: GuestPageProps) {
+export default function GuestPage({ invitation, celebration, onChange, preview = false, replayReveal = 0 }: GuestPageProps) {
+  // On a celebration page one invitation dresses the whole page; otherwise the event's own.
+  const dress = celebration?.look ?? invitation;
+  const revealKey = celebration?.guestId ?? invitation.id;
   const [rsvpForm, setRsvpForm] = useState<RsvpForm>(() => formFrom(invitation));
+  // Opening reveal (B2). This page only renders in the browser (the invitation
+  // is fetched there), so reading the device's settings up front is safe.
+  const [revealing, setRevealing] = useState(() => !preview && shouldReveal({
+    invitationId: revealKey,
+    themeData: dress.event_theme_data,
+    checkedIn: invitation.checked_in,
+  }));
+  const [held, setHeld] = useState(revealing);
+  const [settling, setSettling] = useState(false);
   // Worked out after mounting so the server and browser render the same HTML.
   const [wallets, setWallets] = useState<WalletChoice>({ apple: false, google: false });
   const [walletBusy, setWalletBusy] = useState(false);
@@ -99,7 +145,25 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  // The invitation on screen now, so a late reply for another tab is dropped.
+  const shownId = useRef(invitation.id);
+  shownId.current = invitation.id;
   const sections = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    if (revealing && !preview) rememberReveal(revealKey);
+    // Only on first render: once it has started, it counts as seen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!preview || replayReveal <= 0) return;
+    if (rootRef.current) rootRef.current.scrollTop = 0;
+    setSettling(false);
+    setHeld(true);
+    setRevealing(true);
+  }, [preview, replayReveal]);
 
   useEffect(() => {
     setWallets(preview ? { apple: false, google: false } : walletsForDevice(invitation.wallet));
@@ -125,15 +189,36 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   }, [invitation.id, invitation.rsvp_responded_at, invitation.rsvp_attending, invitation.rsvp_guest_count,
     invitation.details_removed_at]);
 
+  // A different event's tab: clear messages left over from the last one.
+  useEffect(() => {
+    setRsvpSaved(false);
+    setRsvpError('');
+    setMoreOpen(false);
+    setWalletError('');
+    setUploadError('');
+    setPhotos([]);
+  }, [invitation.id]);
+
+  const selectTab = (invitationId: string) => {
+    if (!celebration || invitationId === invitation.id) return;
+    celebration.onSelect(invitationId);
+    // Keep the tabs in view when switching from further down the page.
+    const tabs = tabsRef.current;
+    if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: 'start' });
+  };
+
   const galleryOn = Boolean(invitation.checked_in && invitation.event_features?.gallery);
 
   useEffect(() => {
     if (preview || !galleryOn) return;
+    // A reply for an event whose tab is no longer open is ignored.
+    let current = true;
     setPhotosLoading(true);
     eventService.listPhotos(invitation.event, invitation.id)
-      .then(setPhotos)
+      .then((list) => { if (current) setPhotos(list); })
       .catch(() => {})
-      .finally(() => setPhotosLoading(false));
+      .finally(() => { if (current) setPhotosLoading(false); });
+    return () => { current = false; };
   }, [preview, galleryOn, invitation.event, invitation.id]);
 
   // Highlight the bottom bar item for the section on screen.
@@ -210,8 +295,9 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
     setUploadError('');
     setUploadingPhoto(true);
     try {
-      const newPhoto = await eventService.uploadPhoto(invitation.event, invitation.id, file);
-      setPhotos((prev) => [newPhoto, ...prev]);
+      const forId = invitation.id;
+      const newPhoto = await eventService.uploadPhoto(invitation.event, forId, file);
+      if (shownId.current === forId) setPhotos((prev) => [newPhoto, ...prev]);
     } catch {
       setUploadError('Could not upload photo. Please try again.');
     } finally {
@@ -221,6 +307,23 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
 
   const removeDetails = async () => {
     if (preview) return;
+    if (celebration) {
+      const sure = window.confirm(
+        'Remove your phone number, meal choices, allergies, notes and any photos you added, from every event? '
+        + 'The host keeps your name so you can still get in at the gate. You will not get messages about these events.',
+      );
+      if (!sure) return;
+      setRemoving(true);
+      setRemoveError('');
+      try {
+        await celebration.onRemoveDetails();
+      } catch {
+        setRemoveError('Could not remove your details. Please try again.');
+      } finally {
+        setRemoving(false);
+      }
+      return;
+    }
     const ok = window.confirm(
       'Remove your phone number, meal choice, allergies, notes and any photos you added? Your contact details and '
       + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
@@ -232,7 +335,10 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
     try {
       onChange?.(await invitationService.removeMyDetails(invitation.id));
       if (photos.length) {
-        eventService.listPhotos(invitation.event, invitation.id).then(setPhotos).catch(() => setPhotos([]));
+        const forId = invitation.id;
+        eventService.listPhotos(invitation.event, forId)
+          .then((list) => { if (shownId.current === forId) setPhotos(list); })
+          .catch(() => { if (shownId.current === forId) setPhotos([]); });
       }
     } catch {
       setRemoveError('Could not remove your details. Please try again.');
@@ -252,7 +358,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   };
 
   // ── Event facts ─────────────────────────────────────────────────────────
-  const look = invitation.event_theme && LOOKS.has(invitation.event_theme) ? invitation.event_theme : 'bidden';
+  const look = dress.event_theme && LOOKS.has(dress.event_theme) ? dress.event_theme : 'bidden';
   const themeData = invitation.event_theme_data || {};
   const eventDateTime = new Date(`${invitation.event_date}T${invitation.event_start_time || '00:00:00'}`);
   const msPerDay = 1000 * 60 * 60 * 24;
@@ -275,55 +381,73 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   const hasGifts = Boolean(giftPage) || giftLinks.length > 0;
   const schedule = invitation.event_schedule_items || [];
   const palette = colourSwatches(themeText(themeData.colours));
+  // The event's own dress code wins; otherwise the one written into the theme.
+  const dressCode = (invitation.event_dress_code || '').trim() || themeText(themeData.dressCode);
   const qrUrl = invitation.qr_code ? resolveMediaUrl(invitation.qr_code) : '';
   const hostLabel = invitation.show_event_branding && invitation.brand_name ? invitation.brand_name : '';
   const hostLogo = invitation.show_event_branding && invitation.brand_logo_url ? resolveMediaUrl(invitation.brand_logo_url) : '';
   const firstName = (invitation.name || '').trim().split(/\s+/)[0] || 'friend';
   const initials = (invitation.name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
-  const hashtag = invitation.event_hashtag || '';
+  const hashtag = invitation.event_hashtag || dress.event_hashtag || '';
   const mapsUrl = invitation.event_google_maps_url
     || (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : '');
+  const pageName = celebration?.name ?? invitation.event_name;
+  // Which event a section is about, on a celebration page.
+  const forEvent = celebration ? ` · ${invitation.event_name}` : '';
+
+  // The card at the top: the dressing invitation's own facts on a celebration page.
+  const dressData = dress.event_theme_data || {};
+  const dressDate = new Date(`${dress.event_date}T${dress.event_start_time || '00:00:00'}`);
+  const dressShortDate = dressDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const dressTime = dress.event_start_time
+    ? dressDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : themeText(dressData.time);
+  const dressPlace = [
+    dress.event_venue_name || (dress.event_venue_address ? '' : themeText(dressData.location)),
+    dress.event_venue_address || '',
+  ].filter(Boolean).join(', ');
 
   // ── Hero: the theme's invitation, the card image, or a plain bidden card ──
   let hero: ReactNode;
-  if (invitation.event_theme) {
+  if (dress.event_theme) {
     hero = (
       <div className="gp-hero-theme">
         <ThemeRenderer
-          themeId={invitation.event_theme}
+          themeId={dress.event_theme}
           props={{
-            eventName: invitation.event_name,
-            inviteeName: invitation.name,
-            seatNumber: invitation.seat_number,
-            tag: invitation.tag,
-            eventDate: invitation.event_date,
-            themeHeroImage: resolveMediaUrl(invitation.event_theme_hero_image),
-            themeSecondaryImage: resolveMediaUrl(invitation.event_theme_secondary_image),
-            ...themeData,
+            // On a celebration page the card carries the celebration's name (often the couple's).
+            eventName: pageName,
+            inviteeName: dress.name,
+            seatNumber: dress.seat_number,
+            tag: dress.tag,
+            eventDate: dress.event_date,
+            themeHeroImage: resolveMediaUrl(dress.event_theme_hero_image),
+            themeSecondaryImage: resolveMediaUrl(dress.event_theme_secondary_image),
+            ...dressData,
             // The template's own venue and time win; otherwise use what the event already says.
-            location: themeText(themeData.location) || place,
-            time: themeText(themeData.time) || timeLabel,
+            location: themeText(dressData.location) || dressPlace,
+            time: themeText(dressData.time) || dressTime,
           }}
         />
       </div>
     );
-  } else if (invitation.event_has_template && invitation.e_invite_image) {
+  } else if (dress.event_has_template && dress.e_invite_image) {
     // The host's own uploaded design. The plain auto-made card repeats the pass, so it is not shown.
     hero = (
       <div className="gp-hero-img">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={resolveMediaUrl(invitation.e_invite_image)} alt={`Invitation to ${invitation.event_name}`} />
+        <img src={resolveMediaUrl(dress.e_invite_image)} alt={`Invitation to ${pageName}`} />
       </div>
     );
   } else {
     hero = (
-      <div className="gp-card" role="img" aria-label={`Invitation to ${invitation.event_name}`}>
+      <div className="gp-card" role="img" aria-label={`Invitation to ${pageName}`}>
         <div className="gp-card-moon" />
         <div className="gp-card-arch" />
         <div className="gp-card-ct">
           <p>You are invited</p>
-          <h1>{invitation.event_name}</h1>
-          <small>{shortDate}</small>
+          <h1>{pageName}</h1>
+          <small>{celebration ? `${celebration.tabs.length} events` : dressShortDate}</small>
         </div>
       </div>
     );
@@ -340,7 +464,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
 
   const markLetter = hostLogo
     ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={hostLogo} alt="" />
-    : (hostLabel || invitation.event_name || 'b').trim()[0]?.toUpperCase();
+    : (hostLabel || pageName || 'b').trim()[0]?.toUpperCase();
   const note = themeText(themeData.note);
   const scripture = themeText(themeData.scripture);
   const scriptureRef = themeText(themeData.scriptureRef);
@@ -355,13 +479,22 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   const secondImage = invitation.event_theme_secondary_image ? resolveMediaUrl(invitation.event_theme_secondary_image) : '';
 
   return (
-    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && fullQr ? ' is-locked' : ''}`} data-look={look}>
-      <div className="gp-col">
+    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && (fullQr || revealing) ? ' is-locked' : ''}`} data-look={look}>
+      {revealing && (
+        <GuestReveal
+          look={look}
+          eventName={pageName}
+          guestName={invitation.name}
+          onLeave={() => { setSettling(true); setHeld(false); }}
+          onDone={() => setRevealing(false)}
+        />
+      )}
+      <div className={`gp-col${held ? ' is-held' : ''}${settling ? ' is-settling' : ''}`}>
         {/* Wide screens: a website bar. Phones use the bottom bar instead. */}
         <nav className="gp-nav" aria-label="Invitation">
           <a className="gp-nav-brand" href="#top" onClick={goTo('top')}>
             <i>{markLetter}</i>
-            <span>{hostLabel || invitation.event_name}</span>
+            <span>{hostLabel || pageName}</span>
           </a>
           <div className="gp-nav-links">
             {navItems.filter((item) => item.key !== 'top').map((item) => (
@@ -377,7 +510,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             <i>{markLetter}</i>
             <span>
               {hostLabel ? 'Hosted by' : 'You are invited'}
-              <b>{hostLabel || invitation.event_name}</b>
+              <b>{hostLabel || pageName}</b>
             </span>
           </div>
           {hashtag && <span className="gp-hash">{hashtag}</span>}
@@ -388,12 +521,18 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             <div className="gp-hero">{hero}</div>
             <div className="gp-intro">
               <p className="gp-dear">Dear {firstName}</p>
-              <h1 className="gp-name">{invitation.event_name}</h1>
+              <h1 className="gp-name">{pageName}</h1>
               <p className="gp-when">
-                {dateLabel}{timeLabel ? ` · ${timeLabel}` : ''}{venue ? <><br />{venue}</> : null}
+                {celebration ? (
+                  celebration.tabs.length === 1
+                    ? `You are invited to the ${invitation.event_name}.`
+                    : `You are invited to ${celebration.tabs.length} events.`
+                ) : (
+                  <>{dateLabel}{timeLabel ? ` · ${timeLabel}` : ''}{venue ? <><br />{venue}</> : null}</>
+                )}
               </p>
               <div className="gp-intro-acts">
-                {countdown && <span className="gp-count"><Icon name="hourglass_top" />{countdown}</span>}
+                {countdown && <span className="gp-count"><Icon name="hourglass_top" />{countdown}{forEvent}</span>}
                 <a className="gp-intro-cta" href="#reply" onClick={goTo('reply')}>
                   {replied ? 'See your reply' : 'Reply now'}<Icon name="arrow_downward" />
                 </a>
@@ -402,14 +541,39 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
           </div>
         </section>
 
-        <div className="gp-main">
+        {celebration && celebration.tabs.length > 1 && (
+          <div className="gp-tabs" ref={tabsRef} role="tablist" aria-label="Your events">
+            {celebration.tabs.map((tab) => (
+              <button
+                key={tab.invitationId}
+                type="button"
+                role="tab"
+                id={`gp-tab-${tab.invitationId}`}
+                aria-selected={tab.invitationId === invitation.id}
+                aria-controls="gp-event"
+                className={tab.invitationId === invitation.id ? 'on' : ''}
+                onClick={() => selectTab(tab.invitationId)}
+              >
+                <b>{tab.name}</b>
+                <small>{tabWhen(tab)}</small>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div
+          className="gp-main"
+          {...(celebration && celebration.tabs.length > 1
+            ? { id: 'gp-event', role: 'tabpanel', 'aria-labelledby': `gp-tab-${invitation.id}` }
+            : {})}
+        >
         <div className="gp-left">
         {/* ── Reply ── */}
         <section className="gp-sec" ref={set('reply')} data-sec="reply">
           <div className="gp-box">
             {showForm && !replied ? (
               <>
-                <p className="gp-k">Your reply</p>
+                <p className="gp-k">Your reply{forEvent}</p>
                 <h2 className="gp-h">Will you come?</h2>
                 <p className="gp-p">
                   {partySize > 1 ? `Your invitation admits ${partySize} people.` : 'Let the host know so they can plan for you.'}
@@ -538,7 +702,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
               <span className="gp-orn gp-orn-dots" />
               <div className="gp-pass-hd">
                 <div>
-                  <p className="gp-k">Entry pass</p>
+                  <p className="gp-k">Entry pass{forEvent}</p>
                   <h2>{invitation.name}</h2>
                 </div>
                 <div className="gp-pass-admit">
@@ -624,7 +788,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
         {/* ── The day ── */}
         <section className="gp-sec" ref={set('day')} data-sec="day">
           <div className="gp-box">
-            <p className="gp-k">The day</p>
+            <p className="gp-k">{celebration ? invitation.event_name : 'The day'}</p>
             <h2 className="gp-h">{remembrance ? 'Where and when' : 'Where to be'}</h2>
             <div className="gp-row">
               <Icon name="calendar_month" />
@@ -663,12 +827,12 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             {music && (
               <div className="gp-row"><Icon name="music_note" /><div><b>Music</b><span>{music}</span></div></div>
             )}
-            {(palette.length > 0 || themeText(themeData.dressCode)) && (
+            {(palette.length > 0 || dressCode) && (
               <div className="gp-row">
                 <Icon name="checkroom" />
                 <div>
                   <b>{palette.length > 0 ? `Colours of the day${themeText(themeData.colours) ? `: ${themeText(themeData.colours)}` : ''}` : 'What to wear'}</b>
-                  {themeText(themeData.dressCode) && <span>{themeText(themeData.dressCode)}</span>}
+                  {dressCode && <span>{dressCode}</span>}
                   {palette.length > 0 && (
                     <div className="gp-sw">{palette.map((hex) => <i key={hex} style={{ background: hex }} />)}</div>
                   )}
@@ -715,6 +879,23 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             )}
           </div>
         </section>
+
+        {/* ── Aso-ebi (celebration pages) ── */}
+        {celebration && celebration.asoEbis.length > 0 && (
+          <section className="gp-sec">
+            <div className="gp-box">
+              <p className="gp-k">Aso-ebi</p>
+              <h2 className="gp-h">Order the fabric for the day</h2>
+              {celebration.asoEbis.map((aso) => (
+                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}?guest=${celebration.guestId}`}>
+                  <Icon name="checkroom" />
+                  <div><b>{aso.title}</b></div>
+                  <span className="go"><Icon name="arrow_forward" /></span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── Gifts ── */}
         {hasGifts && (
@@ -792,7 +973,13 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
           <div className="gp-box">
             <p className="gp-k">Your details</p>
             <p className="gp-p">
-              {invitation.details_removed_at
+              {celebration
+                ? (celebration.detailsRemoved
+                  ? 'You removed your details from every event. The host keeps your name for the gate. If you have added '
+                    + 'anything since, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
+                  : 'The host added your name and phone number to send you this invitation. Your replies, meal choices, '
+                    + 'allergies and notes are shared only with the host and their team.')
+                : invitation.details_removed_at
                 ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
                   + 'as a note or a photo, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                 : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
@@ -800,7 +987,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             </p>
             <button type="button" className="gp-ghost" onClick={removeDetails} disabled={removing || preview}>
               <Icon name="person_remove" />
-              {removing ? 'Removing…' : invitation.details_removed_at ? 'Remove again' : 'Remove my details'}
+              {removing ? 'Removing…' : (celebration ? celebration.detailsRemoved : invitation.details_removed_at) ? 'Remove again' : 'Remove my details'}
             </button>
             <p className="gp-small">See our <Link href="/privacy">Privacy Policy</Link>.</p>
             {removeError && <p className="gp-err" role="alert">{removeError}</p>}

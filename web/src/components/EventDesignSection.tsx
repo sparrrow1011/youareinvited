@@ -3,6 +3,7 @@
 import type { ChangeEvent } from 'react';
 import ThemePicker from '@/components/ThemePicker';
 import './bidden/design.css';
+import './bidden/guestpage.css';
 
 type ThemeImageField = 'theme_hero_image' | 'theme_secondary_image';
 

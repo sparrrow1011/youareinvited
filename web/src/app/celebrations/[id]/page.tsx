@@ -20,6 +20,12 @@ import AsoEbiList from '@/components/AsoEbiList';
 import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 
+// Theme names for the guest page theme choice (kept here so the theme code isn't loaded).
+const THEME_NAMES: Record<string, string> = {
+  wedding: 'Wedding', trad: 'Traditional Engagement', birthday: 'Birthday', owambe: 'Owambe',
+  naming: 'Naming Ceremony', thanksgiving: 'Thanksgiving Service', remembrance: 'Celebration of Life',
+};
+
 const formatDate = (iso: string): string =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -243,6 +249,15 @@ export default function CelebrationPage() {
     }
   };
 
+  const setLookEvent = async (eventId: string) => {
+    setNotice(null);
+    try {
+      setCelebration(await celebrationService.update(id, { look_event: eventId || null }));
+    } catch (err) {
+      showError(err, 'Could not change the guest page theme.');
+    }
+  };
+
   const addEvent = async () => {
     if (!addEventId) return;
     setNotice(null);
@@ -428,6 +443,29 @@ export default function CelebrationPage() {
               );
             })}
           </div>
+
+          {canManage && events.length > 1 && (
+            <div className="mt-6 rounded-3xl border border-white/50 bg-white/80 p-5 shadow-sm">
+              <label htmlFor="celebration-look" className="text-sm font-semibold text-on-surface">Guest page theme</label>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Each guest gets one page with a tab for every event they&apos;re invited to. Choose which event&apos;s theme
+                and card dress that page.
+              </p>
+              <select
+                id="celebration-look"
+                value={celebration.look_event ?? ''}
+                onChange={(e) => setLookEvent(e.target.value)}
+                className="mt-3 w-full rounded-full border border-outline-variant/30 bg-white px-4 py-2 text-sm sm:w-auto"
+              >
+                <option value="">The first event with a theme</option>
+                {events.map((event) => (
+                  <option key={event.id} value={event.id}>
+                    {event.name}{event.theme ? ` · ${THEME_NAMES[event.theme] ?? event.theme}` : ' · no theme yet'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {isOwner && addableEvents.length > 0 && (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">

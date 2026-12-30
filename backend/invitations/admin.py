@@ -107,7 +107,7 @@ class EventAdmin(admin.ModelAdmin):
     fields = [
         'name', 'owner', 'date', 'start_time', 'description',
         'venue_name', 'venue_address', 'google_maps_url',
-        'parking_info', 'hotel_info', 'travel_note',
+        'parking_info', 'hotel_info', 'travel_note', 'dress_code',
         'background_image', 'theme_hero_image', 'theme_secondary_image',
         'qr_zone', 'name_zone', 'tag_zone',
         'security_pin', 'whatsapp_message_template',

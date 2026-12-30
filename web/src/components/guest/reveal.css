@@ -1,0 +1,175 @@
+/* Opening moment (workplan B2). Rendered inside .gp, so it wears the event's
+   --t-* colours. Only transform and opacity animate, to stay smooth on cheap
+   Android phones. Timeline: motif 0–1.8s, words from 0.5s, fade out at 2.0s. */
+
+.gr {
+  position: fixed; inset: 0; z-index: 90;
+  display: grid; place-items: center; overflow: hidden;
+  background: var(--t-bg); color: var(--t-ink);
+  cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.gp.is-preview .gr { position: absolute; }
+.gr.is-leaving { animation: gr-out var(--gr-fade, 0.5s) ease forwards; pointer-events: none; }
+.gr.is-skip { --gr-fade: 0.25s; }
+@keyframes gr-out { to { opacity: 0; visibility: hidden; } }
+
+.gr-art { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+
+/* words */
+.gr-words { position: relative; z-index: 2; text-align: center; padding: 0 28px; pointer-events: none; margin-top: 46vh; }
+.gr-dear, .gr-name { opacity: 0; transform: translateY(10px); animation: gr-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.gr-dear { font-family: var(--t-label); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--t-accent); animation-delay: 0.55s; }
+.gr-name { margin-top: 8px; font-family: var(--t-display); font-weight: var(--t-display-w); font-size: clamp(26px, 7vw, 40px); line-height: 1.1; color: var(--t-ink); animation-delay: 0.7s; max-width: 18ch; margin-left: auto; margin-right: auto; }
+@keyframes gr-rise { to { opacity: 1; transform: none; } }
+
+.gr-skip {
+  position: absolute; z-index: 3; right: max(16px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom));
+  height: 36px; padding: 0 16px; border-radius: 999px;
+  font-family: var(--t-label); font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--t-muted); box-shadow: inset 0 0 0 1px var(--t-line); opacity: 0; animation: gr-fade-in 0.4s 0.3s forwards;
+}
+@keyframes gr-fade-in { to { opacity: 1; } }
+
+/* ── envelope: bidden and wedding ── */
+.gr-env { position: relative; width: min(64vw, 280px); aspect-ratio: 4 / 3; margin-top: -14vh; perspective: 900px; }
+.gr-env > div { position: absolute; left: 0; right: 0; }
+.gr-env-back { inset: 0; border-radius: var(--gr-env-r, 6px); background: color-mix(in srgb, var(--t-btn) 88%, var(--t-bg)); }
+.gr-env-card {
+  left: 7% !important; right: 7% !important; top: 8%; height: 84%;
+  display: grid; place-items: center; padding: 12px; border-radius: 4px;
+  background: var(--t-surface); box-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+  font-family: var(--t-display); font-style: italic; font-size: 15px; text-align: center; color: var(--t-ink);
+  transform: translateY(0); animation: gr-card-up 0.8s 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.gr-env-card span { opacity: 0.85; max-width: 14ch; }
+.gr-env-front {
+  bottom: 0; height: 62%; border-radius: 0 0 var(--gr-env-r, 6px) var(--gr-env-r, 6px);
+  background: var(--t-btn);
+  clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%);
+}
+.gr-env-flap {
+  top: 0; height: 58%; transform-origin: 50% 0; transform: rotateX(0deg); backface-visibility: hidden;
+  background: color-mix(in srgb, var(--t-btn) 92%, #fff);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  animation: gr-flap 0.6s 0.25s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+  display: grid; place-items: end center;
+}
+@keyframes gr-flap { to { transform: rotateX(180deg); } }
+@keyframes gr-card-up { to { transform: translateY(-58%); } }
+.gr[data-reveal=wedding] { --gr-env-r: 2px; }
+.gr-seal {
+  display: block; width: 34px; height: 34px; margin-bottom: 14%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c49a5a, #8a6a32 70%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.25), inset 0 0 0 3px rgb(255 255 255 / 0.12);
+}
+.gr[data-reveal=wedding] .gr-env-flap { animation-delay: 0.45s; }
+.gr[data-reveal=wedding] .gr-env-card { animation-delay: 0.95s; }
+
+/* ── trad: aso-oke unrolls from the top ── */
+.gr-cloth { position: absolute; inset: 0; }
+.gr-cloth-weave {
+  position: absolute; inset: 0 0 38% 0; transform-origin: 50% 0; transform: scaleY(0);
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(90deg, #6E1F2B 0 22px, #C9963A 22px 30px, #1f4d3a 30px 46px, #B8432B 46px 60px, #C9963A 60px 66px);
+  animation: gr-unroll 1.05s 0.1s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+  box-shadow: 0 10px 30px rgb(58 18 24 / 0.25);
+}
+.gr-cloth-roll {
+  position: absolute; left: 0; right: 0; top: 0; height: 22px; transform: translateY(-22px);
+  background: linear-gradient(180deg, #4a1119, #8a2a36 45%, #4a1119);
+  box-shadow: 0 6px 10px rgb(0 0 0 / 0.3);
+  animation: gr-roll 1.05s 0.1s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+}
+@keyframes gr-unroll { to { transform: scaleY(1); } }
+@keyframes gr-roll { to { transform: translateY(62vh); opacity: 0.9; } }
+.gr[data-reveal=trad] .gr-words { margin-top: 70vh; }
+
+/* ── birthday and owambe: confetti burst ── */
+.gr-confetti { position: absolute; left: 50%; top: 40%; width: 0; height: 0; }
+.gr-confetti i {
+  position: absolute; left: -4px; top: -7px; width: 8px; height: 14px; border-radius: 2px; opacity: 0;
+  animation: gr-burst 1.6s var(--d) cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+.gr-confetti i.wide { width: 12px; height: 8px; border-radius: 50%; }
+@keyframes gr-burst {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.4); }
+  12% { opacity: 1; }
+  70% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 14vmin)) rotate(calc(var(--r) + 120deg)) scale(1); }
+}
+.gr[data-reveal=birthday] .c0 { background: #E6BF68; }
+.gr[data-reveal=birthday] .c1 { background: #a5822f; }
+.gr[data-reveal=birthday] .c2 { background: #14110F; }
+.gr[data-reveal=owambe] .c0 { background: #F4C430; }
+.gr[data-reveal=owambe] .c1 { background: #E0218A; }
+.gr[data-reveal=owambe] .c2 { background: #FFF6E5; }
+.gr[data-reveal=birthday] .gr-words, .gr[data-reveal=owambe] .gr-words { margin-top: 0; }
+.gr[data-reveal=birthday] .gr-name, .gr[data-reveal=owambe] .gr-name { font-size: clamp(32px, 9vw, 52px); }
+/* a gold light sweeps across the owambe name */
+.gr[data-reveal=owambe] .gr-name {
+  background: linear-gradient(100deg, var(--t-ink) 42%, #F4C430 50%, var(--t-ink) 58%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: gr-rise 0.7s 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards, gr-shine 1.1s 1s ease forwards;
+}
+@keyframes gr-shine { to { background-position: 0 0; } }
+
+/* ── naming: soft stars ── */
+.gr-stars { position: absolute; inset: 0; }
+.gr-stars i {
+  position: absolute; font-style: normal; font-size: 16px; color: var(--t-accent); opacity: 0; transform: translateY(8px) scale(0.6);
+  animation: gr-twinkle 1.6s var(--d) ease-out forwards;
+}
+.gr-stars i:nth-child(3n) { font-size: 11px; color: #9fb9c9; }
+@keyframes gr-twinkle {
+  40% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0.55; transform: translateY(-10px) scale(0.9); }
+}
+.gr[data-reveal=naming] .gr-words { margin-top: 0; }
+
+/* ── thanksgiving: golden sunrise ── */
+.gr-sun { position: absolute; left: 50%; bottom: -30vmin; width: 0; height: 0; }
+.gr-sun-disc, .gr-sun-rays { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+.gr-sun-disc {
+  width: 60vmin; height: 60vmin; margin: -30vmin 0 0 -30vmin;
+  background: radial-gradient(circle, #f3dfa8 0%, #E6D3A3 45%, rgb(230 211 163 / 0) 70%);
+  transform: translateY(20vmin); opacity: 0.4; animation: gr-sunrise 1.6s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.gr-sun-rays {
+  width: 150vmin; height: 150vmin; margin: -75vmin 0 0 -75vmin; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, rgb(154 118 48 / 0.14) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 62%); mask: radial-gradient(circle, #000 20%, transparent 62%);
+  transform: translateY(20vmin) rotate(0deg); animation: gr-rays 1.6s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes gr-sunrise { to { transform: translateY(-58vh); opacity: 1; } }
+@keyframes gr-rays { 30% { opacity: 1; } to { opacity: 1; transform: translateY(-58vh) rotate(14deg); } }
+.gr[data-reveal=thanksgiving] .gr-words { margin-top: 0; }
+
+/* ── remembrance: a candle lights, nothing more ── */
+.gr-candle { position: relative; width: 26px; height: 120px; margin-top: -16vh; }
+.gr-candle i { position: absolute; left: 50%; display: block; }
+.gr-candle-wax { bottom: 0; width: 22px; height: 78px; margin-left: -11px; border-radius: 3px; background: linear-gradient(90deg, #e9e5dd, #fbfaf6 45%, #dcd6cb); }
+.gr-candle-flame {
+  bottom: 80px; width: 12px; height: 26px; margin-left: -6px; border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse at 50% 70%, #fff7d6 0%, #f6c35a 55%, rgb(232 128 50 / 0.8) 100%);
+  transform-origin: 50% 100%; opacity: 0; transform: scale(0.3);
+  animation: gr-light 0.9s 0.3s ease-out forwards, gr-flicker 1.6s 1.2s ease-in-out infinite alternate;
+}
+.gr-candle-glow {
+  bottom: 70px; width: 160px; height: 160px; margin-left: -80px; border-radius: 50%;
+  background: radial-gradient(circle, rgb(246 195 90 / 0.28), rgb(246 195 90 / 0) 65%); opacity: 0;
+  animation: gr-fade-in 1.2s 0.5s ease-out forwards;
+}
+@keyframes gr-light { to { opacity: 1; transform: scale(1); } }
+@keyframes gr-flicker { from { transform: scale(1) rotate(-1.5deg); } to { transform: scale(0.94, 1.04) rotate(1.5deg); } }
+.gr[data-reveal=remembrance] .gr-words { margin-top: 30vh; }
+.gr[data-reveal=remembrance] .gr-dear { color: var(--t-muted); }
+
+/* The page settles in under the fading overlay. */
+.gp-col.is-held { opacity: 0; transform: translateY(14px); }
+.gp-col.is-settling { transition: opacity 0.6s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gr, .gr * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .gp-col.is-settling { transition: none; }
+}
