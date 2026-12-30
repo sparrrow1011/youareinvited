@@ -28,7 +28,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from . import access, paystack
+from . import access, paystack, referrals
 from . import tasks as jobs
 from .checklist import checklist, with_counts
 from .models import (
@@ -77,6 +77,10 @@ def covered_count(user) -> int:
 def pass_summary(user) -> dict:
     profile = _profile(user)
     active = profile.planner_active()
+    on_sale = PlannerPlan.objects.filter(is_active=True)
+    plans = PlannerPlanSerializer(on_sale, many=True).data
+    for data, plan in zip(plans, on_sale):
+        data['credit_kobo'] = referrals.usable_kobo(user, plan.price_kobo, planner_plan=plan)
     days_left = None
     if active:
         # Round up: a pass bought just now has its full 30 days left, not 29.
@@ -89,7 +93,8 @@ def pass_summary(user) -> dict:
         'days_left': days_left,
         'event_limit': event_limit(profile),
         'covered_count': covered_count(user),
-        'plans': PlannerPlanSerializer(PlannerPlan.objects.filter(is_active=True), many=True).data,
+        'plans': plans,
+        'has_brand': profile.has_brand_identity(),
         'payments_enabled': paystack.is_configured(),
     }
 
@@ -171,17 +176,16 @@ def checkout(request):
     if not request.user.email:
         return Response({'detail': 'Add an email address to your account before paying.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    payment = Payment.objects.create(
-        user=request.user,
-        kind=Payment.Kind.PLANNER_PASS,
-        planner_plan=plan,
-        amount_kobo=plan.price_kobo,
-        reference=f'bid_{uuid.uuid4().hex}',
-    )
+    payment, reopened = referrals.open_checkout(request.user, plan.price_kobo, planner_plan=plan, fields={
+        'kind': Payment.Kind.PLANNER_PASS,
+        'reference': f'bid_{uuid.uuid4().hex}',
+    })
+    if reopened:
+        return _checkout_response(payment)
     try:
         data = paystack.initialize_transaction(
             email=request.user.email,
-            amount_kobo=plan.price_kobo,
+            amount_kobo=payment.amount_kobo,
             reference=payment.reference,
             callback_url=f'{settings.FRONTEND_URL}/planner',
             metadata={
@@ -196,11 +200,18 @@ def checkout(request):
         payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
         return Response({'detail': f'Could not start checkout: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
 
+    payment.authorization_url = data.get('authorization_url') or ''
+    payment.save(update_fields=['authorization_url', 'updated_at'])
+    return _checkout_response(payment)
+
+
+def _checkout_response(payment: Payment) -> Response:
     return Response({
-        'authorization_url': data.get('authorization_url'),
+        'authorization_url': payment.authorization_url,
         'reference': payment.reference,
-        'amount_kobo': plan.price_kobo,
-        'plan': plan.code,
+        'amount_kobo': payment.amount_kobo,
+        'credit_kobo': payment.credit_kobo,
+        'plan': payment.planner_plan.code,
     }, status=status.HTTP_201_CREATED)
 
 
@@ -238,6 +249,7 @@ def _link_payload(link: PlannerEvent | None) -> dict:
     return {
         'client': {'id': str(client.id), 'name': client.name} if client else None,
         'covered': bool(link and link.covered),
+        'show_brand': bool(link and link.covered and link.show_brand),
     }
 
 
@@ -297,8 +309,8 @@ def events_board(request):
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
 def event_link(request, event_id):
-    """PATCH /api/planner/events/{id}/ {client?, covered?} — label an event with a
-    client, or use one of the pass's places on it."""
+    """PATCH /api/planner/events/{id}/ {client?, covered?, show_brand?} — label an event
+    with a client, use one of the pass's places on it, or show guests your brand."""
     event = get_object_or_404(access.events_for(request.user, access.MANAGER_ROLES), pk=event_id)
     with transaction.atomic():
         link, _ = PlannerEvent.objects.select_for_update().get_or_create(planner=request.user, event=event)
@@ -325,6 +337,22 @@ def event_link(request, event_id):
                 _refresh_cards([event.pk])
             link.covered = want
             fields.append('covered')
+
+        if 'show_brand' in request.data:
+            want = bool(request.data.get('show_brand'))
+            if want and not link.covered:
+                return Response(
+                    {'detail': 'Use your plan on this event first.', 'code': 'not_covered'}, status=status.HTTP_400_BAD_REQUEST,
+                )
+            if want and not _profile(request.user).has_brand_identity():
+                return Response(
+                    {'detail': 'Add your brand name or logo in Settings first.', 'code': 'no_brand'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if want != link.show_brand:
+                _refresh_cards([event.pk])  # the brand is drawn on the cards too
+            link.show_brand = want
+            fields.append('show_brand')
 
         if fields:
             link.save(update_fields=[*fields, 'updated_at'])

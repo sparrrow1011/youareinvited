@@ -28,7 +28,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import access
-from . import asoebi, gifts, paystack
+from . import asoebi, gifts, paystack, referrals
 from . import tasks as jobs
 from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
 from .plans import SOURCE_ACCOUNT_PRO, SOURCE_PLANNER, event_plan, plan_summary, upgrade_price_kobo
@@ -56,7 +56,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         model = Payment
         fields = [
             'id', 'reference', 'kind', 'event', 'event_name', 'tier', 'tier_name',
-            'amount_kobo', 'refunded_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
+            'amount_kobo', 'credit_kobo', 'refunded_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
         ]
 
     def get_refunded_kobo(self, payment) -> int:
@@ -117,6 +117,7 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
         payment.failure_reason = ''
         payment.save()
 
+        referrals.on_paid(payment)
         if payment.kind == Payment.Kind.PLANNER_PASS:
             from .planner import activate_pass
             activate_pass(payment)
@@ -161,8 +162,20 @@ def list_plans(request):
         )
         data['event_plan'] = plan_summary(event)
         for tier_data, tier in zip(data['tiers'], tiers):
-            tier_data['upgrade_price_kobo'] = upgrade_price_kobo(event, tier)
+            price = upgrade_price_kobo(event, tier)
+            tier_data['upgrade_price_kobo'] = price
+            tier_data['credit_kobo'] = referrals.usable_kobo(request.user, price, event=event, tier=tier)
     return Response(data)
+
+
+def _checkout_response(payment: Payment) -> Response:
+    return Response({
+        'authorization_url': payment.authorization_url,
+        'reference': payment.reference,
+        'amount_kobo': payment.amount_kobo,
+        'credit_kobo': payment.credit_kobo,
+        'tier': payment.tier.code,
+    }, status=status.HTTP_201_CREATED)
 
 
 def start_checkout(request, event: Event) -> Response:
@@ -192,20 +205,18 @@ def start_checkout(request, event: Event) -> Response:
     if not request.user.email:
         return Response({'detail': 'Add an email address to your account before paying.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    payment = Payment.objects.create(
-        user=request.user,
-        event=event,
-        event_name=event.name,
-        tier=tier,
-        previous_tier=event.plan_tier,
-        amount_kobo=amount,
-        reference=f'bid_{uuid.uuid4().hex}',
-    )
+    payment, reopened = referrals.open_checkout(request.user, amount, event=event, tier=tier, fields={
+        'event_name': event.name,
+        'previous_tier': event.plan_tier,
+        'reference': f'bid_{uuid.uuid4().hex}',
+    })
+    if reopened:
+        return _checkout_response(payment)
 
     try:
         data = paystack.initialize_transaction(
             email=request.user.email,
-            amount_kobo=amount,
+            amount_kobo=payment.amount_kobo,
             reference=payment.reference,
             # Paystack appends ?trxref=…&reference=… when sending the customer back.
             callback_url=f'{settings.FRONTEND_URL}/events/{event.id}',
@@ -222,12 +233,9 @@ def start_checkout(request, event: Event) -> Response:
         payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
         return Response({'detail': f'Could not start checkout: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
 
-    return Response({
-        'authorization_url': data.get('authorization_url'),
-        'reference': payment.reference,
-        'amount_kobo': amount,
-        'tier': tier.code,
-    }, status=status.HTTP_201_CREATED)
+    payment.authorization_url = data.get('authorization_url') or ''
+    payment.save(update_fields=['authorization_url', 'updated_at'])
+    return _checkout_response(payment)
 
 
 @api_view(['POST'])

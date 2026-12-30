@@ -31,6 +31,7 @@ from invitations.auth_views import (
     google_auth,
 )
 from invitations.sessions import RefreshView
+from invitations.signups import superadmin_signup_sources
 from invitations.superadmin_views import (
     superadmin_stats,
     superadmin_growth,
@@ -74,6 +75,7 @@ v1_only = [
 superadmin_api = [
     path('api/superadmin/stats/', superadmin_stats),
     path('api/superadmin/growth/', superadmin_growth),
+    path('api/superadmin/signup-sources/', superadmin_signup_sources),
     path('api/superadmin/users/', superadmin_users),
     path('api/superadmin/users/<int:user_id>/', superadmin_user_detail),
     path('api/superadmin/users/<int:user_id>/events/', superadmin_user_events),

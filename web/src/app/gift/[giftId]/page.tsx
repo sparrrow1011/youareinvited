@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import RemoveMyDetails from '@/components/RemoveMyDetails';
 import { formatNaira, giftService, type PublicGift } from '@/lib/api';
 import GuestShell from '@/components/guest/GuestShell';
+import MadeWithBidden from '@/components/guest/MadeWithBidden';
+import WallChoice, { type WallAnswer } from '@/components/guest/WallChoice';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -108,6 +109,20 @@ export default function MyGiftPage() {
     }
   };
 
+  const chooseWall = async (next: WallAnswer) => {
+    const before = gift;
+    setBusy(true);
+    setGift({ ...gift, wall: { ...gift.wall, ...next } });  // the box moves at once
+    try {
+      setGift(await giftService.wallChoice(giftId, next));
+      setMessage({ kind: 'ok', text: next.show ? 'Saved. Your gift can show on the screen.' : 'Saved. Your gift is off the screen.' });
+    } catch (err) {
+      setGift(before);
+      setMessage({ kind: 'error', text: errorText(err, 'Could not save that. Please try again.') });
+    }
+    setBusy(false);
+  };
+
   const copyNumber = async () => {
     if (!gift.bank) return;
     await navigator.clipboard.writeText(gift.bank.account_number);
@@ -141,6 +156,18 @@ export default function MyGiftPage() {
           </div>
           {gift.message && <p className="mt-4 whitespace-pre-line rounded-2xl bg-surface-container p-4 text-sm">“{gift.message}”</p>}
         </section>
+
+        {(gift.wall.available || gift.wall.show) && (
+          <section className="mt-5 rounded-3xl border border-white/50 bg-white/80 p-5 shadow-sm sm:p-6" aria-labelledby="gift-screen">
+            <h2 id="gift-screen" className="font-headline text-xl">On the screen</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">
+              {gift.status === 'received'
+                ? 'You can change this at any time.'
+                : `If you say yes, it shows once ${hostName} have received your gift.`}
+            </p>
+            <WallChoice value={gift.wall} onChange={chooseWall} disabled={busy} />
+          </section>
+        )}
 
         {gift.status === 'pending' && (
           <>
@@ -199,7 +226,7 @@ export default function MyGiftPage() {
           </p>
         )}
 
-        <p className="mt-6 text-center text-xs text-on-surface-variant">Keep this page&apos;s link to check your gift later. Only you and {hostName} can see it.</p>
+        <p className="mt-6 text-center text-xs text-on-surface-variant">Keep this page&apos;s link to check your gift later. Only you and {hostName} can see this page.</p>
         {(gift.giver_phone || gift.giver_email || gift.message) && (
           <RemoveMyDetails
             what="phone number, email and message"
@@ -210,9 +237,7 @@ export default function MyGiftPage() {
             }}
           />
         )}
-        <p className="mt-10 text-center text-xs text-on-surface-variant">
-          Made with <Link href="/" className="font-semibold text-on-surface">bidden</Link>
-        </p>
+        <MadeWithBidden target={gift.gift_page.target} />
       </div>
     </main>
     </GuestShell>

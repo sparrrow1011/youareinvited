@@ -64,6 +64,20 @@ export interface GrowthPoint {
   new_events: number;
 }
 
+export interface SignupSources {
+  days: number;
+  new_hosts: number;
+  from_guest_pages: number;
+  from_referrals: number;
+  share_percent: number;
+  places: {
+    place: string;
+    label: string;
+    signups: number;
+    wordings: { wording: string; shown: number; tapped: number; signups: number; signup_rate: number }[];
+  }[];
+}
+
 export interface AdminUser {
   id: number;
   email: string;
@@ -88,6 +102,7 @@ export interface UserEvent {
 export const statsApi = {
   getStats: () => api.get<PlatformStats>('/superadmin/stats/').then((r) => r.data),
   getGrowth: () => api.get<GrowthPoint[]>('/superadmin/growth/').then((r) => r.data),
+  getSignupSources: () => api.get<SignupSources>('/superadmin/signup-sources/').then((r) => r.data),
 };
 
 export const usersApi = {

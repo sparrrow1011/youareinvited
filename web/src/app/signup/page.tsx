@@ -7,6 +7,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { authService } from '@/lib/api';
 import { nextPathFromLocation, withNext } from '@/lib/nextPath';
+import { withSignupSource } from '@/lib/signupSource';
 import { Arrow, Lines } from '@/components/bidden/Editorial';
 import Wordmark from '@/components/bidden/Wordmark';
 import InviteMorph from '@/components/bidden/InviteMorph';
@@ -55,7 +56,7 @@ export default function SignupPage() {
 
   // Keep ?next= (e.g. a team invite link) when switching to sign in.
   useEffect(() => {
-    setSignInHref(withNext('/login', nextPathFromLocation()));
+    setSignInHref(withSignupSource(withNext('/login', nextPathFromLocation())));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

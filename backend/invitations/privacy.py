@@ -48,8 +48,10 @@ def record_guest_consent(event, user):
 
 
 def erase_gifts(gifts) -> None:
-    """The name and amount stay, as the host's record of the money."""
-    gifts.update(giver_phone='', giver_email='', message='', updated_at=timezone.now())
+    """The name and amount stay, as the host's record of the money. The gift comes off the gift wall."""
+    gifts.update(
+        giver_phone='', giver_email='', message='', wall_consent_at=None, wall_show_amount=False, updated_at=timezone.now(),
+    )
 
 
 def erase_orders(orders) -> None:

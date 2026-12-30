@@ -12,19 +12,23 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { statsApi, PlatformStats, GrowthPoint } from '@/lib/api';
+import { statsApi, PlatformStats, GrowthPoint, SignupSources as Sources } from '@/lib/api';
 import KpiCard from '@/components/KpiCard';
+import SignupSources from '@/components/SignupSources';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [growth, setGrowth] = useState<GrowthPoint[]>([]);
+  const [sources, setSources] = useState<Sources | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(() => {
     setLoading(true);
     setError('');
+    // On its own, so the rest of the page still shows if this one fails.
+    statsApi.getSignupSources().then(setSources).catch(() => setSources(null));
     Promise.all([statsApi.getStats(), statsApi.getGrowth()])
       .then(([s, g]) => {
         setStats(s);
@@ -131,6 +135,8 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {sources && <SignupSources data={sources} />}
     </div>
   );
 }

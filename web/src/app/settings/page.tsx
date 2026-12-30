@@ -10,6 +10,7 @@ import {
   resolveMediaUrl,
 } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
+import ReferralCard from '@/components/ReferralCard';
 import PurchaseHistory from '@/components/PurchaseHistory';
 import AppTopBar from '@/components/bidden/AppTopBar';
 import '@/components/bidden/home.css';
@@ -605,6 +606,9 @@ export default function SettingsPage() {
                 <PurchaseHistory />
               </div>
             </section>
+
+            {/* ── Bring another host ── */}
+            <ReferralCard className="ba-card ba-st-sec" />
 
             {/* ── Security ── */}
             <section id="security" className="ba-card ba-st-sec" aria-labelledby="st-security-title">
