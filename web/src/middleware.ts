@@ -12,7 +12,8 @@ const HOME_PAGE_ROUTE = '/home-page';
 // /c/ is a celebration guest's own page (all their events in one link).
 // /a/ is an aso-ebi order page anyone with the link can use; /o/ is a buyer's own order.
 // /g/ is a gift page anyone with the link can give on; /gift/ is a giver's own gift.
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
+// /wall/ is the gift wall for a screen at the venue (secret link).
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
@@ -20,7 +21,9 @@ const PUBLIC_API_PATTERNS = [
   /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
   /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
   /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
-  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
+  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|wall\/|pay\/|verify\/)?$/,
+  /^\/api\/gift-wall\/[^/]+\/$/,
+  /^\/api\/signup-prompts\/$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {

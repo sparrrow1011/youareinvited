@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getToken, getRefreshToken, setTokens, clearToken, type SessionTokens } from './auth';
 import { isExpiredJwt } from './jwt';
 import type { GuestRef } from './guestRef';
-import { signupSourceFromLocation } from './signupSource';
+import { signupOrigin } from './signupSource';
 
 // Local runs must never fall back to production: in `next dev` (and in a
 // browser on localhost) the default is the local Django server. Set
@@ -112,7 +112,7 @@ const isAuthFreePath = (url?: string): boolean => {
 
 // Guest pages work without an account. Someone who once signed in on this
 // browser and whose session has expired should still see them, not the login.
-const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/'];
+const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
 
 const onGuestPage = (): boolean =>
   typeof window !== 'undefined' && GUEST_PAGE_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix));
@@ -264,9 +264,8 @@ export interface AccountSettingsUpdate {
 
 export const authService = {
   register: async (email: string, password: string): Promise<void> => {
-    // Tells us when a host signed up from a guest page (see signupSource.ts).
-    const source = signupSourceFromLocation();
-    const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...source });
+    // Tells us when a host came from a guest page or another host's link (see signupSource.ts).
+    const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...signupOrigin() });
     setTokens(response.data);
   },
 
@@ -333,13 +332,19 @@ export const authService = {
   },
 
   google: async (idToken: string): Promise<void> => {
-    const response = await api.post<AuthTokens>('/auth/google/', { id_token: idToken });
+    // Google also creates accounts, so say where a new host came from.
+    const response = await api.post<AuthTokens>('/auth/google/', { id_token: idToken, ...signupOrigin() });
     setTokens(response.data);
   },
 
   resendVerification: async (): Promise<void> => {
     await api.post('/auth/resend-verification/');
   },
+};
+
+/** Adds one to today's totals for a "host your own" prompt. Never blocks the page. */
+export const countSignupPrompt = (place: string, wording: string, action: 'shown' | 'tapped'): void => {
+  api.post('/signup-prompts/', { place, wording, action }).catch(() => undefined);
 };
 
 // Event types
@@ -658,6 +663,8 @@ export interface Invitation {
   brand_name: string;
   brand_logo_url: string | null;
   show_event_branding: boolean;
+  /** Whose brand it is: the host's own, or their planner's. */
+  brand_by?: 'host' | 'planner' | '';
   event_features: Record<string, boolean>;
 }
 
@@ -1080,6 +1087,8 @@ export interface PlanTier {
   gallery: boolean;
   /** Present when plans are fetched for an event: what upgrading would cost. 0 = already included. */
   upgrade_price_kobo?: number;
+  /** Referral credit that comes off that price at checkout. */
+  credit_kobo?: number;
 }
 
 export interface PlansResponse {
@@ -1098,7 +1107,9 @@ export interface PaymentRecord {
   tier: string | null;
   /** What was bought: the event tier's name or the planner plan's. */
   tier_name: string;
+  /** What was charged, after any credit. */
   amount_kobo: number;
+  credit_kobo: number;
   refunded_kobo: number;
   currency: string;
   status: 'pending' | 'success' | 'failed';
@@ -1649,9 +1660,20 @@ export interface GiftPage {
   target: AsoEbiTarget;
   is_owner: boolean;
   summary: GiftSummary;
+  wall: GiftWallSettings;
   created_at: string;
   items?: WishlistItem[];
   online?: AsoEbi['online'];
+}
+
+/** The live gift wall, as its hosts see it. */
+export interface GiftWallSettings {
+  available: boolean;
+  on: boolean;
+  review: boolean;
+  key: string;
+  showing: number;
+  waiting: number;
 }
 
 export type GiftPageSettings = Partial<Pick<GiftPage,
@@ -1675,7 +1697,26 @@ export interface Gift {
   received_at: string | null;
   thanked_at: string | null;
   added_by_host: boolean;
+  wall: { agreed: boolean; show_amount: boolean; state: '' | 'shown' | 'hidden' };
   created_at: string;
+}
+
+/** One gift on the screen at the venue. The id is the wall's own, not the gift's. */
+export interface WallGift {
+  id: string;
+  name: string;
+  message: string;
+  amount_kobo: number | null;
+  item: string | null;
+  received_at: string;
+}
+
+export interface GiftWall {
+  gift_page: string;
+  is_open: boolean;
+  target: AsoEbiTarget;
+  count: number;
+  gifts: WallGift[];
 }
 
 export interface GiftInput {
@@ -1697,11 +1738,13 @@ export interface PublicGiftPage {
   host_name: string;
   items: WishlistItem[];
   can_pay_online: boolean;
+  wall_on: boolean;
   fee_percent: number;
   fee_flat_kobo: number;
 }
 
-export interface PublicGift extends Omit<Gift, 'added_by_host' | 'thanked_at'> {
+export interface PublicGift extends Omit<Gift, 'added_by_host' | 'thanked_at' | 'wall'> {
+  wall: { available: boolean; show: boolean; show_amount: boolean };
   gift_page: { id: string; title: string; target: AsoEbiTarget; host_name: string };
   can_pay_online: boolean;
   online_total_kobo: number;
@@ -1735,7 +1778,7 @@ export const giftService = {
   updateGift: async (
     id: string,
     giftId: string,
-    data: { status?: GiftStatus; payment_method?: 'transfer' | 'cash'; thanked?: boolean },
+    data: { status?: GiftStatus; payment_method?: 'transfer' | 'cash'; thanked?: boolean; wall_state?: 'shown' | 'hidden' },
   ): Promise<Gift> => (await api.patch(`/gift-pages/${id}/gifts/${giftId}/`, data)).data,
   exportGifts: async (id: string): Promise<Blob> =>
     (await api.get(`/gift-pages/${id}/gifts/export/`, { responseType: 'blob' })).data,
@@ -1743,10 +1786,15 @@ export const giftService = {
   publicGet: async (id: string): Promise<PublicGiftPage> => (await api.get(`/gift-shop/${id}/`)).data,
   give: async (
     id: string,
-    data: GiftInput & { consent: boolean; pay_online: boolean } & GuestRef,
+    data: GiftInput & { consent: boolean; pay_online: boolean; wall?: boolean; wall_amount?: boolean } & GuestRef,
   ): Promise<PublicGift> => (await api.post(`/gift-shop/${id}/gifts/`, data)).data,
   myGift: async (giftId: string): Promise<PublicGift> => (await api.get(`/gifts/${giftId}/`)).data,
   transferSent: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/transfer-sent/`)).data,
+  wall: async (key: string): Promise<GiftWall> => (await api.get(`/gift-wall/${key}/`)).data,
+  updateWall: async (id: string, data: { on?: boolean; review?: boolean; new_link?: boolean }): Promise<GiftPage> =>
+    (await api.patch(`/gift-pages/${id}/wall/`, data)).data,
+  wallChoice: async (giftId: string, data: { show: boolean; show_amount: boolean }): Promise<PublicGift> =>
+    (await api.post(`/gifts/${giftId}/wall/`, data)).data,
   removeMyDetails: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/remove-my-details/`)).data,
   pay: async (giftId: string, email: string): Promise<{ authorization_url: string }> =>
     (await api.post(`/gifts/${giftId}/pay/`, { email })).data,
@@ -1796,9 +1844,13 @@ export interface PlannerPlan {
   days: number;
   price_kobo: number;
   event_limit: number;
+  /** Referral credit that comes off the price at checkout. */
+  credit_kobo?: number;
 }
 
 export interface PlannerPass {
+  /** They have a brand name or logo to show on client events. */
+  has_brand: boolean;
   active: boolean;
   plan: PlannerPlan | null;
   until: string | null;
@@ -1821,6 +1873,8 @@ export interface PlannerBoardEvent {
   can_cover: boolean;
   client: { id: string; name: string } | null;
   covered: boolean;
+  /** Guests see the planner's brand on this event. */
+  show_brand: boolean;
   plan: { source: EventPlan['source']; tier_name: string; is_paid: boolean };
   guests: number;
   sent: number;
@@ -1852,6 +1906,26 @@ export interface PlannerClient {
 
 export type PlannerClientInput = Pick<PlannerClient, 'name' | 'phone' | 'email' | 'notes'>;
 
+/** Hosts bring hosts: this host's link and the credit it earned. */
+export interface ReferralSummary {
+  on: boolean;
+  code: string;
+  link: string;
+  percent: number;
+  max_kobo: number;
+  balance_kobo: number;
+  /** Set aside for checkouts started but not paid yet. */
+  held_kobo: number;
+  earned_kobo: number;
+  joined: number;
+  paid: number;
+  recent: { amount_kobo: number; at: string }[];
+}
+
+export const referralService = {
+  get: async (): Promise<ReferralSummary> => (await api.get('/referrals/')).data,
+};
+
 export const plannerService = {
   getPass: async (): Promise<PlannerPass> => (await api.get('/planner/')).data,
   /** Starts a Paystack checkout for a pass; send the browser to `authorization_url`. */
@@ -1862,7 +1936,7 @@ export const plannerService = {
   getBoard: async (): Promise<PlannerBoard> => (await api.get('/planner/events/')).data,
   updateEvent: async (
     eventId: string,
-    data: { client?: string | null; covered?: boolean },
+    data: { client?: string | null; covered?: boolean; show_brand?: boolean },
   ): Promise<PlannerBoardEvent> => (await api.patch(`/planner/events/${eventId}/`, data)).data,
   listClients: async (): Promise<PlannerClient[]> => (await api.get('/planner/clients/')).data,
   createClient: async (data: PlannerClientInput): Promise<PlannerClient> =>

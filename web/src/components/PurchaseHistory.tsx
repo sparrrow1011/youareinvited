@@ -62,6 +62,9 @@ export default function PurchaseHistory() {
             <div className="flex items-center gap-3">
               <span className="text-sm font-semibold text-on-surface">
                 {formatNaira(payment.amount_kobo)}
+                {payment.credit_kobo > 0 && (
+                  <span className="block text-xs font-normal text-on-surface-variant">after {formatNaira(payment.credit_kobo)} credit</span>
+                )}
                 {payment.refunded_kobo > 0 && (
                   <span className="ml-2 text-xs font-medium text-on-surface-variant">
                     {formatNaira(payment.refunded_kobo)} refunded
