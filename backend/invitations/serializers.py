@@ -4,26 +4,7 @@ from rest_framework import serializers
 from .models import Invitation, EventScheduleItem, EventGiftLink
 from .models import MAX_PARTY_SIZE
 from . import guest_refs
-
-
-def _public_brand_payload(profile):
-    if not profile or not profile.uses_event_branding():
-        return {
-            'show_event_branding': False,
-            'brand_name': '',
-            'brand_logo_url': None,
-        }
-
-    try:
-        brand_logo_url = profile.brand_logo.url if profile.brand_logo else None
-    except ValueError:
-        brand_logo_url = None
-
-    return {
-        'show_event_branding': True,
-        'brand_name': profile.brand_name,
-        'brand_logo_url': brand_logo_url,
-    }
+from .branding import brand_payload
 
 
 def _validate_phone(value):
@@ -71,6 +52,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     brand_name = serializers.SerializerMethodField()
     brand_logo_url = serializers.SerializerMethodField()
     show_event_branding = serializers.SerializerMethodField()
+    brand_by = serializers.SerializerMethodField()
     wallet = serializers.SerializerMethodField()
 
     class Meta:
@@ -135,6 +117,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'brand_name',
             'brand_logo_url',
             'show_event_branding',
+            'brand_by',
             'details_removed_at',
             'wallet',
         ]
@@ -191,20 +174,30 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_invitation_url(self, obj):
         return obj.get_invitation_url()
 
+    def _brand(self, obj):
+        # Looked up once per event, so long guest lists don't repeat it for every row.
+        cache = self.context.setdefault('brands', {})
+        if obj.event_id not in cache:
+            cache[obj.event_id] = brand_payload(obj.event if obj.event_id else None)
+        return cache[obj.event_id]
+
     def get_whatsapp_share_url(self, obj):
         import urllib.parse
         invitation_url = obj.get_invitation_url()
         template = obj.event.whatsapp_message_template if obj.event_id else ''
-        profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
-        brand_payload = _public_brand_payload(profile)
+        brand = self._brand(obj)
         if template.strip():
             from .invite_message import render
 
-            message = render(template, obj, brand_name=brand_payload['brand_name'])
+            inviter = brand['brand_name']
+            if brand['brand_by'] == 'planner':  # the hosts invite, not their planner
+                from .members import public_host_name
+                inviter = public_host_name(obj.event.owner)
+            message = render(template, obj, brand_name=inviter)
         else:
             greeting = (
-                f"{brand_payload['brand_name']} invited you! 🎉"
-                if brand_payload['show_event_branding'] and brand_payload['brand_name']
+                f"{brand['brand_name']} invited you! 🎉"
+                if brand['brand_by'] == 'host' and brand['brand_name']
                 else "You're invited! 🎉"
             )
             message = (
@@ -223,16 +216,16 @@ class InvitationSerializer(serializers.ModelSerializer):
             return f"https://wa.me/?text={encoded_message}"
 
     def get_brand_name(self, obj):
-        profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
-        return _public_brand_payload(profile)['brand_name']
+        return self._brand(obj)['brand_name']
 
     def get_brand_logo_url(self, obj):
-        profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
-        return _public_brand_payload(profile)['brand_logo_url']
+        return self._brand(obj)['brand_logo_url']
 
     def get_show_event_branding(self, obj):
-        profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
-        return _public_brand_payload(profile)['show_event_branding']
+        return self._brand(obj)['show_event_branding']
+
+    def get_brand_by(self, obj):
+        return self._brand(obj)['brand_by']
 
     def get_wallet(self, obj):
         """Which wallet buttons the guest page can show."""

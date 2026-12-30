@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift, PlannerPlan, PlannerClient, PlannerEvent, Refund
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift, PlannerPlan, PlannerClient, PlannerEvent, Refund, ReferralCredit
 
 
 @admin.register(Invitation)
@@ -73,8 +73,8 @@ class InvitationAdmin(admin.ModelAdmin):
 class UserProfileAdmin(admin.ModelAdmin):
     list_display = ['user', 'brand_name', 'plan', 'planner_until', 'watermark_override', 'signup_source', 'created_at']
     list_editable = ['plan', 'watermark_override']
-    list_filter = ['plan', 'signup_source']
-    raw_id_fields = ['signup_event']
+    list_filter = ['plan', 'signup_source', 'signup_wording']
+    raw_id_fields = ['signup_event', 'referred_by']
     search_fields = ['user__email', 'brand_name']
 
 
@@ -130,7 +130,7 @@ class PlanTierAdmin(admin.ModelAdmin):
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     """Read-only record of Paystack checkouts. Changes happen only through Paystack."""
-    list_display = ['reference', 'user', 'kind', 'event_name', 'tier', 'planner_plan', 'amount_naira', 'status', 'channel', 'paid_at', 'created_at']
+    list_display = ['reference', 'user', 'kind', 'event_name', 'tier', 'planner_plan', 'amount_naira', 'credit_kobo', 'status', 'channel', 'paid_at', 'created_at']
     list_filter = ['status', 'kind', 'tier', 'planner_plan', 'channel', 'created_at']
     search_fields = ['reference', 'user__email', 'event_name', 'paystack_transaction_id']
     date_hierarchy = 'created_at'
@@ -146,6 +146,22 @@ class PaymentAdmin(admin.ModelAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReferralCredit)
+class ReferralCreditAdmin(admin.ModelAdmin):
+    """Credit earned and used. To cancel an entry, set void_at."""
+    list_display = ['user', 'kind', 'amount_naira', 'friend', 'payment', 'void_at', 'created_at']
+    list_filter = ['kind', 'void_at', 'created_at']
+    search_fields = ['user__email', 'friend__email', 'payment__reference']
+    readonly_fields = ['user', 'kind', 'amount_kobo', 'friend', 'payment', 'created_at']
+
+    @admin.display(description='Amount (₦)', ordering='amount_kobo')
+    def amount_naira(self, obj):
+        return f"{obj.amount_kobo / 100:,.0f}"
+
+    def has_add_permission(self, request):
         return False
 
 

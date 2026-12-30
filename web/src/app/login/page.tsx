@@ -1,12 +1,13 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { GoogleLogin } from '@react-oauth/google';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { authService } from '@/lib/api';
+import { withSignupSource } from '@/lib/signupSource';
 import { Arrow, Lines } from '@/components/bidden/Editorial';
 import Wordmark from '@/components/bidden/Wordmark';
 import InviteMorph from '@/components/bidden/InviteMorph';
@@ -76,6 +77,10 @@ function LoginForm() {
         : ''
   );
   const [loading, setLoading] = useState(false);
+  const plainSignUp = next === DEFAULT_NEXT_PATH ? '/signup' : `/signup?next=${encodeURIComponent(next)}`;
+  const [signUpHref, setSignUpHref] = useState(plainSignUp);
+
+  useEffect(() => { setSignUpHref(withSignupSource(plainSignUp)); }, [plainSignUp]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,7 +215,7 @@ function LoginForm() {
 
       <div className="au-alt">
         <span>New to bidden?</span>
-        <Link href={next === DEFAULT_NEXT_PATH ? '/signup' : `/signup?next=${encodeURIComponent(next)}`} className="fx-link">
+        <Link href={signUpHref} className="fx-link">
           Create an account
           <Arrow />
         </Link>

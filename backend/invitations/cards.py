@@ -410,10 +410,8 @@ def _qr(invitation, size: int) -> Image.Image | None:
 
 
 def _brand(invitation):
-    profile = getattr(getattr(invitation.event, 'owner', None), 'profile', None)
-    if profile and profile.uses_event_branding():
-        return profile
-    return None
+    from .branding import brand_profile
+    return brand_profile(invitation.event)
 
 
 def render_card(invitation, *, show_watermark: bool) -> Image.Image:

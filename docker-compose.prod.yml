@@ -45,6 +45,8 @@ services:
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
       PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
+      REFERRAL_CREDIT_PERCENT: ${REFERRAL_CREDIT_PERCENT:-20}
+      REFERRAL_CREDIT_MAX_KOBO: ${REFERRAL_CREDIT_MAX_KOBO:-500000}
       TERMII_API_KEY: ${TERMII_API_KEY:-}
       TERMII_BASE_URL: ${TERMII_BASE_URL:-}
       TERMII_SENDER_ID: ${TERMII_SENDER_ID:-}
@@ -82,9 +84,10 @@ services:
       - static_files:/app/staticfiles
       - media_files:/app/media
       - private_files:/app/private_media
+    # 2 workers: the droplet has 1 vCPU and 1 GB RAM, and 4 pushed it into swap.
     command: >
       sh -c "python manage.py collectstatic --noinput &&
-             gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4 --timeout 60"
+             gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 2 --timeout 60"
     restart: unless-stopped
 
   # Runs background jobs (invite images, bulk WhatsApp sends).
@@ -123,8 +126,41 @@ services:
     command: sh -c "while true; do python manage.py send_due_reminders; python manage.py flushexpiredtokens; sleep 300; done"
     restart: unless-stopped
 
+  # Saves the database once a day and keeps two weeks (docs/BACKUPS.md). The files
+  # are in a plain folder on the server, so removing Docker volumes can't delete them.
+  # Once BACKUP_S3_* is set, each day's backup is copied to S3 too.
+  # "unhealthy" in `docker compose ps` means the backup, or its S3 copy, is over 26 hours old.
+  backup:
+    build: ./backup
+    container_name: youareinvited-backup
+    environment:
+      PGHOST: postgres
+      PGUSER: youareinvited
+      PGDATABASE: youareinvited
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backup:/scripts:ro
+      - /var/backups/youareinvited:/backups
+    command: sh /scripts/backup.sh loop
+    init: true
+    stop_signal: SIGTERM  # the image asks for SIGINT, which this script would ignore
+    healthcheck:
+      test: ["CMD", "sh", "/scripts/backup.sh", "check"]
+      interval: 5m
+      timeout: 5s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
   # Frontend runs on Vercel — not deployed to this Droplet.
-  # Only postgres, backend, worker and scheduler run here.
+  # Only postgres, backend, worker, scheduler and backup run here.
 
 volumes:
   postgres_data:

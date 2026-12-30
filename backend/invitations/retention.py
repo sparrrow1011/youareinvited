@@ -66,8 +66,8 @@ def erase_old_guest_details(months: int | None = None, dry_run: bool = False) ->
         'gifts': (
             Gift.objects.filter(
                 Q(gift_page__event__in=events) | Q(gift_page__celebration__in=celebrations)
-            ).filter(~Q(giver_phone='') | ~Q(giver_email='')),
-            {'giver_phone': '', 'giver_email': ''},
+            ).filter(~Q(giver_phone='') | ~Q(giver_email='') | Q(wall_consent_at__isnull=False)),
+            {'giver_phone': '', 'giver_email': '', 'wall_consent_at': None, 'wall_show_amount': False},
         ),
         'orders': (
             AsoEbiOrder.objects.filter(
