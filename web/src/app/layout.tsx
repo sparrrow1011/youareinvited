@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
-import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { DialogProvider } from '@/components/DialogProvider';
 import {
   defaultDescription,
@@ -107,10 +106,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Shared bidden nav, menu and footer styles; the static homepage links the same file. */}
         <link rel="stylesheet" href="/bidden/shell.css" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,300,0,0"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -124,11 +119,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${notoSerif.variable} ${manrope.variable} ${newsreader.variable} ${josefin.variable} font-body bg-lp-background text-on-lp-background`}>
         <PageTransitions />
-        <GoogleAuthProvider>
-          <DialogProvider>
-            {children}
-          </DialogProvider>
-        </GoogleAuthProvider>
+        <DialogProvider>
+          {children}
+        </DialogProvider>
       </body>
     </html>
   );

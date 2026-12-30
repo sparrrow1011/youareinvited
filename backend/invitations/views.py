@@ -45,6 +45,7 @@ from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
 from . import wallet
+from .stored_files import delete_when_committed, event_files
 from .plans import check_guest_limit, cover_hint, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -1117,7 +1118,11 @@ class EventViewSet(viewsets.ModelViewSet):
                 'detail': 'This event has gifts, so it can\'t be deleted. Close the gift page instead.',
                 'code': 'has_gifts',
             }, status=status.HTTP_409_CONFLICT)
-        return super().destroy(request, *args, **kwargs)
+        files = event_files([event.pk])
+        with transaction.atomic():
+            response = super().destroy(request, *args, **kwargs)
+            delete_when_committed(files)
+        return response
 
     @action(detail=True, methods=['get'], permission_classes=[], authentication_classes=[])
     def public_info(self, request, pk=None):

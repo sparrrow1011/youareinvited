@@ -278,6 +278,11 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@youare-invited.com')
 
+# Erase guests' phone numbers, meals, allergies and notes this many months after
+# their event. 0 = never. Erasing can't be undone: check the effect first with
+# `python manage.py erase_old_guest_details --months 6 --dry-run`.
+GUEST_DATA_RETENTION_MONTHS = config('GUEST_DATA_RETENTION_MONTHS', default=0, cast=int)
+
 # Google OAuth
 GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
 

@@ -20,7 +20,7 @@ type LegalPageShellProps = {
 const LEGAL_LINKS = [
   { href: '/privacy', label: 'Privacy policy' },
   { href: '/terms', label: 'Terms of service' },
-  { href: '/cookies', label: 'Cookie settings' },
+  { href: '/cookies', label: 'Cookies' },
 ];
 
 const slug = (s: string) =>

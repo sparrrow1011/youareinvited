@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleLogin } from '@react-oauth/google';
+import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { authService } from '@/lib/api';
 import { nextPathFromLocation, withNext } from '@/lib/nextPath';
 import { Arrow, Lines } from '@/components/bidden/Editorial';
@@ -209,14 +210,16 @@ export default function SignupPage() {
           <p className="au-or">or</p>
 
           <div className="au-google">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => setError('Google sign-up failed. Please try again.')}
-              shape="pill"
-              theme="outline"
-              size="large"
-              text="signup_with"
-            />
+            <GoogleAuthProvider>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError('Google sign-up failed. Please try again.')}
+                shape="pill"
+                theme="outline"
+                size="large"
+                text="signup_with"
+              />
+            </GoogleAuthProvider>
           </div>
 
           <p style={{ marginTop: 16, fontSize: 12, lineHeight: 1.5, textAlign: 'center', opacity: 0.75 }}>

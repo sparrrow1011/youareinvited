@@ -2,6 +2,8 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
+from .accounts import has_password
+
 
 class AccountSettingsUpdateSerializer(serializers.Serializer):
     display_name = serializers.CharField(required=False, max_length=150, allow_blank=False)
@@ -108,10 +110,17 @@ class AccountSettingsUpdateSerializer(serializers.Serializer):
 
 
 class AccountDeletionSerializer(serializers.Serializer):
-    password = serializers.CharField(trim_whitespace=False)
+    """Hosts confirm with their password, or with their email if they have no
+    password (they sign in with Google)."""
 
-    def validate_password(self, value):
+    password = serializers.CharField(required=False, allow_blank=True, default='', trim_whitespace=False)
+    email = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def validate(self, attrs):
         user = self.context['user']
-        if not user.check_password(value):
-            raise serializers.ValidationError('Password is incorrect.')
-        return value
+        if has_password(user):
+            if not user.check_password(attrs['password']):
+                raise serializers.ValidationError({'password': 'Password is incorrect.'})
+        elif attrs['email'].strip().lower() != user.email.lower():
+            raise serializers.ValidationError({'email': 'Enter the email address you sign in with.'})
+        return attrs

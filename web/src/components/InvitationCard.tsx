@@ -130,7 +130,7 @@ export default function InvitationCard({ id, embedded = false }: InvitationCardP
     ['RSVP status', rsvpStatus],
     ['People attending', invitation.rsvp_guest_count ? String(invitation.rsvp_guest_count) : ''],
     ['Meal preference', invitation.meal_preference],
-    ['Allergies / note', invitation.allergies],
+    ['Allergies', invitation.allergies],
     ['Needs parking info', invitation.needs_parking ? 'Yes' : 'No'],
     ['Needs hotel info', invitation.needs_hotel_info ? 'Yes' : 'No'],
     ['Guest note', invitation.rsvp_note],

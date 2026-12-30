@@ -115,7 +115,7 @@
 .gp-form input[type=text], .gp-form textarea { width: 100%; padding: 12px 14px; border-radius: calc(var(--t-radius) * .5); border: 0; box-shadow: inset 0 0 0 1px var(--t-line); background: var(--t-bg); color: var(--t-ink); font: 400 15px/1.4 var(--t-label); letter-spacing: 0; text-transform: none; }
 .gp-form textarea { min-height: 84px; resize: vertical; }
 .gp-check { display: flex !important; align-items: center; gap: 10px !important; letter-spacing: 0 !important; text-transform: none !important; font-size: 14px !important; font-weight: 400 !important; color: var(--t-muted) !important; }
-.gp-check input { width: 18px; height: 18px; accent-color: var(--t-accent); }
+.gp-check input { flex: none; width: 18px; height: 18px; accent-color: var(--t-accent); }
 .gp-save { height: 46px; border-radius: var(--t-btn-radius); background: var(--t-btn) !important; color: var(--t-on-btn) !important; font-size: 11px !important; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 
 /* ═════ entry pass ═════ */

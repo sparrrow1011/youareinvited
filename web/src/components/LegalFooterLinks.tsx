@@ -3,7 +3,7 @@ import Link from 'next/link';
 const LEGAL_LINKS = [
   { href: '/privacy', label: 'Privacy Policy' },
   { href: '/terms', label: 'Terms of Service' },
-  { href: '/cookies', label: 'Cookie Settings' },
+  { href: '/cookies', label: 'Cookies' },
 ];
 
 type LegalFooterLinksProps = {

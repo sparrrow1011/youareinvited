@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getToken, getRefreshToken, setTokens, clearToken, type SessionTokens } from './auth';
 import { isExpiredJwt } from './jwt';
-import { readSignupSource, clearSignupSource } from './signupSource';
+import { signupSourceFromLocation } from './signupSource';
 
 // Local runs must never fall back to production: in `next dev` (and in a
 // browser on localhost) the default is the local Django server. Set
@@ -237,6 +237,8 @@ export interface AuthUser {
 }
 
 export interface AccountSettings extends AuthUser {
+  /** False for hosts who only sign in with Google. */
+  has_password: boolean;
   watermark_override: boolean;
   default_whatsapp_message_template: string;
   total_events: number;
@@ -262,10 +264,9 @@ export interface AccountSettingsUpdate {
 export const authService = {
   register: async (email: string, password: string): Promise<void> => {
     // Tells us when a host signed up from a guest page (see signupSource.ts).
-    const source = readSignupSource();
+    const source = signupSourceFromLocation();
     const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...source });
     setTokens(response.data);
-    clearSignupSource();
   },
 
   login: async (email: string, password: string): Promise<void> => {
@@ -323,9 +324,10 @@ export const authService = {
     return response.data;
   },
 
-  deleteAccount: async (password: string): Promise<void> => {
+  /** Confirm with the password, or with the email for hosts who only sign in with Google. */
+  deleteAccount: async (confirmation: { password: string } | { email: string }): Promise<void> => {
     await api.delete('/auth/delete/', {
-      data: { password },
+      data: confirmation,
     });
   },
 
@@ -630,6 +632,8 @@ export interface Invitation {
   arrived_count: number;
   meal_preference: string;
   allergies: string;
+  /** When the guest agreed to share their allergies with the host. */
+  allergies_consent_at: string | null;
   needs_parking: boolean;
   needs_hotel_info: boolean;
   rsvp_note: string;
@@ -871,6 +875,8 @@ export const invitationService = {
       guest_count?: number;
       meal_preference?: string;
       allergies?: string;
+      /** Required when allergies is filled in: they are health data. */
+      allergies_consent?: boolean;
       needs_parking?: boolean;
       needs_hotel_info?: boolean;
       note?: string;
