@@ -1,0 +1,95 @@
+name: Tests
+
+# Runs on every pull request to main, and from deploy.yml before each deploy.
+on:
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+# A newer push to the same pull request replaces the older run.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Same Postgres as the live server, so migrations and queries are tested on it.
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: youareinvited
+          POSTGRES_USER: youareinvited
+          POSTGRES_PASSWORD: youareinvited
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U youareinvited"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://youareinvited:youareinvited@localhost:5432/youareinvited
+      SECRET_KEY: ci-only-not-a-secret-just-long-enough-for-jwt
+      DEBUG: "False"
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11" # matches backend/Dockerfile
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Check no migration is missing
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python -m pytest -q
+
+  web:
+    name: Web type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+  admin:
+    name: Admin type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
