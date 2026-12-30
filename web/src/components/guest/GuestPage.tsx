@@ -522,6 +522,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           look={look}
           eventName={pageName}
           guestName={invitation.name}
+          detail={themeText(dressData.age)}
           onLeave={() => { setSettling(true); setHeld(false); }}
           onDone={() => setRevealing(false)}
         />

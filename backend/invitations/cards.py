@@ -64,6 +64,10 @@ STYLES: dict[str, Style] = {
         bg='#FBFAF5', ink='#2B3A2F', accent='#6E8B6A', muted='#66705F', line='#9DB394',
         kicker='Together with their families', guest_label='Reserved for', motif='arch',
     ),
+    'jubilee': Style(
+        bg='#0F2A22', ink='#F7F1E3', accent='#C9A55A', muted='#BFC8BE', line='#C9A55A',
+        kicker='You are invited to celebrate', guest_label='An honoured guest', motif='gilded',
+    ),
     'introduction': Style(
         bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
         kicker='An introduction', guest_label='You are welcome', motif='calabash',
@@ -111,6 +115,10 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
     'whitewedding': {
         'blue': {'bg': '#FAFBFC', 'ink': '#23303B', 'accent': '#5F7E99', 'muted': '#5E6A75', 'line': '#A7BCCB'},
         'blush': {'bg': '#FCF8F6', 'ink': '#3A2A27', 'accent': '#B07B70', 'muted': '#7A6460', 'line': '#D9B8A8'},
+    },
+    'jubilee': {
+        'purple': {'bg': '#2A1636', 'muted': '#CFC2D6'},
+        'burgundy': {'bg': '#3A0F18', 'muted': '#D9C2C2'},
     },
     'introduction': {
         'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
@@ -325,6 +333,13 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
             draw.line([w - inset, inset + radius, w - inset, h - inset], fill=colour, width=width)
             draw.line([inset, h - inset, w - inset, h - inset], fill=colour, width=width)
         return 300, h - 150
+    if motif == 'gilded':
+        # A double gold frame with a diamond at each corner.
+        draw.rectangle([50, 50, w - 50, h - 50], outline=style.line, width=3)
+        draw.rectangle([72, 72, w - 72, h - 72], outline=style.line, width=1)
+        for cx, cy in ((50, 50), (w - 50, 50), (50, h - 50), (w - 50, h - 50)):
+            draw.polygon([(cx, cy - 18), (cx + 18, cy), (cx, cy + 18), (cx - 18, cy)], fill=style.accent)
+        return 150, h - 140
     if motif == 'calabash':
         # Carved calabash bands top and bottom, with a row of kola nuts.
         band = 64
@@ -437,6 +452,17 @@ def render_card(invitation, *, show_watermark: bool) -> Image.Image:
 QR_SIZE = 470
 
 
+def _jubilee_line(theme_data: dict) -> str:
+    """'70' and 'Birthday' → '70th Birthday'. Matches the web theme's ordinal."""
+    digits = ''.join(ch for ch in str(theme_data.get('age') or '') if ch.isdigit())
+    milestone = str(theme_data.get('milestone') or '').strip() or 'Birthday'
+    if not digits:
+        return ''
+    n = int(digits)
+    suffix = 'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
+    return printable(f'{n}{suffix} {milestone}')
+
+
 def _content(canvas: Canvas, invitation, qr) -> None:
     event, style = invitation.event, canvas.style
     theme_data = event.theme_data or {}
@@ -452,6 +478,11 @@ def _content(canvas: Canvas, invitation, qr) -> None:
     if event.theme == 'remembrance' and theme_data.get('years'):
         canvas.y += k(8)
         canvas.block(theme_data['years'], 'Newsreader-Italic.ttf', 400, k(54), k(34), style.muted, max_lines=1)
+    if event.theme == 'jubilee':
+        milestone = _jubilee_line(theme_data)
+        if milestone:
+            canvas.y += k(8)
+            canvas.block(milestone, 'Newsreader-Italic.ttf', 400, k(58), k(34), style.accent, max_lines=1)
 
     canvas.rule(style.line, gap=k(40))
     canvas.label(_date_line(event), k(28), style.ink, weight=500)
