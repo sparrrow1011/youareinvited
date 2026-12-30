@@ -13,7 +13,12 @@ const DEFAULT_SERVER_BACKEND_URL =
     ? `http://127.0.0.1:${LOCAL_BACKEND_PORT}`
     : PRODUCTION_BACKEND_URL;
 const PRODUCTION_DIRECT_API_BASE_URL = `${PRODUCTION_BACKEND_URL}/api`;
-const PRODUCTION_BROWSER_API_HOSTS = new Set(['youare-invited.com', 'www.youare-invited.com']);
+const PRODUCTION_BROWSER_API_HOSTS = new Set([
+  'bidden.live',
+  'www.bidden.live',
+  'youare-invited.com',
+  'www.youare-invited.com',
+]);
 const LOCAL_BROWSER_API_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 const getDefaultApiBaseUrl = (): string => {

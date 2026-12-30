@@ -3,7 +3,7 @@ import ExperienceClient from './ExperienceClient';
 
 export const metadata: Metadata = {
   title: 'Create, send, arrive',
-  description: 'From a beautiful invitation to a one-scan welcome at the door — see how YouAreInvited works.',
+  description: 'From a beautiful invitation to a one-scan welcome at the door — see how bidden works.',
   robots: { index: false, follow: false },
 };
 

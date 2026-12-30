@@ -11,6 +11,7 @@ DROPLET_IP="178.128.164.135"
 DROPLET_USER="root"
 APP_DIR="/app/youareinvited"
 BACKEND_DOMAIN="backend.v0.youare-invited.com"
+NEW_BACKEND_DOMAIN="api.bidden.live"
 FRONTEND_DOMAIN="youare-invited.com"
 CERTBOT_EMAIL="babalolasgn@gmail.com"
 
@@ -62,6 +63,7 @@ set -e
 
 APP_DIR="${APP_DIR}"
 BACKEND_DOMAIN="${BACKEND_DOMAIN}"
+NEW_BACKEND_DOMAIN="${NEW_BACKEND_DOMAIN}"
 FRONTEND_DOMAIN="${FRONTEND_DOMAIN}"
 CERTBOT_EMAIL="${CERTBOT_EMAIL}"
 
@@ -126,6 +128,8 @@ fi
 echo "🌐  Configuring nginx..."
 cp \${APP_DIR}/nginx/backend.conf  /etc/nginx/sites-available/youareinvited-backend
 ln -sf /etc/nginx/sites-available/youareinvited-backend  /etc/nginx/sites-enabled/youareinvited-backend
+cp \${APP_DIR}/nginx/backend-bidden.conf  /etc/nginx/sites-available/bidden-backend
+ln -sf /etc/nginx/sites-available/bidden-backend  /etc/nginx/sites-enabled/bidden-backend
 # Frontend is on Vercel — no nginx config needed for it
 rm -f /etc/nginx/sites-enabled/youareinvited-frontend
 rm -f /etc/nginx/sites-enabled/default
@@ -157,6 +161,11 @@ done
 # re-apply the SSL block even if the cert already exists (fixing redeploy overwrites).
 echo "🔒  Ensuring SSL for \${BACKEND_DOMAIN}..."
 certbot --nginx -d \${BACKEND_DOMAIN} \
+  --non-interactive --agree-tos -m \${CERTBOT_EMAIL} --redirect || true
+
+# Separate certificate, so a problem with the new domain's DNS can't break the old one.
+echo "🔒  Ensuring SSL for \${NEW_BACKEND_DOMAIN}..."
+certbot --nginx -d \${NEW_BACKEND_DOMAIN} \
   --non-interactive --agree-tos -m \${CERTBOT_EMAIL} --redirect || true
 
 # Frontend is on Vercel — no SSL cert needed here for the frontend domain.

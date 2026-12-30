@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
-import { createPageMetadata } from '@/lib/seo';
+import { absoluteUrl, createPageMetadata } from '@/lib/seo';
 
 export const metadata = createPageMetadata({
   title: 'How Digital Invitations Work',
@@ -43,7 +43,7 @@ export default function HowItWorksPage() {
         art={
           <div className="fx-door" aria-hidden="true">
             <div className="fx-door-scan">
-              <QRCodeSVG value="https://youare-invited.com/how-it-works" size={120} bgColor="transparent" fgColor="#2b1c24" level="M" />
+              <QRCodeSVG value={absoluteUrl('/how-it-works')} size={120} bgColor="transparent" fgColor="#2b1c24" level="M" />
               <span className="fx-door-ok">
                 <svg viewBox="0 0 20 20">
                   <path d="M5 10.5 8.5 14 15 6.5" />

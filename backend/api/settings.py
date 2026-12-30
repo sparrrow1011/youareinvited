@@ -49,6 +49,11 @@ for host in (host_from_url(os.getenv('VERCEL_URL', '')), host_from_url(BACKEND_U
 if IS_DIGITALOCEAN and BACKEND_URL:
     ALLOWED_HOSTS = append_unique(ALLOWED_HOSTS, host_from_url(BACKEND_URL))
 
+# The backend answers on both domains: links and webhooks already in use point at
+# the old one, so it must keep working after the move to bidden.live.
+for host in ('api.bidden.live', 'backend.v0.youare-invited.com'):
+    ALLOWED_HOSTS = append_unique(ALLOWED_HOSTS, host)
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -186,6 +191,16 @@ CSRF_TRUSTED_ORIGINS = config(
     default='http://localhost:3000,http://127.0.0.1:3000,https://www.youare-invited.com',
     cast=split_csv,
 )
+
+# The web app's own domains are always allowed, whatever the environment sets.
+for origin in (
+    'https://bidden.live',
+    'https://www.bidden.live',
+    'https://youare-invited.com',
+    'https://www.youare-invited.com',
+):
+    CORS_ALLOWED_ORIGINS = append_unique(CORS_ALLOWED_ORIGINS, origin)
+    CSRF_TRUSTED_ORIGINS = append_unique(CSRF_TRUSTED_ORIGINS, origin)
 
 # Super-admin
 SUPER_ADMIN_SECRET = config('SUPER_ADMIN_SECRET', default='')
