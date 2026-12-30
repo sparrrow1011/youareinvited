@@ -178,6 +178,23 @@
 @keyframes gr-jub-medal { to { opacity: 1; transform: none; } }
 @keyframes gr-jub-shine { to { transform: translateX(360%) skewX(-12deg); } }
 
+/* ── kids' party: balloons float up, the big middle one with the age ── */
+.gr-balloons { position: absolute; inset: 0; }
+.gr-balloons i {
+  position: absolute; bottom: -30vh; width: var(--s); height: calc(var(--s) * 1.2); border-radius: 50% 50% 48% 48%; display: grid; place-items: center;
+  background: var(--gr-b); box-shadow: inset calc(var(--s) * -0.12) calc(var(--s) * -0.1) 0 rgb(0 0 0 / 0.1);
+  animation: gr-balloon 1.7s var(--d) cubic-bezier(0.25, 0.7, 0.3, 1) forwards;
+}
+.gr-balloons i::after { content: ''; position: absolute; top: 100%; left: 50%; width: 1px; height: calc(var(--s) * 1.1); background: color-mix(in srgb, var(--t-ink) 45%, transparent); }
+.gr-balloons i::before { content: ''; position: absolute; top: 18%; left: 24%; width: 18%; height: 26%; border-radius: 50%; background: rgb(255 255 255 / 0.4); transform: rotate(-20deg); }
+.gr-balloons b { font-family: var(--t-display); font-weight: 800; font-size: 40px; color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / 0.12); }
+.gr-balloons .b0 { --gr-b: var(--t-s1, #F2542D); }
+.gr-balloons .b1 { --gr-b: var(--t-s2, #FFC53D); }
+.gr-balloons .b2 { --gr-b: var(--t-s3, #3FA7D6); }
+.gr-balloons .b3 { --gr-b: var(--t-s4, #59A96A); }
+@keyframes gr-balloon { to { transform: translateY(calc(-66vh - var(--s) * 1.4)); } }
+.gr[data-reveal=kids] .gr-words { margin-top: 44vh; }
+
 /* ── introduction: the calabash lid lifts and the kola nuts rise ── */
 .gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
 .gr-cal i, .gr-cal-kola { position: absolute; display: block; }

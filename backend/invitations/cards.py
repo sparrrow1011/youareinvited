@@ -68,6 +68,11 @@ STYLES: dict[str, Style] = {
         bg='#0F2A22', ink='#F7F1E3', accent='#C9A55A', muted='#BFC8BE', line='#C9A55A',
         kicker='You are invited to celebrate', guest_label='An honoured guest', motif='gilded',
     ),
+    'kids': Style(
+        bg='#FFF7E8', ink='#1F2A44', accent='#D9441F', muted='#55607A', line='#3FA7D6',
+        display='Manrope.ttf', display_weight=800, kicker='Come and party!', guest_label='Party guest',
+        motif='balloons', extra={'flags': ['#F2542D', '#FFC53D', '#3FA7D6', '#59A96A']},
+    ),
     'introduction': Style(
         bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
         kicker='An introduction', guest_label='You are welcome', motif='calabash',
@@ -119,6 +124,16 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
     'jubilee': {
         'purple': {'bg': '#2A1636', 'muted': '#CFC2D6'},
         'burgundy': {'bg': '#3A0F18', 'muted': '#D9C2C2'},
+    },
+    'kids': {
+        'pastel': {
+            'bg': '#FFF6F8', 'ink': '#3A2E4A', 'accent': '#C8557D', 'muted': '#6E6380', 'line': '#8CC7EE',
+            'extra': {'flags': ['#E9799E', '#F7D774', '#8CC7EE', '#7FCDB5']},
+        },
+        'ocean': {
+            'bg': '#F1F8FB', 'ink': '#13304F', 'accent': '#1F6FC0', 'muted': '#4D6680', 'line': '#2E86DE',
+            'extra': {'flags': ['#FF7F5C', '#FFD166', '#2E86DE', '#2EC4B6']},
+        },
     },
     'introduction': {
         'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
@@ -333,6 +348,20 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
             draw.line([w - inset, inset + radius, w - inset, h - inset], fill=colour, width=width)
             draw.line([inset, h - inset, w - inset, h - inset], fill=colour, width=width)
         return 300, h - 150
+    if motif == 'balloons':
+        # Bunting across the top and a few balloons down each side.
+        flags = style.extra['flags']
+        draw.line([(0, 40), (w // 2, 96), (w, 40)], fill=style.muted, width=2)
+        for i in range(16):
+            x = 20 + i * 76
+            y = 40 + 56 * (1 - abs(x + 26 - w / 2) / (w / 2))
+            draw.polygon([(x, y), (x + 54, y), (x + 27, y + 62)], fill=flags[i % 4])
+        for k, (cx, cy, r) in enumerate(((90, 340, 52), (150, 470, 40), (w - 90, 360, 52), (w - 150, 490, 40))):
+            colour = flags[(k + 1) % 4]
+            draw.line([(cx, cy + r * 1.2), (cx + 8, cy + r * 3.2)], fill=style.muted, width=2)
+            draw.ellipse([cx - r, cy - r * 1.2, cx + r, cy + r * 1.2], fill=colour)
+            draw.polygon([(cx - 8, cy + r * 1.2 + 8), (cx + 8, cy + r * 1.2 + 8), (cx, cy + r * 1.2 - 4)], fill=colour)
+        return 220, h - 130
     if motif == 'gilded':
         # A double gold frame with a diamond at each corner.
         draw.rectangle([50, 50, w - 50, h - 50], outline=style.line, width=3)
@@ -476,6 +505,11 @@ def _content(canvas: Canvas, invitation, qr) -> None:
     if event.theme == 'remembrance' and theme_data.get('years'):
         canvas.y += k(8)
         canvas.block(theme_data['years'], 'Newsreader-Italic.ttf', 400, k(54), k(34), style.muted, max_lines=1)
+    if event.theme == 'kids':
+        turning = ''.join(ch for ch in str(theme_data.get('age') or '') if ch.isdigit())[:2]
+        if turning:
+            canvas.y += k(10)
+            canvas.block(f'is turning {turning}!', style.display, 800, k(64), k(36), style.accent, max_lines=1)
     if event.theme == 'jubilee':
         milestone = _jubilee_line(theme_data)
         if milestone:

@@ -59,6 +59,11 @@ const STARS = [
   [66, 10, 200], [8, 76, 100],
 ] as const;
 
+// Balloons for the kids' party opening: left %, size, delay ms, colour. The middle one carries the age.
+const BALLOONS = [
+  [8, 54, 120, 1], [24, 66, 0, 2], [42, 92, 60, 0], [64, 70, 180, 3], [80, 58, 90, 1], [33, 48, 260, 3], [72, 46, 300, 2],
+] as const;
+
 type Props = {
   look: string;
   eventName: string;
@@ -139,6 +144,16 @@ export default function GuestReveal({ look, eventName, guestName, detail = '', o
               <b>{detail.replace(/\D/g, '').slice(0, 3) || '✦'}</b>
               <i className="gr-jub-shine" />
             </span>
+          </div>
+        )}
+
+        {look === 'kids' && (
+          <div className="gr-balloons">
+            {BALLOONS.map(([x, size, d, c], i) => (
+              <i key={i} className={`b${c}`} style={{ left: `${x}%`, '--s': `${size}px`, '--d': `${d}ms` } as CSSProperties}>
+                {i === 2 && <b>{detail.replace(/\D/g, '').slice(0, 2)}</b>}
+              </i>
+            ))}
           </div>
         )}
 

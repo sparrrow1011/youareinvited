@@ -2,6 +2,7 @@ import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
 import IntroductionTheme from './introduction';
 import JubileeTheme from './jubilee';
+import KidsTheme from './kids';
 import NamingTheme from './naming';
 import OwambeTheme from './owambe';
 import RemembranceTheme from './remembrance';
@@ -122,6 +123,23 @@ export const THEMES: ThemeMeta[] = [
       { key: 'colours', label: 'Colours of the day', placeholder: 'Emerald & Gold' },
       { key: 'dressCode', label: 'Dress code', placeholder: 'Aso-ebi or formal native attire' },
       { key: 'note', label: 'Invitation note', placeholder: 'Seventy years of grace. Come and give thanks and celebrate with our family.' },
+    ],
+  },
+  {
+    id: 'kids',
+    name: "Kids' Party",
+    description: 'Bunting, balloons and a big sunny age badge for a little one\'s birthday',
+    accentColor: '#F2542D',
+    component: KidsTheme,
+    occasions: ['birthday'],
+    extraFields: [
+      { key: 'age', label: 'Turning (age)', placeholder: '5' },
+      { key: 'partyTheme', label: 'Party theme', placeholder: 'Superheroes', hint: 'Shown as "Superheroes party".' },
+      { key: 'location', label: 'Venue', placeholder: 'Fun Factory, Lekki Phase 1' },
+      { key: 'time', label: 'Start time', placeholder: '12:00 pm' },
+      { key: 'pickup', label: 'Pick-up time', placeholder: '4:00 pm' },
+      { key: 'dressCode', label: 'Dress up', placeholder: 'Come dressed as your favourite superhero' },
+      { key: 'note', label: 'Invitation note', placeholder: 'There will be games, cake and a bouncy castle. Parents are welcome to stay!' },
     ],
   },
   {

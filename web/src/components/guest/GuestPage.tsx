@@ -469,6 +469,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const music = themeText(themeData.music);
   const reception = [themeText(themeData.reception), themeText(themeData.receptionTime)].filter(Boolean).join(' · ');
   const minister = themeText(themeData.minister);
+  const pickup = themeText(themeData.pickup);
   // Remembrance writes its order of events as "what | when | where" lines.
   const programme = themeText(themeData.programme)
     .split('\n')
@@ -887,6 +888,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             )}
             {minister && (
               <div className="gp-row"><Icon name="church" /><div><b>Officiating</b><span>{minister}</span></div></div>
+            )}
+            {pickup && (
+              <div className="gp-row"><Icon name="schedule" /><div><b>Pick-up</b><span>{pickup}</span></div></div>
             )}
             {reception && (
               <div className="gp-row"><Icon name="restaurant" /><div><b>Reception</b><span>{reception}</span></div></div>

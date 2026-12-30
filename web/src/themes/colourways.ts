@@ -143,6 +143,27 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  kids: [
+    classic('Rainbow', ['#F2542D', '#3FA7D6']),
+    {
+      id: 'pastel', name: 'Pastel', swatch: ['#F49CB8', '#8FD3C1'],
+      invite: { cream: '#FFF6F8', red: '#E9799E', sun: '#F7D774', sky: '#8CC7EE', grass: '#7FCDB5', ink: '#3A2E4A', muted: '#6E6380' },
+      page: {
+        bg: '#FFF6F8', ink: '#3A2E4A', muted: '#6E6380', accent: '#C8557D', btn: '#3A2E4A', pass: '#8CC7EE', passInk: '#3A2E4A', passAccent: '#3A2E4A',
+        line: 'rgb(58 46 74/.12)', dock: 'rgb(58 46 74/.94)', dockOn: '#F7D774', dockOnInk: '#3A2E4A',
+        s1: '#E9799E', s2: '#F7D774', s3: '#8CC7EE', s4: '#7FCDB5',
+      },
+    },
+    {
+      id: 'ocean', name: 'Ocean', swatch: ['#13406B', '#2EC4B6'],
+      invite: { cream: '#F1F8FB', red: '#FF7F5C', sun: '#FFD166', sky: '#2E86DE', grass: '#2EC4B6', ink: '#13304F', muted: '#4D6680' },
+      page: {
+        bg: '#F1F8FB', ink: '#13304F', muted: '#4D6680', accent: '#1F6FC0', btn: '#13304F', pass: '#2E86DE', passAccent: '#FFD166',
+        line: 'rgb(19 48 79/.12)', dock: 'rgb(19 48 79/.95)', dockOn: '#FFD166', dockOnInk: '#13304F',
+        s1: '#FF7F5C', s2: '#FFD166', s3: '#2E86DE', s4: '#2EC4B6',
+      },
+    },
+  ],
   introduction: [
     classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
     {
