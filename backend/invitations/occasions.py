@@ -14,6 +14,7 @@ from django.db import models
 class Occasion(models.TextChoices):
     WEDDING = 'wedding', 'Wedding'
     TRAD = 'trad', 'Traditional engagement'
+    INTRODUCTION = 'introduction', 'Introduction'
     BIRTHDAY = 'birthday', 'Birthday'
     OWAMBE = 'owambe', 'Owambe party'
     NAMING = 'naming', 'Naming ceremony'
@@ -37,6 +38,10 @@ DEFAULTS: dict[str, OccasionDefaults] = {
     Occasion.TRAD: OccasionDefaults(
         'trad',
         "Dear {{name}}, our families invite you to {{event}} 🥁\nPlease open your invitation and RSVP: {{link}}",
+    ),
+    Occasion.INTRODUCTION: OccasionDefaults(
+        'introduction',
+        "Dear {{name}}, our families invite you to {{event}} 🤝\nPlease open your invitation and RSVP: {{link}}",
     ),
     Occasion.BIRTHDAY: OccasionDefaults(
         'birthday',

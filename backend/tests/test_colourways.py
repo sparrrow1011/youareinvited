@@ -43,3 +43,20 @@ def test_backend_and_web_list_the_same_colour_options():
     assert set(web) == set(COLOURWAYS)
     for theme, ids in web.items():
         assert ids == set(COLOURWAYS[theme]), theme
+
+
+def test_every_card_style_is_a_guest_page_look_and_draws():
+    """New themes (B6) plug in once: a card style makes the theme a look too."""
+    from unittest import mock
+
+    from invitations.cards import render_card
+    from invitations.looks import LOOKS
+    from invitations.models import Event, Invitation
+
+    assert LOOKS == {theme for theme in STYLES if theme}
+    assert 'introduction' in LOOKS
+    for colourway in ('', 'green', 'indigo'):
+        event = Event(name='Emeka & Folake', date='2027-03-06', theme='introduction', theme_data={'colourway': colourway})
+        with mock.patch('invitations.cards._brand', return_value=None):
+            image = render_card(Invitation(event=event, name='Ngozi Eze'), show_watermark=False)
+        assert image.size[0] > 0

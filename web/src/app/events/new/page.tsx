@@ -27,6 +27,7 @@ const previewDate = (value: string) => {
 
 const NAME_PLACEHOLDER: Partial<Record<Occasion | '', string>> = {
   trad: 'Adaeze & Tunde',
+  introduction: "Emeka & Folake's Introduction",
   birthday: "Tolu's 30th",
   owambe: "Mama Ronke's 60th",
   naming: 'Baby Adewale',

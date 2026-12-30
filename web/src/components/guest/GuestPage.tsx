@@ -8,7 +8,7 @@ import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
-import { pageColourVars } from '@/themes/colourways';
+import { LOOKS, pageColourVars } from '@/themes/colourways';
 import './guest.css';
 
 // Loaded only when needed so the guest page stays small on slow phones and data.
@@ -17,7 +17,6 @@ const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
 });
 const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
 
-const LOOKS = new Set(['wedding', 'trad', 'birthday', 'owambe', 'naming', 'thanksgiving', 'remembrance']);
 
 type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts' | 'photos';
 

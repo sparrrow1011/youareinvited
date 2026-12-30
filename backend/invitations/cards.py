@@ -60,6 +60,11 @@ STYLES: dict[str, Style] = {
         kicker='Traditional engagement', guest_label='You are welcome', motif='stripes',
         extra={'green': '#1E4A38', 'gold': '#C9963A'},
     ),
+    'introduction': Style(
+        bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
+        kicker='An introduction', guest_label='You are welcome', motif='calabash',
+        extra={'gold': '#C08A2E', 'kola': '#7A3B1E'},
+    ),
     'owambe': Style(
         bg='#24062F', ink='#FFF6E5', accent='#F4C430', muted='#D9B8DD', line='#7B3D80',
         display='NotoSerif.ttf', display_weight=800, kicker="It's an owambe",
@@ -97,6 +102,13 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
         'royal': {
             'bg': '#EEF1F6', 'ink': '#141B2D', 'accent': '#1F3F8A', 'muted': '#5A6478', 'line': '#9AA4B2',
             'extra': {'green': '#13285A', 'gold': '#9AA4B2'},
+        },
+    },
+    'introduction': {
+        'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
+        'indigo': {
+            'bg': '#EEF0F6', 'accent': '#27346B', 'ink': '#161C33', 'muted': '#555D7A', 'line': '#C08A2E',
+            'extra': {'gold': '#C08A2E', 'kola': '#7A3B1E'},
         },
     },
     'owambe': {
@@ -296,6 +308,21 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
         draw.rectangle([0, 0, w, 300], fill=style.accent)
         draw.rectangle([44, 44, w - 44, 300], outline=style.line, width=4)
         return 96, h - 120
+    if motif == 'calabash':
+        # Carved calabash bands top and bottom, with a row of kola nuts.
+        band = 64
+        for band_top in (0, h - band):
+            draw.rectangle([0, band_top, w, band_top + band], fill=style.accent)
+            step = 40
+            for i in range(-step, w + step, step):
+                draw.polygon([(i, band_top + band - 10), (i + step // 2, band_top + 12), (i + step, band_top + band - 10)],
+                             outline=style.extra['gold'], width=3)
+        cx = w // 2
+        for dx in (-70, 0, 70):
+            y = band + 46
+            draw.ellipse([cx + dx - 22, y - 15, cx + dx + 22, y + 15], fill=style.extra['kola'])
+            draw.line([cx + dx, y - 13, cx + dx, y + 13], fill=style.bg, width=2)
+        return band + 110, h - band - 60
     if motif == 'sparkle':
         rng = random.Random(3)
         for _ in range(60):

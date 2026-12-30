@@ -145,6 +145,31 @@
 @keyframes gr-rays { 30% { opacity: 1; } to { opacity: 1; transform: translateY(-58vh) rotate(14deg); } }
 .gr[data-reveal=thanksgiving] .gr-words { margin-top: 0; }
 
+/* ── introduction: the calabash lid lifts and the kola nuts rise ── */
+.gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
+.gr-cal i, .gr-cal-kola { position: absolute; display: block; }
+.gr-cal-bowl {
+  left: 0; right: 0; bottom: 0; height: 75px; border-radius: 0 0 75px 75px; background: var(--t-pass);
+  box-shadow: inset 0 6px 0 var(--t-pass-accent), inset 0 -8px 0 rgb(0 0 0 / 0.12);
+}
+.gr-cal-lid {
+  left: 0; right: 0; top: 0; height: 75px; border-radius: 75px 75px 0 0;
+  background: color-mix(in srgb, var(--t-pass) 88%, #fff); box-shadow: inset 0 -6px 0 var(--t-pass-accent);
+  transform-origin: 85% 100%; animation: gr-lid 0.9s 0.25s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+.gr-cal-kola { left: 50%; top: 58px; width: 0; display: flex; justify-content: center; gap: 8px; }
+.gr-cal-kola i {
+  position: relative; flex: none; width: 26px; height: 19px; border-radius: 50%; opacity: 0; transform: translateY(26px);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--t-pass-accent) 60%, transparent), #7A3B1E 62%);
+  animation: gr-kola 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.gr-cal-kola i:nth-child(1) { animation-delay: 0.75s; }
+.gr-cal-kola i:nth-child(2) { animation-delay: 0.85s; top: -6px; }
+.gr-cal-kola i:nth-child(3) { animation-delay: 0.95s; }
+@keyframes gr-lid { to { transform: translate(28px, -46px) rotate(28deg); opacity: 0; } }
+@keyframes gr-kola { to { opacity: 1; transform: translateY(-14px); } }
+.gr[data-reveal=introduction] .gr-words { margin-top: 30vh; }
+
 /* ── remembrance: a candle lights, nothing more ── */
 .gr-candle { position: relative; width: 26px; height: 120px; margin-top: -16vh; }
 .gr-candle i { position: absolute; left: 50%; display: block; }
