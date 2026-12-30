@@ -82,9 +82,10 @@ services:
       - static_files:/app/staticfiles
       - media_files:/app/media
       - private_files:/app/private_media
+    # 2 workers: the droplet has 1 vCPU and 1 GB RAM, and 4 pushed it into swap.
     command: >
       sh -c "python manage.py collectstatic --noinput &&
-             gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 4 --timeout 60"
+             gunicorn api.wsgi:app --bind 0.0.0.0:8000 --workers 2 --timeout 60"
     restart: unless-stopped
 
   # Runs background jobs (invite images, bulk WhatsApp sends).
