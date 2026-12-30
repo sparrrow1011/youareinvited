@@ -15,6 +15,7 @@ import {
   type PlannerClientInput,
   type PlannerPass,
 } from '@/lib/api';
+import ReferralCard from '@/components/ReferralCard';
 import AppTopBar from '@/components/bidden/AppTopBar';
 import '@/components/bidden/home.css';
 
@@ -37,6 +38,8 @@ const whenText = (days: number) => (
 const eventTabHref = (eventId: string, tab: string) => (
   tab === 'home' ? `/events/${eventId}` : `/events/${eventId}?tab=${tab}`
 );
+
+type EventChange = { client?: string | null; covered?: boolean; show_brand?: boolean };
 
 // ── Pass ──────────────────────────────────────────────────────
 
@@ -92,6 +95,11 @@ function PassCard({ pass, onPay, paying }: { pass: PlannerPass; onPay: (code: st
                 {formatNaira(plan.price_kobo)}
                 <span className="text-xs font-body text-on-surface-variant"> / {periodLabel(plan.days)}</span>
               </p>
+              {Boolean(plan.credit_kobo) && (
+                <p className="mt-1 text-xs text-brand">
+                  You pay {formatNaira(plan.price_kobo - (plan.credit_kobo ?? 0))} with {formatNaira(plan.credit_kobo ?? 0)} credit
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => onPay(plan.code)}
@@ -128,10 +136,10 @@ function EventRow({
   event: PlannerBoardEvent;
   clients: PlannerClient[];
   pass: PlannerPass;
-  onChange: (eventId: string, data: { client?: string | null; covered?: boolean }) => Promise<void>;
+  onChange: (eventId: string, data: EventChange) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
-  const change = async (data: { client?: string | null; covered?: boolean }) => {
+  const change = async (data: EventChange) => {
     setBusy(true);
     try {
       await onChange(event.id, data);
@@ -211,6 +219,25 @@ function EventRow({
         <Stat label="Arrived" value={event.arrived.toLocaleString()} />
         <Stat label="Collected" value={formatNaira(event.collected_kobo)} />
       </div>
+
+      {event.covered && !past && event.role !== 'owner' && (
+        pass.has_brand ? (
+          <label className="mt-5 flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={event.show_brand}
+              disabled={busy}
+              onChange={() => change({ show_brand: !event.show_brand })}
+              className="h-4 w-4 shrink-0 accent-brand"
+            />
+            <span>Show my brand to guests <span className="text-on-surface-variant">(unless the host shows their own)</span></span>
+          </label>
+        ) : (
+          <p className="mt-5 text-sm text-on-surface-variant">
+            <Link href="/settings#brand" className="font-semibold text-brand">Add your brand</Link> to show it to this client&apos;s guests.
+          </p>
+        )
+      )}
 
       {!past && (
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -437,7 +464,7 @@ function PlannerWorkspace() {
     }
   };
 
-  const changeEvent = async (eventId: string, data: { client?: string | null; covered?: boolean }) => {
+  const changeEvent = async (eventId: string, data: EventChange) => {
     setError('');
     try {
       const updated = await plannerService.updateEvent(eventId, data);
@@ -568,6 +595,8 @@ function PlannerWorkspace() {
               ) : (
                 <ClientsPanel clients={clients} onCreate={createClient} onUpdate={updateClient} onDelete={deleteClient} />
               )}
+
+              <ReferralCard forPlanner className={`${CARD} p-6 lg:p-8`} />
             </>
           )}
         </div>

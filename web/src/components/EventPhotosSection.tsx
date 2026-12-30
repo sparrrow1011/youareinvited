@@ -1,6 +1,7 @@
 'use client';
 
 import type { Event, EventPhoto } from '@/lib/api';
+import { supportEmail } from '@/lib/site';
 import PhotoGallery from '@/components/PhotoGallery';
 import Dialog from '@/components/Dialog';
 import './bidden/sharing.css';
@@ -60,7 +61,7 @@ export default function EventPhotosSection({
               Upgrade this event
             </button>
           ) : (
-            <a href="mailto:support@youare-invited.com" className="ba-ph-locked-btn">
+            <a href={`mailto:${supportEmail}`} className="ba-ph-locked-btn">
               Contact us to turn it on
             </a>
           )}

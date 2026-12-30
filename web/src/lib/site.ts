@@ -12,4 +12,4 @@ export const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || LEGACY_SITE_O
 
 export const absoluteUrl = (path = '/') => new URL(path, siteUrl).toString();
 
-export const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@youare-invited.com';
+export const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@bidden.live';

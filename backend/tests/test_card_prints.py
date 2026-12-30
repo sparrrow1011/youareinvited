@@ -63,7 +63,7 @@ def make(host, django_capture_on_commit_callbacks):
 @pytest.mark.parametrize('theme', ['', 'wedding', 'birthday', 'trad', 'owambe', 'naming', 'thanksgiving', 'remembrance', 'unknown'])
 def test_every_template_draws_a_card(theme):
     event = SimpleNamespace(
-        theme=theme, theme_data={'years': '1941 – 2026'}, name='A very long celebration name for the family ' * 2,
+        pk=None, theme=theme, theme_data={'years': '1941 – 2026'}, name='A very long celebration name for the family ' * 2,
         date=datetime.date(2027, 3, 6), start_time=datetime.time(14, 0), venue_name='Eko Hotel', venue_address='',
         owner=SimpleNamespace(profile=None),
     )

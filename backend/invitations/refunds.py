@@ -3,7 +3,7 @@ Refunds on plan payments (roadmap 2.7): event upgrades and planner passes.
 
 Staff start a refund from the admin app; it goes to Paystack straight away.
 A full refund also takes back what was bought (the event drops to the tier it
-had before, or the pass loses its days). Paystack confirms later by webhook
+had before, or the pass loses its days) and undoes any referral credit. Paystack confirms later by webhook
 (refund.processed / refund.failed).
 
 Aso-ebi and gift payments are not refunded here: that money settles straight
@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from . import paystack
+from . import paystack, referrals
 from . import tasks as jobs
 from .models import Event, Payment, Refund
 
@@ -112,8 +112,14 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
         if full:
             refund.undid_purchase = _undo_purchase(payment)
         refund.save()
+        _follow_with_credit(payment)
     logger.info('Refund %s of %s kobo on %s by %s.', refund.id, amount, payment.reference, getattr(by, 'id', None))
     return refund
+
+
+def _follow_with_credit(payment: Payment) -> None:
+    """One refund or several: what counts is whether all the money is going back."""
+    referrals.follow_refunds(payment, all_returned=refunded_kobo(payment) >= payment.amount_kobo)
 
 
 def _apply_status(refund: Refund, paystack_status: str | None, reason: str = '') -> None:
@@ -139,6 +145,9 @@ def apply_refund_webhook(event_name: str, data: dict) -> Refund | None:
         logger.info('Ignoring %s for unknown refund %s.', event_name, refund_id or data.get('transaction_reference'))
         return None
     status_value = data.get('status') or event_name.split('.', 1)[1]
-    _apply_status(refund, status_value, data.get('merchant_note') or data.get('customer_note') or '')
-    refund.save()
+    with transaction.atomic():
+        payment = Payment.objects.select_for_update().get(pk=refund.payment_id)
+        _apply_status(refund, status_value, data.get('merchant_note') or data.get('customer_note') or '')
+        refund.save()
+        _follow_with_credit(payment)
     return refund
