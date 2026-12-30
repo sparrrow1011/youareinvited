@@ -148,9 +148,21 @@ def on_paid(payment: Payment) -> None:
     )
 
 
-def on_refunded(payment: Payment) -> None:
-    """A plan was fully refunded: take back what it earned, return what it used."""
-    ReferralCredit.objects.filter(payment=payment, void_at__isnull=True).update(void_at=timezone.now())
+def follow_refunds(payment: Payment, *, all_returned: bool) -> None:
+    """Keep credit in step with a payment's refunds. All the money back: take back what
+    it earned and return what it used. If a refund then fails, put both in place again."""
+    entries = ReferralCredit.objects.filter(payment=payment)
+    if all_returned:
+        entries.filter(void_at__isnull=True).update(void_at=timezone.now())
+        return
+    for entry in entries.filter(void_at__isnull=False):
+        # The friend may have paid again meanwhile and earned it anew: once per friend.
+        if entry.kind == EARNED and ReferralCredit.objects.filter(
+            friend_id=entry.friend_id, friend_id__isnull=False, kind=EARNED, void_at__isnull=True,
+        ).exists():
+            continue
+        entry.void_at = None
+        entry.save(update_fields=['void_at'])
 
 
 @api_view(['GET'])

@@ -241,6 +241,32 @@ def test_refunds_that_add_up_to_everything_undo_both_sides(with_credit):
     assert summary(with_credit)['balance_kobo'] == 0
 
 
+def test_a_refund_that_fails_puts_the_credit_back(with_credit, monkeypatch):
+    friend_payment = Payment.objects.get(status='success')
+    own = pay(buy(with_credit))
+    for number, payment, before, during in ((11, own, 0, 500000), (12, friend_payment, 0, 0)):
+        monkeypatch.setattr(paystack, 'create_refund', lambda **kw: {'id': number, 'status': 'pending'})
+        assert summary(with_credit)['balance_kobo'] == before
+        refunds.start_refund(payment, amount_kobo=None, reason='Cancelled', by=with_credit)
+        assert summary(with_credit)['balance_kobo'] == during
+        for _ in range(2):  # webhooks can repeat
+            refunds.apply_refund_webhook('refund.failed', {'id': number, 'status': 'failed'})
+        assert summary(with_credit)['balance_kobo'] == before
+        assert not ReferralCredit.objects.filter(void_at__isnull=False).exists()
+    refunds.apply_refund_webhook('refund.processed', {'id': 11, 'status': 'processed'})
+    assert summary(with_credit)['balance_kobo'] == 500000
+
+
+def test_a_failed_refund_never_pays_twice_for_one_friend(user, monkeypatch):
+    friend = join(user)
+    first = pay(buy(friend))
+    monkeypatch.setattr(paystack, 'create_refund', lambda **kw: {'id': 21, 'status': 'pending'})
+    refunds.start_refund(first, amount_kobo=None, reason='Cancelled', by=user)
+    pay(buy(friend))
+    refunds.apply_refund_webhook('refund.failed', {'id': 21, 'status': 'failed'})
+    assert summary(user)['balance_kobo'] == 500000
+
+
 def test_refunding_a_plan_returns_the_credit_it_used(with_credit):
     payment = pay(buy(with_credit))
     assert summary(with_credit)['balance_kobo'] == 0
