@@ -61,3 +61,13 @@ def test_every_card_style_is_a_guest_page_look_and_draws():
             with mock.patch('invitations.cards._brand', return_value=None):
                 image = render_card(Invitation(event=event, name='Ngozi Eze'), show_watermark=False)
             assert image.size[0] > 0, (theme, colourway)
+
+
+def test_jubilee_card_line_names_the_milestone():
+    from invitations.cards import _jubilee_line
+
+    assert _jubilee_line({'age': '70'}) == '70th Birthday'
+    assert _jubilee_line({'age': '51st', 'milestone': 'Wedding anniversary'}) == '51st Wedding anniversary'
+    assert _jubilee_line({'age': '62'}) == '62nd Birthday'
+    assert _jubilee_line({'age': '113'}) == '113th Birthday'
+    assert _jubilee_line({'milestone': 'Birthday'}) == ''

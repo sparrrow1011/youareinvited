@@ -63,6 +63,8 @@ type Props = {
   look: string;
   eventName: string;
   guestName: string;
+  /** A short theme detail some openings show, e.g. Jubilee's age. */
+  detail?: string;
   /** Called once the overlay has started to leave, so the page can settle in. */
   onLeave: () => void;
   /** Called when the overlay is gone. */
@@ -70,7 +72,7 @@ type Props = {
 };
 
 /** The opening moment (workplan B2): plays once, in the event's look, then gets out of the way. */
-export default function GuestReveal({ look, eventName, guestName, onLeave, onDone }: Props) {
+export default function GuestReveal({ look, eventName, guestName, detail = '', onLeave, onDone }: Props) {
   const [leaving, setLeaving] = useState<'' | 'auto' | 'skip'>('');
   // The parent passes new callbacks on every render; keep the latest in refs so
   // the timers below are set once and never cancelled by a re-render.
@@ -127,6 +129,16 @@ export default function GuestReveal({ look, eventName, guestName, onLeave, onDon
             <i className="gr-doors-light" />
             <i className="gr-door is-l" />
             <i className="gr-door is-r" />
+          </div>
+        )}
+
+        {look === 'jubilee' && (
+          <div className="gr-jub">
+            <i className="gr-jub-ring" />
+            <span className="gr-jub-medal">
+              <b>{detail.replace(/\D/g, '').slice(0, 3) || '✦'}</b>
+              <i className="gr-jub-shine" />
+            </span>
           </div>
         )}
 

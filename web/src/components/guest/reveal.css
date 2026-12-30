@@ -155,6 +155,29 @@
 @keyframes gr-door { to { transform: rotateY(var(--gr-door-turn, -100deg)); opacity: 0.2; } }
 .gr[data-reveal=whitewedding] .gr-words { margin-top: 36vh; }
 
+/* ── jubilee: a gold medallion with the age rises inside a ring of laurel, and light runs across it ── */
+.gr-jub { position: relative; width: 190px; height: 190px; margin-top: -14vh; display: grid; place-items: center; }
+.gr-jub-ring {
+  position: absolute; inset: 0; display: block; border-radius: 50%;
+  background: repeating-conic-gradient(from -4deg, var(--t-pass-accent) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 60%, #000 61% 70%, transparent 71%); mask: radial-gradient(circle, transparent 60%, #000 61% 70%, transparent 71%);
+  opacity: 0; transform: rotate(-90deg) scale(0.8); animation: gr-jub-ring 1.2s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.gr-jub-medal {
+  position: relative; width: 118px; height: 118px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--t-pass); box-shadow: 0 0 0 1px var(--t-pass-accent), 0 0 0 5px var(--t-pass), 0 0 0 6px var(--t-pass-accent);
+  opacity: 0; transform: scale(0.6); animation: gr-jub-medal 0.8s 0.2s cubic-bezier(0.3, 1.4, 0.4, 1) forwards;
+}
+.gr-jub-medal b { font-family: var(--t-display); font-weight: 400; font-size: 54px; line-height: 1; letter-spacing: -0.02em; color: var(--t-pass-accent); }
+.gr-jub-shine {
+  position: absolute; top: -20%; bottom: -20%; left: 0; width: 40%; display: block;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: translateX(-160%) skewX(-12deg); animation: gr-jub-shine 0.9s 0.9s ease-in-out forwards;
+}
+@keyframes gr-jub-ring { to { opacity: 1; transform: none; } }
+@keyframes gr-jub-medal { to { opacity: 1; transform: none; } }
+@keyframes gr-jub-shine { to { transform: translateX(360%) skewX(-12deg); } }
+
 /* ── introduction: the calabash lid lifts and the kola nuts rise ── */
 .gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
 .gr-cal i, .gr-cal-kola { position: absolute; display: block; }

@@ -124,6 +124,25 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  jubilee: [
+    classic('Emerald and gold', ['#0F2A22', '#C9A55A']),
+    {
+      id: 'purple', name: 'Royal purple and gold', swatch: ['#2A1636', '#C9A55A'],
+      invite: { deep: '#2A1636', panel: '#3A2149', soft: '#CFC2D6' },
+      page: {
+        bg: '#F8F4EC', ink: '#22142B', muted: '#5E4E66', btn: '#2A1636', pass: '#2A1636',
+        line: 'rgb(42 22 54/.14)', dock: 'rgb(42 22 54/.95)', dockOnInk: '#2A1636',
+      },
+    },
+    {
+      id: 'burgundy', name: 'Burgundy and gold', swatch: ['#3A0F18', '#C9A55A'],
+      invite: { deep: '#3A0F18', panel: '#4C1824', soft: '#D9C2C2' },
+      page: {
+        bg: '#F9F3EC', ink: '#2E0E14', muted: '#6A4A4C', btn: '#3A0F18', pass: '#3A0F18',
+        line: 'rgb(58 15 24/.14)', dock: 'rgb(58 15 24/.95)', dockOnInk: '#3A0F18',
+      },
+    },
+  ],
   introduction: [
     classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
     {

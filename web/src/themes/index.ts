@@ -1,6 +1,7 @@
 import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
 import IntroductionTheme from './introduction';
+import JubileeTheme from './jubilee';
 import NamingTheme from './naming';
 import OwambeTheme from './owambe';
 import RemembranceTheme from './remembrance';
@@ -103,6 +104,24 @@ export const THEMES: ThemeMeta[] = [
       { key: 'music', label: 'Music', placeholder: 'Live band & DJ' },
       { key: 'dressCode', label: 'Dress code', placeholder: 'Aso-ebi: royal blue and gold. Gele high, agbada flowing.' },
       { key: 'note', label: 'Invitation note', placeholder: 'Come and celebrate with us! Food dey, drinks dey, music dey.' },
+    ],
+  },
+  {
+    id: 'jubilee',
+    name: 'Jubilee',
+    description: 'Grand and gold for a 50th, 60th, 70th or more: the age in laurels and a framed portrait',
+    accentColor: '#C9A55A',
+    component: JubileeTheme,
+    occasions: ['birthday', 'owambe', 'thanksgiving'],
+    extraFields: [
+      { key: 'age', label: 'Age or years', placeholder: '70' },
+      { key: 'milestone', label: 'Celebrating', placeholder: 'Birthday', hint: 'For example Birthday, or Wedding anniversary.' },
+      { key: 'honoree', label: 'Name and title', placeholder: 'Chief (Mrs) Abosede Adeyemi' },
+      { key: 'location', label: 'Venue', placeholder: 'Civic Centre, Victoria Island, Lagos' },
+      { key: 'time', label: 'Time', placeholder: '2:00 pm' },
+      { key: 'colours', label: 'Colours of the day', placeholder: 'Emerald & Gold' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Aso-ebi or formal native attire' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Seventy years of grace. Come and give thanks and celebrate with our family.' },
     ],
   },
   {
