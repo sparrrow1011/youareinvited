@@ -17,7 +17,8 @@ backfill = import_module('invitations.migrations.0006_backfill_default_event').c
 
 
 @pytest.fixture(autouse=True)
-def clean(monkeypatch):
+def clean(monkeypatch, settings):
+    settings.DEBUG, settings.IS_PRODUCTION = True, False  # seed only runs in development
     for name in ('SEED_ADMIN_EMAIL', 'SEED_ADMIN_PASSWORD', 'SEED_ORGANIZER_PASSWORD'):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
