@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getToken, getRefreshToken, setTokens, clearToken, type SessionTokens } from './auth';
 import { isExpiredJwt } from './jwt';
+import type { GuestRef } from './guestRef';
 import { signupSourceFromLocation } from './signupSource';
 
 // Local runs must never fall back to production: in `next dev` (and in a
@@ -609,6 +610,8 @@ export interface Invitation {
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
   gift_page?: { id: string; title: string } | null;
+  /** Stands in for the id on gift links, which get shared. */
+  guest_ref?: string;
   event_hashtag?: string;
   /** The host's thank-you, shown from the day after the event (B5). Empty = a default. */
   event_thank_you_message?: string;
@@ -1327,7 +1330,7 @@ export interface PublicCelebrationGuest {
   celebration: { name: string; description: string };
   /** Which of the guest's invitations dresses the page (theme and card). */
   look_invitation_id?: string | null;
-  guest: { id: string; name: string; party_size: number; details_removed_at: string | null };
+  guest: { id: string; ref?: string; name: string; party_size: number; details_removed_at: string | null };
   events: PublicCelebrationEvent[];
   aso_ebis: { id: string; title: string }[];
   gift_page?: { id: string; title: string; remembrance?: boolean } | null;
@@ -1591,7 +1594,7 @@ export const asoEbiService = {
   publicGet: async (id: string): Promise<PublicAsoEbi> => (await api.get(`/aso-ebi-shop/${id}/`)).data,
   publicOrder: async (
     id: string,
-    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean; guest?: string },
+    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean } & GuestRef,
   ): Promise<PublicAsoEbiOrder> => (await api.post(`/aso-ebi-shop/${id}/orders/`, data)).data,
   myOrder: async (orderId: string): Promise<PublicAsoEbiOrder> => (await api.get(`/aso-ebi-orders/${orderId}/`)).data,
   transferSent: async (orderId: string): Promise<PublicAsoEbiOrder> =>
@@ -1737,7 +1740,7 @@ export const giftService = {
   publicGet: async (id: string): Promise<PublicGiftPage> => (await api.get(`/gift-shop/${id}/`)).data,
   give: async (
     id: string,
-    data: GiftInput & { consent: boolean; pay_online: boolean; invitation?: string; guest?: string },
+    data: GiftInput & { consent: boolean; pay_online: boolean } & GuestRef,
   ): Promise<PublicGift> => (await api.post(`/gift-shop/${id}/gifts/`, data)).data,
   myGift: async (giftId: string): Promise<PublicGift> => (await api.get(`/gifts/${giftId}/`)).data,
   transferSent: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/transfer-sent/`)).data,

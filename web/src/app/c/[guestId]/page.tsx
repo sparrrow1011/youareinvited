@@ -28,8 +28,8 @@ function GuestState({ title, body, busy = false }: { title?: string; body?: stri
 }
 
 /** A celebration guest's one page (/c/<guest id>): every event they're invited to, as tabs.
- *  Everything comes back in one request: guests aren't signed in, and the API
- *  allows only a few requests a minute without signing in. */
+ *  Everything comes back in one request: many guests share one address (venue Wi-Fi),
+ *  and the API limits requests per address for people not signed in. */
 export default function CelebrationGuestPage() {
   const params = useParams();
   const guestId = params.guestId as string;
@@ -110,6 +110,7 @@ export default function CelebrationGuestPage() {
       celebration={{
         name: data.celebration.name,
         guestId,
+        guestRef: data.guest.ref,
         look,
         tabs: data.events.map((e) => ({
           invitationId: e.invitation_id,

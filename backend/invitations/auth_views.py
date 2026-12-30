@@ -15,14 +15,16 @@ from google.auth.transport import requests as google_requests
 
 logger = logging.getLogger(__name__)
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import accounts
 from .account_serializers import AccountDeletionSerializer, AccountSettingsUpdateSerializer
+from .limits import password_guesses, too_many_guesses
 from .models import Event, Invitation
 from .serializers import EventSerializer, InvitationSerializer
 from .sessions import client_from, end_all_sessions, issue_tokens
@@ -125,6 +127,7 @@ def _signup_source(data):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
 def register(request):
     email = request.data.get('email', '').strip().lower()
     password = request.data.get('password', '')
@@ -175,11 +178,15 @@ def register(request):
 
 
 @api_view(['POST'])
+@authentication_classes([])  # a signed-in caller gets the same limit
 @permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
 def login(request):
     email = request.data.get('email', '').strip().lower()
     password = request.data.get('password', '')
 
+    if password_guesses(request, email).blocked():
+        return too_many_guesses()
     user = authenticate(request, username=email, password=password)
     if user is None:
         return Response(
@@ -341,6 +348,7 @@ def verify_email(request):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
 def google_auth(request):
     id_token_str = request.data.get('id_token', '').strip()
     if not id_token_str:
