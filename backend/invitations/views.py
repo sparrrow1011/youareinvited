@@ -44,6 +44,7 @@ from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
+from . import wallet
 from .plans import check_guest_limit, cover_hint, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -335,7 +336,8 @@ class InvitationViewSet(viewsets.ModelViewSet):
         return Response(payload)
 
     def get_permissions(self):
-        if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp', 'remove_my_details'):
+        if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp', 'remove_my_details',
+                           'wallet_apple', 'wallet_google'):
             # Guests can view their invitation; check_in handles its own auth logic
             return []
         if self.action in ('admin_undo_check_in', 'regenerate_images'):
@@ -430,6 +432,28 @@ class InvitationViewSet(viewsets.ModelViewSet):
         else:
             privacy.remove_guest_details(invitation)
         return Response(InvitationSerializer(invitation, context={'request': request}).data)
+
+    @action(detail=True, methods=['get'], url_path='wallet/apple',
+            permission_classes=[], authentication_classes=[])
+    def wallet_apple(self, request, pk=None):
+        """GET /api/invitations/{id}/wallet/apple/ — the guest's entry pass as an
+        Apple Wallet .pkpass. 404 until Apple Wallet keys are set."""
+        if not wallet.apple_enabled():
+            return Response({'detail': 'Apple Wallet is not set up yet.'}, status=status.HTTP_404_NOT_FOUND)
+        invitation = get_object_or_404(Invitation.objects.select_related('event'), pk=pk)
+        wallet_pass = wallet.track(invitation)
+        return wallet.pkpass_response(invitation, wallet_pass)
+
+    @action(detail=True, methods=['get'], url_path='wallet/google',
+            permission_classes=[], authentication_classes=[])
+    def wallet_google(self, request, pk=None):
+        """GET /api/invitations/{id}/wallet/google/ — {url} of the "Save to Google
+        Wallet" link for the guest's entry pass. 404 until Google Wallet keys are set."""
+        if not wallet.google_enabled():
+            return Response({'detail': 'Google Wallet is not set up yet.'}, status=status.HTTP_404_NOT_FOUND)
+        invitation = get_object_or_404(Invitation.objects.select_related('event'), pk=pk)
+        wallet.track(invitation, google=True)
+        return Response({'url': wallet.google_save_url(invitation)})
 
     @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])
     def rsvp(self, request, pk=None):

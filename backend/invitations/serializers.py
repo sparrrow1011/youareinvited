@@ -65,6 +65,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     brand_name = serializers.SerializerMethodField()
     brand_logo_url = serializers.SerializerMethodField()
     show_event_branding = serializers.SerializerMethodField()
+    wallet = serializers.SerializerMethodField()
 
     class Meta:
         model = Invitation
@@ -124,6 +125,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'brand_logo_url',
             'show_event_branding',
             'details_removed_at',
+            'wallet',
         ]
         read_only_fields = [
             'id', 'event', 'qr_code', 'e_invite_image', 'details_removed_at',
@@ -215,6 +217,12 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_show_event_branding(self, obj):
         profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
         return _public_brand_payload(profile)['show_event_branding']
+
+    def get_wallet(self, obj):
+        """Which wallet buttons the guest page can show."""
+        from . import wallet
+
+        return wallet.availability()
 
 
 class InvitationCreateSerializer(serializers.ModelSerializer):
