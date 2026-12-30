@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { isAxiosError } from 'axios';
+import RemoveMyDetails from '@/components/RemoveMyDetails';
 import { formatNaira, giftService, type PublicGift } from '@/lib/api';
 
 const errorText = (err: unknown, fallback: string): string => {
@@ -197,6 +198,16 @@ export default function MyGiftPage() {
         )}
 
         <p className="mt-6 text-center text-xs text-on-surface-variant">Keep this page&apos;s link to check your gift later. Only you and {hostName} can see it.</p>
+        {(gift.giver_phone || gift.giver_email || gift.message) && (
+          <RemoveMyDetails
+            what="phone number, email and message"
+            onRemove={async () => {
+              setGift(await giftService.removeMyDetails(giftId));
+              setEmail('');
+              setMessage({ kind: 'ok', text: 'Your details are removed from this gift.' });
+            }}
+          />
+        )}
         <p className="mt-10 text-center text-xs text-on-surface-variant">
           Made with <Link href="/" className="font-semibold text-on-surface">bidden</Link>
         </p>

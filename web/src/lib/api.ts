@@ -1560,11 +1560,13 @@ export const asoEbiService = {
   publicGet: async (id: string): Promise<PublicAsoEbi> => (await api.get(`/aso-ebi-shop/${id}/`)).data,
   publicOrder: async (
     id: string,
-    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean },
+    data: AsoEbiOrderInput & { consent: boolean; pay_online: boolean; guest?: string },
   ): Promise<PublicAsoEbiOrder> => (await api.post(`/aso-ebi-shop/${id}/orders/`, data)).data,
   myOrder: async (orderId: string): Promise<PublicAsoEbiOrder> => (await api.get(`/aso-ebi-orders/${orderId}/`)).data,
   transferSent: async (orderId: string): Promise<PublicAsoEbiOrder> =>
     (await api.post(`/aso-ebi-orders/${orderId}/transfer-sent/`)).data,
+  removeMyDetails: async (orderId: string): Promise<PublicAsoEbiOrder> =>
+    (await api.post(`/aso-ebi-orders/${orderId}/remove-my-details/`)).data,
   pay: async (orderId: string, email: string): Promise<{ authorization_url: string }> =>
     (await api.post(`/aso-ebi-orders/${orderId}/pay/`, { email })).data,
   verify: async (orderId: string): Promise<PublicAsoEbiOrder> =>
@@ -1708,6 +1710,7 @@ export const giftService = {
   ): Promise<PublicGift> => (await api.post(`/gift-shop/${id}/gifts/`, data)).data,
   myGift: async (giftId: string): Promise<PublicGift> => (await api.get(`/gifts/${giftId}/`)).data,
   transferSent: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/transfer-sent/`)).data,
+  removeMyDetails: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/remove-my-details/`)).data,
   pay: async (giftId: string, email: string): Promise<{ authorization_url: string }> =>
     (await api.post(`/gifts/${giftId}/pay/`, { email })).data,
   verify: async (giftId: string): Promise<PublicGift> => (await api.post(`/gifts/${giftId}/verify/`)).data,
