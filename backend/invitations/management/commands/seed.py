@@ -5,6 +5,9 @@ Usage:
     python manage.py seed              # create seed data (idempotent)
     python manage.py seed --flush      # wipe invitations/events/users first, then seed
 
+For development only: refuses to run unless DEBUG is on, and never on a live
+host. There is no override on purpose: --flush deletes every customer's data.
+
 Creates:
     - 1 superuser (platform admin, accessible via Django /admin and super-admin app)
     - 3 organizer accounts (1 pro, 2 free)
@@ -20,7 +23,8 @@ import datetime
 import os
 import random
 import secrets
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth.models import User
 from invitations.models import UserProfile, Event, Invitation
 
@@ -116,6 +120,11 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if settings.IS_PRODUCTION or not settings.DEBUG:
+            raise CommandError(
+                'seed is for development only and did nothing. It adds demo accounts, and --flush deletes all '
+                'events, invitations and accounts. On your own computer, set DEBUG=True to use it.'
+            )
         if options['flush']:
             self.stdout.write('Flushing existing seed data…')
             Invitation.objects.all().delete()
