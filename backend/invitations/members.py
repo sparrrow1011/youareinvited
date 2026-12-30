@@ -29,6 +29,18 @@ def _display_name(user) -> str:
     return full_name or user.email or user.username
 
 
+def public_host_name(user) -> str:
+    """The host's name as guests see it: their full name or brand name, never
+    their email address (guest pages are public). '' when neither is set."""
+    if user is None:
+        return ''
+    full_name = user.get_full_name().strip()
+    if full_name:
+        return full_name
+    profile = getattr(user, 'profile', None)
+    return (getattr(profile, 'brand_name', '') or '').strip()
+
+
 def invite_url(invite: EventInvite) -> str:
     return f"{settings.FRONTEND_URL.rstrip('/')}/join/{invite.token}"
 

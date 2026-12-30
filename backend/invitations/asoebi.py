@@ -34,7 +34,7 @@ from rest_framework.throttling import AnonRateThrottle
 
 from . import access, paystack, privacy
 from .hostpay import fee_for, online_switched_on, payout_account_for
-from .members import _display_name
+from .members import public_host_name
 from .models import (
     AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, CelebrationGuest, Event,
 )
@@ -311,7 +311,7 @@ def public_aso_payload(aso: AsoEbi, request=None) -> dict:
         'collection_note': aso.collection_note,
         'accepting_orders': accepting_orders(aso),
         'target': _target_payload(aso),
-        'host_name': _display_name(aso.owner),
+        'host_name': public_host_name(aso.owner),
         'options': [option_payload(o, sold, request, public=True) for o in aso.options.filter(is_active=True)],
         'can_pay_online': can_pay_online(aso),
         'fee_percent': settings.HOST_PAYMENTS_FEE_PERCENT,
@@ -328,7 +328,7 @@ def public_order_payload(order: AsoEbiOrder) -> dict:
         'title': aso.title,
         'target': _target_payload(aso),
         'collection_note': aso.collection_note,
-        'host_name': _display_name(aso.owner),
+        'host_name': public_host_name(aso.owner),
     }
     data['can_pay_online'] = order.status == AsoEbiOrder.Status.PENDING and can_pay_online(aso)
     data['online_total_kobo'] = order.subtotal_kobo + fee_for(order.subtotal_kobo)

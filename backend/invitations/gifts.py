@@ -36,7 +36,7 @@ from rest_framework.throttling import AnonRateThrottle
 from . import access, paystack, privacy
 from .asoebi import _image_url, _safe_cell, _target_payload
 from .hostpay import fee_for, fee_settings, online_switched_on, payout_account_for, payout_ready
-from .members import _display_name
+from .members import public_host_name
 from .models import Celebration, CelebrationGuest, Event, Gift, GiftPage, Invitation, WishlistItem
 from .phones import InvalidPhoneNumber, normalize_phone
 
@@ -264,7 +264,7 @@ def public_page_payload(page: GiftPage, request=None) -> dict:
         'accepts_cash': page.accepts_cash,
         'is_open': page.is_open,
         'target': _target_payload(page),
-        'host_name': _display_name(page.owner),
+        'host_name': public_host_name(page.owner),
         'items': [item_payload(i, given, request, public=True) for i in page.items.filter(is_active=True)],
         'can_pay_online': can_pay_online(page),
         **fee_settings(),
@@ -277,7 +277,7 @@ def public_gift_payload(gift: Gift) -> dict:
     for private in ('added_by_host', 'thanked_at'):
         data.pop(private)
     data['gift_page'] = {
-        'id': str(page.id), 'title': page.title, 'target': _target_payload(page), 'host_name': _display_name(page.owner),
+        'id': str(page.id), 'title': page.title, 'target': _target_payload(page), 'host_name': public_host_name(page.owner),
     }
     data['can_pay_online'] = gift.status == Gift.Status.PENDING and can_pay_online(page)
     data['online_total_kobo'] = gift.amount_kobo + fee_for(gift.amount_kobo)

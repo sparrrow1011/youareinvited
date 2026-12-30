@@ -195,7 +195,7 @@ def test_removing_an_item_with_gifts_hides_it(host, page, fridge):
 def test_public_page_shows_what_guests_need_and_no_gifts(page, fridge):
     give(page, item=str(fridge.id), amount_kobo=10000000)
     data = client_for().get(f'/api/gift-shop/{page.id}/').data
-    assert data['host_name']
+    assert data['host_name'] == ''  # no name set: never the host's email
     assert data['accepts_cash'] is True
     assert data['can_pay_online'] is False
     item = data['items'][0]
@@ -443,3 +443,18 @@ def test_gift_update_locks_only_the_gift_row(host, page, fridge, monkeypatch):
     response = host.patch(f'/api/gift-pages/{page.id}/gifts/{gift_id}/', {'status': 'received'}, format='json')
     assert response.status_code == 200
     assert calls == [('self',)]
+
+
+def test_public_pages_never_show_the_hosts_email(page, user):
+    user.first_name = user.last_name = ''
+    user.save()
+    from invitations.gifts import public_page_payload
+    assert public_page_payload(page)['host_name'] == ''
+    user.profile.brand_name = 'Ada Events'
+    user.profile.save()
+    page.refresh_from_db()
+    assert public_page_payload(page)['host_name'] == 'Ada Events'
+    user.first_name, user.last_name = 'Ada', 'Bello'
+    user.save()
+    page.refresh_from_db()
+    assert public_page_payload(page)['host_name'] == 'Ada Bello'
