@@ -125,15 +125,20 @@ services:
 
   # Saves the database once a day and keeps two weeks (docs/BACKUPS.md). The files
   # are in a plain folder on the server, so removing Docker volumes can't delete them.
-  # "unhealthy" in `docker compose ps` means there is no backup from the last 26 hours.
+  # Once BACKUP_S3_* is set, each day's backup is copied to S3 too.
+  # "unhealthy" in `docker compose ps` means the backup, or its S3 copy, is over 26 hours old.
   backup:
-    image: postgres:15-alpine
+    build: ./backup
     container_name: youareinvited-backup
     environment:
       PGHOST: postgres
       PGUSER: youareinvited
       PGDATABASE: youareinvited
       PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,7 +149,7 @@ services:
     init: true
     stop_signal: SIGTERM  # the image asks for SIGINT, which this script would ignore
     healthcheck:
-      test: ["CMD-SHELL", "find /backups -name 'db-*.dump' -mmin -1560 | grep -q ."]
+      test: ["CMD", "sh", "/scripts/backup.sh", "check"]
       interval: 5m
       timeout: 5s
       retries: 2
