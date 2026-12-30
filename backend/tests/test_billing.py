@@ -491,6 +491,12 @@ def test_webhook_ignores_unknown_references_and_other_events(api_client, paystac
 
 
 @pytest.mark.django_db
+def test_webhook_bursts_are_not_throttled(api_client, paystack_on):
+    event = {'event': 'transfer.success', 'data': {}}
+    assert {signed_webhook(api_client, event).status_code for _ in range(30)} == {200}
+
+
+@pytest.mark.django_db
 def test_a_late_smaller_payment_never_downgrades(auth_client, api_client, event, owambe, fake_paystack):
     small = start(auth_client, event, 'celebration')
     big = start(auth_client, event, 'owambe')

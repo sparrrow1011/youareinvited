@@ -463,3 +463,9 @@ def test_sms_drops_emoji_and_keeps_yoruba_names(termii, event):
     messaging.send_invitation(ada, messaging.CHANNEL_SMS, '{name} invited you! 🎉')
     assert termii.calls[0][1]['sms'] == 'Adébayo invited you!'
     assert termii.calls[0][1]['type'] == 'plain'
+
+
+@pytest.mark.django_db
+def test_a_burst_of_termii_reports_is_not_throttled(sent_whatsapp):
+    report = {'message_id': sent_whatsapp.provider_message_id, 'status': 'DELIVERED'}
+    assert {post_report(report).status_code for _ in range(30)} == {200}
