@@ -75,6 +75,7 @@ def _event_summary(event: Event) -> dict:
         'date': event.date,
         'start_time': event.start_time,
         'venue_name': event.venue_name,
+        'theme': event.theme,
         'invited': getattr(event, 'invited', 0),
         'rsvp_yes': getattr(event, 'rsvp_yes', 0),
         'rsvp_no': getattr(event, 'rsvp_no', 0),
@@ -85,13 +86,19 @@ def _event_summary(event: Event) -> dict:
 class CelebrationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Celebration
-        fields = ['id', 'name', 'description', 'guest_consent_at', 'created_at']
+        fields = ['id', 'name', 'description', 'look_event', 'guest_consent_at', 'created_at']
         read_only_fields = ['id', 'guest_consent_at', 'created_at']
 
     def validate_name(self, value):
         value = value.strip()
         if not value:
             raise serializers.ValidationError('Give the celebration a name.')
+        return value
+
+    def validate_look_event(self, value):
+        # Only one of this celebration's own events can dress its guest page.
+        if value is not None and (self.instance is None or value.celebration_id != self.instance.pk):
+            raise serializers.ValidationError('Pick one of the events in this celebration.')
         return value
 
 
@@ -650,6 +657,7 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
             'venue_name': event.venue_name,
             'venue_address': event.venue_address,
             'google_maps_url': event.google_maps_url,
+            'theme': event.theme,
             'invitation_id': str(invitation.id),
             'rsvp': _rsvp(invitation),
             'rsvp_guest_count': invitation.rsvp_guest_count,
@@ -657,6 +665,7 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
         })
     return {
         'celebration': {'name': celebration.name, 'description': celebration.description},
+        'look_invitation_id': _look_invitation_id(celebration, events),
         'guest': {
             'id': str(guest.id),
             'name': guest.name,
@@ -670,6 +679,22 @@ def public_guest_payload(guest: CelebrationGuest) -> dict:
         ],
         'gift_page': _open_gift_page(celebration),
     }
+
+
+def _look_invitation_id(celebration: Celebration, events: list[dict]) -> str | None:
+    """Which of the guest's own invitations dresses their page: the host's chosen
+    event if the guest is invited to it, else their first event with a theme,
+    else their first event. Never an event they aren't invited to."""
+    if not events:
+        return None
+    chosen = str(celebration.look_event_id) if celebration.look_event_id else None
+    for item in events:
+        if item['event_id'] == chosen:
+            return item['invitation_id']
+    for item in events:
+        if item['theme']:
+            return item['invitation_id']
+    return events[0]['invitation_id']
 
 
 def _open_gift_page(celebration) -> dict | None:

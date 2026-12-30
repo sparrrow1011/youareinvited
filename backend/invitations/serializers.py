@@ -46,6 +46,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_venue_address = serializers.CharField(source='event.venue_address', read_only=True)
     event_google_maps_url = serializers.CharField(source='event.google_maps_url', read_only=True)
     event_parking_info = serializers.CharField(source='event.parking_info', read_only=True)
+    event_dress_code = serializers.CharField(source='event.dress_code', read_only=True)
     event_hotel_info = serializers.CharField(source='event.hotel_info', read_only=True)
     event_travel_note = serializers.CharField(source='event.travel_note', read_only=True)
     event_theme = serializers.CharField(source='event.theme', read_only=True)
@@ -79,6 +80,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_venue_address',
             'event_google_maps_url',
             'event_parking_info',
+            'event_dress_code',
             'event_hotel_info',
             'event_travel_note',
             'event_theme',
@@ -330,7 +332,7 @@ class EventSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'owner', 'name', 'date', 'description',
             'start_time', 'venue_name', 'venue_address', 'google_maps_url',
-            'parking_info', 'hotel_info', 'travel_note',
+            'parking_info', 'hotel_info', 'travel_note', 'dress_code',
             'background_image', 'theme_hero_image', 'theme_secondary_image',
             'qr_zone', 'name_zone', 'tag_zone',
             'created_at', 'has_security_pin', 'whatsapp_message_template',

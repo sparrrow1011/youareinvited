@@ -303,6 +303,56 @@ def test_public_guest_page_lists_their_events(owner_client, celebration, events)
     assert 'phone_number' not in data['guest']
 
 
+def test_guest_page_look_follows_the_hosts_pick(owner_client, celebration, events):
+    trad, church = events
+    church.theme = 'wedding'
+    church.save(update_fields=['theme'])
+    guest = owner_client.post(
+        url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id), str(church.id)]}, format='json',
+    ).data
+    invites = guest['events']
+    public = f"/api/celebration-guests/{guest['id']}/"
+
+    # Nothing picked: the first of their events with a theme.
+    assert APIClient().get(public).data['look_invitation_id'] == invites[str(church.id)]['invitation_id']
+
+    assert owner_client.patch(url(celebration), {'look_event': str(trad.id)}, format='json').status_code == 200
+    assert APIClient().get(public).data['look_invitation_id'] == invites[str(trad.id)]['invitation_id']
+
+
+def test_guest_page_look_never_uses_an_event_they_are_not_invited_to(owner_client, celebration, events):
+    trad, church = events
+    celebration.look_event = church
+    celebration.save(update_fields=['look_event'])
+    guest = owner_client.post(url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id)]}, format='json').data
+    data = APIClient().get(f"/api/celebration-guests/{guest['id']}/").data
+    assert data['look_invitation_id'] == guest['events'][str(trad.id)]['invitation_id']
+
+
+def test_look_event_must_belong_to_the_celebration(owner_client, user, celebration, events):
+    other = Event.objects.create(owner=user, name='Birthday', date='2026-10-01')
+    response = owner_client.patch(url(celebration), {'look_event': str(other.id)}, format='json')
+    assert response.status_code == 400
+    assert owner_client.patch(url(celebration), {'look_event': None}, format='json').status_code == 200
+
+
+def test_celebration_guests_get_their_one_page_link(owner_client, celebration, events):
+    trad, _ = events
+    guest = owner_client.post(url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id)]}, format='json').data
+    invitation = Invitation.objects.get(event=trad, celebration_guest_id=guest['id'])
+    assert invitation.get_invitation_url() == f"https://app.example.test/c/{guest['id']}?e={trad.id}"
+    plain = Invitation.objects.create(event=trad, name='Walk-in')
+    assert plain.get_invitation_url() == f'https://app.example.test/invite/{plain.id}'
+
+
+def test_guests_see_each_events_dress_code(owner_client, celebration, events):
+    trad, _ = events
+    assert owner_client.patch(f'/api/events/{trad.id}/', {'dress_code': 'Aso-ebi: gold and green'}, format='json').status_code == 200
+    guest = owner_client.post(url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id)]}, format='json').data
+    invitation_id = guest['events'][str(trad.id)]['invitation_id']
+    assert APIClient().get(f'/api/invitations/{invitation_id}/').data['event_dress_code'] == 'Aso-ebi: gold and green'
+
+
 def test_guest_removes_details_everywhere(owner_client, celebration, events):
     trad, church = events
     guest = owner_client.post(url(celebration, 'guests/'), {
