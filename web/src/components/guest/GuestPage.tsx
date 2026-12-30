@@ -314,33 +314,19 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
 
   const removeDetails = async () => {
     if (preview) return;
-    if (celebration) {
-      const sure = window.confirm(
-        'Remove your phone number, meal choices, allergies, notes and any photos you added, from every event? '
-        + 'The host keeps your name so you can still get in at the gate. You will not get messages about these events.',
-      );
-      if (!sure) return;
-      setRemoving(true);
-      setRemoveError('');
-      try {
-        await celebration.onRemoveDetails();
-      } catch {
-        setRemoveError('Could not remove your details. Please try again.');
-      } finally {
-        setRemoving(false);
-      }
-      return;
-    }
     const ok = window.confirm(
-      'Remove your phone number, meal choice, allergies, notes and any photos you added? Your contact details and '
-      + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
-      + 'The host keeps your name so you can still get in at the gate. You will not get messages about this event.',
+      `Remove your phone number, meal choice, allergies, notes and any photos you added${celebration ? ', from every event' : ''}? `
+      + 'Your contact details and messages on gifts and aso-ebi orders go too, so the host may not be able to reach you '
+      + 'about an order. The host keeps your name so you can still get in at the gate. You will not get messages about '
+      + `${celebration ? 'these events' : 'this event'}.`,
     );
     if (!ok) return;
     setRemoving(true);
     setRemoveError('');
     try {
-      onChange?.(await invitationService.removeMyDetails(invitation.id));
+      if (celebration) await celebration.onRemoveDetails();
+      else onChange?.(await invitationService.removeMyDetails(invitation.id));
+      // Take the guest's own photos off the screen too.
       if (photos.length) {
         const forId = invitation.id;
         eventService.listPhotos(invitation.event, forId)
