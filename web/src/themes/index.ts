@@ -6,6 +6,7 @@ import OwambeTheme from './owambe';
 import RemembranceTheme from './remembrance';
 import ThanksgivingTheme from './thanksgiving';
 import TradTheme from './trad';
+import WhiteWeddingTheme from './whitewedding';
 import WeddingTheme from './wedding';
 
 export const THEMES: ThemeMeta[] = [
@@ -21,6 +22,23 @@ export const THEMES: ThemeMeta[] = [
       { key: 'time', label: 'Time', placeholder: '4PM Prompt' },
       { key: 'dressCode', label: 'Dress Code', placeholder: 'Garden formal in soft neutrals' },
       { key: 'note', label: 'Invitation Note', placeholder: 'Celebrate this day of joy and devotion with us.' },
+    ],
+  },
+  {
+    id: 'whitewedding',
+    name: 'White Wedding',
+    description: 'Light and formal: ivory and soft greens, the church and the reception as two stops',
+    accentColor: '#6E8B6A',
+    component: WhiteWeddingTheme,
+    occasions: ['wedding'],
+    extraFields: [
+      { key: 'location', label: 'Church', placeholder: 'Our Saviour Anglican Church, Tafawa Balewa Square, Lagos' },
+      { key: 'time', label: 'Church service time', placeholder: '10:00 am' },
+      { key: 'minister', label: 'Officiating minister', placeholder: 'The Ven. Dr. Samuel Okeke' },
+      { key: 'reception', label: 'Reception venue', placeholder: 'Harbour Point, Victoria Island' },
+      { key: 'receptionTime', label: 'Reception time', placeholder: '2:00 pm' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Formal. Ladies, please no white.' },
+      { key: 'note', label: 'Invitation note', placeholder: 'We would be honoured to have you witness our vows and celebrate with us after.' },
     ],
   },
   {

@@ -60,6 +60,10 @@ STYLES: dict[str, Style] = {
         kicker='Traditional engagement', guest_label='You are welcome', motif='stripes',
         extra={'green': '#1E4A38', 'gold': '#C9963A'},
     ),
+    'whitewedding': Style(
+        bg='#FBFAF5', ink='#2B3A2F', accent='#6E8B6A', muted='#66705F', line='#9DB394',
+        kicker='Together with their families', guest_label='Reserved for', motif='arch',
+    ),
     'introduction': Style(
         bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
         kicker='An introduction', guest_label='You are welcome', motif='calabash',
@@ -103,6 +107,10 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
             'bg': '#EEF1F6', 'ink': '#141B2D', 'accent': '#1F3F8A', 'muted': '#5A6478', 'line': '#9AA4B2',
             'extra': {'green': '#13285A', 'gold': '#9AA4B2'},
         },
+    },
+    'whitewedding': {
+        'blue': {'bg': '#FAFBFC', 'ink': '#23303B', 'accent': '#5F7E99', 'muted': '#5E6A75', 'line': '#A7BCCB'},
+        'blush': {'bg': '#FCF8F6', 'ink': '#3A2A27', 'accent': '#B07B70', 'muted': '#7A6460', 'line': '#D9B8A8'},
     },
     'introduction': {
         'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
@@ -308,6 +316,15 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
         draw.rectangle([0, 0, w, 300], fill=style.accent)
         draw.rectangle([44, 44, w - 44, 300], outline=style.line, width=4)
         return 96, h - 120
+    if motif == 'arch':
+        # A church window: an arched outline with a finer one inside.
+        for inset, colour, width in ((70, style.line, 3), (88, style.accent, 1)):
+            radius = (w - 2 * inset) // 2
+            draw.arc([inset, inset, w - inset, inset + 2 * radius], 180, 360, fill=colour, width=width)
+            draw.line([inset, inset + radius, inset, h - inset], fill=colour, width=width)
+            draw.line([w - inset, inset + radius, w - inset, h - inset], fill=colour, width=width)
+            draw.line([inset, h - inset, w - inset, h - inset], fill=colour, width=width)
+        return 300, h - 150
     if motif == 'calabash':
         # Carved calabash bands top and bottom, with a row of kola nuts.
         band = 64

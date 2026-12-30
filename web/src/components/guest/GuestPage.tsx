@@ -466,7 +466,8 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const scripture = themeText(themeData.scripture);
   const scriptureRef = themeText(themeData.scriptureRef);
   const music = themeText(themeData.music);
-  const reception = themeText(themeData.reception);
+  const reception = [themeText(themeData.reception), themeText(themeData.receptionTime)].filter(Boolean).join(' · ');
+  const minister = themeText(themeData.minister);
   // Remembrance writes its order of events as "what | when | where" lines.
   const programme = themeText(themeData.programme)
     .split('\n')
@@ -877,6 +878,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             )}
             {invitation.event_travel_note && (
               <div className="gp-row"><Icon name="directions_car" /><div><b>Getting there</b><span>{invitation.event_travel_note}</span></div></div>
+            )}
+            {minister && (
+              <div className="gp-row"><Icon name="church" /><div><b>Officiating</b><span>{minister}</span></div></div>
             )}
             {reception && (
               <div className="gp-row"><Icon name="restaurant" /><div><b>Reception</b><span>{reception}</span></div></div>

@@ -122,6 +122,14 @@ export default function GuestReveal({ look, eventName, guestName, onLeave, onDon
           </div>
         )}
 
+        {look === 'whitewedding' && (
+          <div className="gr-doors">
+            <i className="gr-doors-light" />
+            <i className="gr-door is-l" />
+            <i className="gr-door is-r" />
+          </div>
+        )}
+
         {look === 'introduction' && (
           <div className="gr-cal">
             <span className="gr-cal-kola"><i /><i /><i /></span>

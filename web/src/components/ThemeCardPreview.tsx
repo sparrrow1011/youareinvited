@@ -145,7 +145,7 @@ export default function ThemeCardPreview({
     return <WeddingPreview eventName={previewEventName} />;
   }
 
-  if (['trad', 'introduction', 'owambe', 'naming', 'thanksgiving', 'remembrance'].includes(themeId)) {
+  if (['trad', 'whitewedding', 'introduction', 'owambe', 'naming', 'thanksgiving', 'remembrance'].includes(themeId)) {
     return <ScaledThemePreview themeId={themeId} eventName={previewEventName} themeData={previewThemeData} />;
   }
 
