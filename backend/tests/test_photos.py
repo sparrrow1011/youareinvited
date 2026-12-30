@@ -350,3 +350,74 @@ def test_gallery_disabled_owner_can_still_list_photos(auth_client, locked_event)
     """Owner always sees their photos tab even when gallery is disabled."""
     response = auth_client.get(f'/api/events/{locked_event.id}/photos/')
     assert response.status_code == 200
+
+
+# ── After the event (B5) ──────────────────────────────────────────────────────
+
+def _lagos_today():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo('Africa/Lagos')).date()
+
+
+def _guest(event, monkeypatch, **fields):
+    from django.utils import timezone
+
+    monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
+    monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
+    if fields.pop('replied_yes', False):
+        fields.update(rsvp_attending=True, rsvp_responded_at=timezone.now())
+    return Invitation.objects.create(name='Chidi', event=event, **fields)
+
+
+@pytest.mark.django_db
+@override_settings(DEFAULT_FILE_STORAGE='django.core.files.storage.InMemoryStorage')
+def test_after_the_event_guests_who_said_yes_can_add_photos(api_client, user, monkeypatch):
+    past = Event.objects.create(owner=user, name='Past', date='2026-01-10', features={'gallery': True})
+    yes = _guest(past, monkeypatch, replied_yes=True)
+    url = f'/api/events/{past.id}/photos/?invitation={yes.id}'
+    assert api_client.get(url).status_code == 200
+    assert api_client.post(url, {'image': _make_jpeg()}, format='multipart').status_code == 201
+
+
+@pytest.mark.django_db
+def test_after_the_event_guests_who_said_no_or_never_replied_cannot(api_client, user, monkeypatch):
+    past = Event.objects.create(owner=user, name='Past', date='2026-01-10', features={'gallery': True})
+    no = _guest(past, monkeypatch, rsvp_attending=False)
+    silent = _guest(past, monkeypatch)
+    for guest in (no, silent):
+        assert api_client.get(f'/api/events/{past.id}/photos/', {'invitation': str(guest.id)}).status_code == 403
+
+
+@pytest.mark.django_db
+def test_before_the_day_after_a_yes_is_not_enough(api_client, user, monkeypatch):
+    from datetime import timedelta
+
+    for day in (_lagos_today() + timedelta(days=3), _lagos_today()):
+        upcoming = Event.objects.create(owner=user, name='Soon', date=day, features={'gallery': True})
+        yes = _guest(upcoming, monkeypatch, replied_yes=True)
+        assert api_client.get(f'/api/events/{upcoming.id}/photos/', {'invitation': str(yes.id)}).status_code == 403
+
+
+@pytest.mark.django_db
+def test_guest_page_says_when_the_event_is_over_and_carries_the_thank_you(user, monkeypatch):
+    from invitations.serializers import InvitationSerializer
+
+    past = Event.objects.create(owner=user, name='Past', date='2026-01-10', thank_you_message='We loved it!')
+    data = InvitationSerializer(_guest(past, monkeypatch)).data
+    assert data['event_is_over'] is True
+    assert data['event_thank_you_message'] == 'We loved it!'
+
+    soon = Event.objects.create(owner=user, name='Soon', date=_lagos_today())
+    assert InvitationSerializer(_guest(soon, monkeypatch)).data['event_is_over'] is False
+
+
+@pytest.mark.django_db
+def test_host_can_save_a_thank_you_message(auth_client, user):
+    event = Event.objects.create(owner=user, name='Mine', date='2027-03-01')
+    response = auth_client.patch(f'/api/events/{event.id}/', {'thank_you_message': 'Thank you all!'}, format='json')
+    assert response.status_code == 200
+    assert response.data['thank_you_message'] == 'Thank you all!'
+    event.refresh_from_db()
+    assert event.thank_you_message == 'Thank you all!'
