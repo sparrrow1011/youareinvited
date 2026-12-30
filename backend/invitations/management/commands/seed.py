@@ -10,33 +10,35 @@ Creates:
     - 3 organizer accounts (1 pro, 2 free)
     - 2-3 events per organizer
     - 5-10 invitations per event (no image generation — fast)
+
+Passwords come from SEED_ADMIN_PASSWORD and SEED_ORGANIZER_PASSWORD, or are random.
+They are printed when set. An existing account keeps its password, except the
+superuser's when SEED_ADMIN_PASSWORD is given.
 """
 
 import datetime
+import os
 import random
+import secrets
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
 from invitations.models import UserProfile, Event, Invitation
 
 SUPERUSER_EMAIL = 'admin@youareinvited.com'
-SUPERUSER_PASSWORD = 'admin1234!'
 
 ORGANIZERS = [
     {
         'email': 'sara@example.com',
-        'password': 'Password123!',
         'plan': 'pro',
         'watermark_override': True,
     },
     {
         'email': 'james@example.com',
-        'password': 'Password123!',
         'plan': 'free',
         'watermark_override': False,
     },
     {
         'email': 'amira@example.com',
-        'password': 'Password123!',
         'plan': 'free',
         'watermark_override': False,
     },
@@ -130,7 +132,12 @@ class Command(BaseCommand):
                 'is_superuser': True,
             },
         )
-        superuser.set_password(SUPERUSER_PASSWORD)
+        admin_password = os.environ.get('SEED_ADMIN_PASSWORD') or None
+        # The first migration may have made this account with no password.
+        if not admin_password and (created or not superuser.has_usable_password()):
+            admin_password = secrets.token_urlsafe(12)
+        if admin_password:
+            superuser.set_password(admin_password)
         superuser.is_staff = True
         superuser.is_superuser = True
         superuser.save()
@@ -143,6 +150,8 @@ class Command(BaseCommand):
         profile.save()
 
         # ── Organizers ─────────────────────────────────────────────────
+        organizer_password = os.environ.get('SEED_ORGANIZER_PASSWORD') or secrets.token_urlsafe(12)
+        new_organizers = []
         organizer_users = {}
         for org in ORGANIZERS:
             user, created = User.objects.get_or_create(
@@ -150,8 +159,9 @@ class Command(BaseCommand):
                 defaults={'username': org['email']},
             )
             if created:
-                user.set_password(org['password'])
+                user.set_password(organizer_password)
                 user.save()
+                new_organizers.append(org['email'])
                 self.stdout.write(f'  Created organizer: {org["email"]} ({org["plan"]})')
             else:
                 self.stdout.write(f'  Organizer already exists: {org["email"]}')
@@ -209,8 +219,9 @@ class Command(BaseCommand):
         self.stdout.write('')
         self.stdout.write('  Superuser login:')
         self.stdout.write(f'    Email:    {SUPERUSER_EMAIL}')
-        self.stdout.write(f'    Password: {SUPERUSER_PASSWORD}')
+        self.stdout.write(f'    Password: {admin_password or "(unchanged)"}')
         self.stdout.write('')
-        self.stdout.write('  Organizer logins (password: Password123!):')
+        self.stdout.write(f'  Organizer logins (password for new ones: {organizer_password}):')
         for org in ORGANIZERS:
-            self.stdout.write(f'    {org["email"]}  ({org["plan"]})')
+            note = '' if org['email'] in new_organizers else ', password unchanged'
+            self.stdout.write(f'    {org["email"]}  ({org["plan"]}{note})')

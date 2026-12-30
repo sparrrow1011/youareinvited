@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { isAxiosError } from 'axios';
 import {
   celebrationService,
   type Invitation,
@@ -35,7 +36,7 @@ export default function CelebrationGuestPage() {
   const [data, setData] = useState<PublicCelebrationGuest | null>(null);
   const [invitations, setInvitations] = useState<Record<string, Invitation>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'' | 'missing' | 'busy'>('');
   // Opening a tab counts as a view for that event, once per visit.
   const viewed = useRef(new Set<string>());
 
@@ -56,7 +57,7 @@ export default function CelebrationGuestPage() {
         if (guest.open_invitation_id) viewed.current.add(guest.open_invitation_id);
         show(guest);
       })
-      .catch(() => setFailed(true));
+      .catch((err) => setFailed(isAxiosError(err) && err.response?.status === 429 ? 'busy' : 'missing'));
   }, [guestId, show]);
 
   const select = (invitationId: string) => {
@@ -79,6 +80,9 @@ export default function CelebrationGuestPage() {
     show(await celebrationService.removeMyDetails(guestId));
   };
 
+  if (failed === 'busy') {
+    return <GuestState title="Too many tries" body="Please wait a minute, then open your link again." />;
+  }
   if (failed) {
     return (
       <GuestState

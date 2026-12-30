@@ -25,6 +25,7 @@ urlpatterns = [
     path('payments/paystack/webhook/', billing.paystack_webhook),
     path('messaging/channels/', messaging_views.channels),
     path('messaging/termii/webhook/', messaging_views.termii_webhook),
+    path('messaging/meta/webhook/', messaging_views.meta_webhook),
     path('celebration-guests/<uuid:guest_id>/', celebrations.public_guest),
     path('celebration-guests/<uuid:guest_id>/remove-my-details/', celebrations.public_remove_details),
     path('planner/', planner.summary),

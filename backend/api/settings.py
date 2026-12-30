@@ -387,7 +387,7 @@ HOST_PAYMENTS_FEE_FLAT_KOBO = config(
     'HOST_PAYMENTS_FEE_FLAT_KOBO', default=config('ASO_EBI_FEE_FLAT_KOBO', default=10000, cast=int), cast=int,
 )
 
-# Messaging. Termii sends both WhatsApp (approved templates) and SMS, billed in
+# Messaging. Termii can send both WhatsApp (approved templates) and SMS, billed in
 # naira. Each Termii account has its own base URL (shown on the dashboard).
 TERMII_API_KEY = config('TERMII_API_KEY', default='').strip()
 TERMII_BASE_URL = (config('TERMII_BASE_URL', default='').strip() or 'https://api.ng.termii.com').rstrip('/')
@@ -404,7 +404,23 @@ TERMII_WHATSAPP_REMINDER_TEMPLATE_ID = config('TERMII_WHATSAPP_REMINDER_TEMPLATE
 TERMII_WHATSAPP_TEMPLATE_KEYS = (config('TERMII_WHATSAPP_TEMPLATE_KEYS', default='').strip() or 'name,event,link')
 # Secret Termii signs delivery reports with (X-Termii-Signature, HMAC-SHA512).
 TERMII_WEBHOOK_SECRET = config('TERMII_WEBHOOK_SECRET', default='').strip()
-# Which provider sends automatic WhatsApp messages: 'termii' or 'twilio'.
+# WhatsApp straight through Meta's Cloud API (WHATSAPP_PROVIDER=meta). SMS stays with Termii.
+# Use a permanent system-user token; the dashboard's test token expires within a day.
+META_WHATSAPP_ACCESS_TOKEN = config('META_WHATSAPP_ACCESS_TOKEN', default='').strip()
+META_WHATSAPP_PHONE_NUMBER_ID = config('META_WHATSAPP_PHONE_NUMBER_ID', default='').strip()  # not the number itself
+META_WHATSAPP_TEMPLATE_NAME = config('META_WHATSAPP_TEMPLATE_NAME', default='').strip()
+# Approved reminder template (same placeholders). Without it, reminders go by SMS.
+META_WHATSAPP_REMINDER_TEMPLATE_NAME = config('META_WHATSAPP_REMINDER_TEMPLATE_NAME', default='').strip()
+# Must match the language the templates were approved in, e.g. en, en_US or en_GB.
+META_WHATSAPP_TEMPLATE_LANGUAGE = (config('META_WHATSAPP_TEMPLATE_LANGUAGE', default='').strip() or 'en')
+# Placeholders for guest name, event name and link, in that order. '1,2,3' for numbered templates.
+META_WHATSAPP_TEMPLATE_KEYS = (config('META_WHATSAPP_TEMPLATE_KEYS', default='').strip() or 'name,event,link')
+# Signs webhook calls (X-Hub-Signature-256): the app's secret, under App settings > Basic.
+META_APP_SECRET = config('META_APP_SECRET', default='').strip()
+# Any random string; the same one goes in the App Dashboard next to the webhook URL.
+META_WEBHOOK_VERIFY_TOKEN = config('META_WEBHOOK_VERIFY_TOKEN', default='').strip()
+META_GRAPH_API_VERSION = (config('META_GRAPH_API_VERSION', default='').strip() or 'v27.0')
+# Which provider sends automatic WhatsApp messages: 'termii', 'meta' or 'twilio'.
 WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()
 
 # Wallet passes (workplan A2). Each wallet switches on once its keys are set;

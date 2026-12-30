@@ -316,7 +316,7 @@ def send_whatsapp_invitations(
 
 @task()
 def send_fallback_sms(*, message_log_id: str) -> dict:
-    """Send the SMS for a WhatsApp message that Termii reported as failed."""
+    """Send the SMS for a WhatsApp message that the provider reported as failed."""
     from .messaging import send_fallback_sms as send
     from .models import MessageLog
 

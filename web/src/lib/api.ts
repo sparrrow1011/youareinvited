@@ -914,7 +914,7 @@ export const invitationService = {
     failed_count: number;
     link_preview: string;
     timestamp: string;
-    sent_via: 'termii' | 'twilio' | 'sms' | 'wa_me';
+    sent_via: 'termii' | 'meta' | 'twilio' | 'sms' | 'wa_me';
     channel?: SendChannel;
     /** True when messages are being sent by a background job. */
     queued?: boolean;
@@ -928,7 +928,7 @@ export const invitationService = {
   },
 };
 
-// ── Messaging (WhatsApp and SMS through Termii) ───────────────
+// ── Messaging (WhatsApp and SMS) ───────────────
 /** whatsapp_sms = WhatsApp first, SMS if WhatsApp fails. */
 export type SendChannel = 'whatsapp' | 'sms' | 'whatsapp_sms';
 
@@ -936,7 +936,7 @@ export interface MessagingChannels {
   whatsapp: boolean;
   sms: boolean;
   whatsapp_sms: boolean;
-  whatsapp_provider: 'termii' | 'twilio';
+  whatsapp_provider: 'termii' | 'meta' | 'twilio';
 }
 
 export const messagingService = {

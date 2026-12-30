@@ -1,15 +1,18 @@
 """Sending WhatsApp and SMS messages to guests.
 
-Termii sends both, billed in naira:
+Termii can send both, billed in naira:
   - WhatsApp: an approved template (business-initiated WhatsApp messages
     must use one), filled with the guest's name, the event name and the link.
   - SMS: the host's own message text.
-Twilio can still send WhatsApp (WHATSAPP_PROVIDER=twilio).
+WHATSAPP_PROVIDER=meta sends WhatsApp straight through Meta's Cloud API (also
+approved templates); SMS stays with Termii. Twilio can still send WhatsApp
+(WHATSAPP_PROVIDER=twilio).
 
-A provider's first answer only means "accepted". Termii's delivery reports
-(see handle_termii_report) update MessageLog later, and a failed WhatsApp
-message then sends the SMS fallback.
+A provider's first answer only means "accepted". Delivery reports (see
+handle_termii_report and handle_meta_status) update MessageLog later, and a
+failed WhatsApp message then sends the SMS fallback.
 https://developers.termii.com/messaging-api · /templates · /events-and-reports
+https://developers.facebook.com/documentation/business-messaging/whatsapp/
 """
 
 from __future__ import annotations
@@ -137,6 +140,82 @@ def is_valid_termii_signature(raw_body: bytes, signature: str | None) -> bool:
     return hmac.compare_digest(expected, signature.strip().lower())
 
 
+# ── Meta (WhatsApp Cloud API) ─────────────────────────────────────────────────
+
+def _meta_configured(template_name: str) -> bool:
+    return bool(settings.META_WHATSAPP_ACCESS_TOKEN and settings.META_WHATSAPP_PHONE_NUMBER_ID and template_name)
+
+
+def _meta_error(error: dict) -> str:
+    """One line for MessageLog.error, from an API error or a failed status."""
+    details = (error.get('error_data') or {}).get('details')
+    text = str(details or error.get('message') or error.get('title') or 'Unknown error')
+    code = error.get('code')
+    return (f'{text} (Meta {code})' if code else text)[:255]
+
+
+def meta_send_whatsapp_template(
+    to_e164: str, *, name: str, event: str, link: str, template_name: str | None = None,
+) -> SendResult:
+    template_name = template_name or settings.META_WHATSAPP_TEMPLATE_NAME
+    if not _meta_configured(template_name):
+        return SendResult(False, 'meta', error='Meta WhatsApp is not configured.')
+    keys = [key.strip() for key in settings.META_WHATSAPP_TEMPLATE_KEYS.split(',')]
+    if len(keys) != 3 or not all(keys):
+        return SendResult(False, 'meta', error='META_WHATSAPP_TEMPLATE_KEYS must list 3 keys.')
+    parameters = []
+    for key, value in zip(keys, [name, event, link]):
+        # Meta rejects values with line breaks, tabs or long runs of spaces.
+        parameter = {'type': 'text', 'text': ' '.join(value.split())}
+        if not key.isdigit():  # {{1}} placeholders are matched by order, {{name}} ones by name
+            parameter['parameter_name'] = key
+        parameters.append(parameter)
+    try:
+        response = requests.post(
+            f'https://graph.facebook.com/{settings.META_GRAPH_API_VERSION}'
+            f'/{settings.META_WHATSAPP_PHONE_NUMBER_ID}/messages',
+            json={
+                'messaging_product': 'whatsapp',
+                'recipient_type': 'individual',
+                'to': digits_only(to_e164),
+                'type': 'template',
+                'template': {
+                    'name': template_name,
+                    'language': {'code': settings.META_WHATSAPP_TEMPLATE_LANGUAGE},
+                    'components': [{'type': 'body', 'parameters': parameters}],
+                },
+            },
+            headers={'Authorization': f'Bearer {settings.META_WHATSAPP_ACCESS_TOKEN}'},
+            timeout=TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as exc:
+        logger.warning('Meta WhatsApp send failed: %s', exc)
+        return SendResult(False, 'meta', error='Could not reach Meta.')
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code >= 400 or body.get('error'):
+        return SendResult(False, 'meta', error=_meta_error(
+            body.get('error') or {'message': f'Unexpected response from Meta (HTTP {response.status_code}).'},
+        ))
+    messages = body.get('messages') or [{}]
+    return SendResult(True, 'meta', message_id=str(messages[0].get('id') or ''))
+
+
+def is_valid_meta_signature(raw_body: bytes, signature: str | None) -> bool:
+    secret = settings.META_APP_SECRET
+    if not secret or not signature:
+        return False
+    expected = 'sha256=' + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), signature.strip().encode())
+
+
+def is_valid_meta_verify_token(token: str | None) -> bool:
+    expected = settings.META_WEBHOOK_VERIFY_TOKEN
+    return bool(expected and token) and hmac.compare_digest(expected.encode(), token.encode())
+
+
 # ── Twilio (WhatsApp only, kept behind the switch) ────────────────────────────
 
 def twilio_whatsapp_configured() -> bool:
@@ -162,6 +241,8 @@ def twilio_send_whatsapp(to_e164: str, text: str) -> SendResult:
 def whatsapp_configured() -> bool:
     if settings.WHATSAPP_PROVIDER == 'twilio':
         return twilio_whatsapp_configured()
+    if settings.WHATSAPP_PROVIDER == 'meta':
+        return _meta_configured(settings.META_WHATSAPP_TEMPLATE_NAME)
     return termii_whatsapp_configured()
 
 
@@ -187,6 +268,8 @@ def channel_available(channel: str) -> bool:
 def reminder_whatsapp_configured() -> bool:
     if settings.WHATSAPP_PROVIDER == 'twilio':
         return twilio_whatsapp_configured()
+    if settings.WHATSAPP_PROVIDER == 'meta':
+        return _meta_configured(settings.META_WHATSAPP_REMINDER_TEMPLATE_NAME)
     return bool(
         settings.TERMII_API_KEY and settings.TERMII_WHATSAPP_DEVICE_ID
         and settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID
@@ -281,20 +364,24 @@ def send_sms(invitation: Invitation, text: str, to: str, reminder=None) -> Messa
 
 def send_whatsapp(
     invitation: Invitation, message_template: str, to: str, fallback_text: str = '',
-    *, template_id: str | None = None, reminder=None,
+    *, reminder=None,
 ) -> MessageLog:
-    """WhatsApp: an approved Termii template (the invitation one unless
-    template_id is given), or the rendered text through Twilio."""
+    """WhatsApp: the approved invitation (or reminder) template through Meta or
+    Termii, or the rendered text through Twilio."""
     if settings.WHATSAPP_PROVIDER == 'twilio':
         result = twilio_send_whatsapp(to, sms_text(message_template, invitation))
     else:
-        result = termii_send_whatsapp_template(
-            to,
-            name=invitation.name,
-            event=invitation.event.name,
-            link=invitation.get_invitation_url(),
-            template_id=template_id,
-        )
+        values = {
+            'name': invitation.name, 'event': invitation.event.name, 'link': invitation.get_invitation_url(),
+        }
+        if settings.WHATSAPP_PROVIDER == 'meta':
+            result = meta_send_whatsapp_template(
+                to, **values, template_name=settings.META_WHATSAPP_REMINDER_TEMPLATE_NAME if reminder else None,
+            )
+        else:
+            result = termii_send_whatsapp_template(
+                to, **values, template_id=settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID if reminder else None,
+            )
     if result.ok and reminder is None:
         Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
     return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text, reminder=reminder)
@@ -344,8 +431,7 @@ def send_reminder(invitation: Invitation, reminder, channel: str) -> list[Messag
 
     fallback = text if channel == CHANNEL_WHATSAPP_THEN_SMS else ''
     whatsapp = send_whatsapp(
-        invitation, text, to, fallback_text=fallback,
-        template_id=settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID, reminder=reminder,
+        invitation, text, to, fallback_text=fallback, reminder=reminder,
     )
     if whatsapp.status == MessageLog.Status.FAILED and channel == CHANNEL_WHATSAPP_THEN_SMS:
         return [whatsapp, send_sms(invitation, text, to, reminder=reminder)]
@@ -376,9 +462,51 @@ def handle_termii_report(payload: dict) -> MessageLog | None:
     else:
         return log  # "Message Sent" and the like: nothing new yet.
 
-    updated = MessageLog.objects.filter(pk=log.pk).exclude(status=new_status).update(
+    return _apply_report(log, new_status, str(payload.get('status')))
+
+
+META_DELIVERED_STATUSES = ('delivered', 'read')  # 'read' can arrive without a 'delivered'
+
+
+def is_early_meta_report(payload: dict) -> bool:
+    """A delivery or failure from the last minute. If its message is unknown, we may still be saving it."""
+    try:
+        age = timezone.now().timestamp() - int(payload.get('timestamp') or 0)
+    except (TypeError, ValueError):
+        return False
+    return payload.get('status') in (*META_DELIVERED_STATUSES, 'failed') and age < 60
+
+
+def handle_meta_status(payload: dict) -> MessageLog | None:
+    """Apply one entry of a Meta webhook's `statuses`. Returns the message it was about, if known."""
+    message_id = str(payload.get('id') or '').strip()
+    if not message_id:
+        return None
+    log = MessageLog.objects.filter(provider='meta', provider_message_id=message_id).select_related(
+        'invitation__event',
+    ).first()
+    if log is None:
+        return None
+    status = payload.get('status')
+    if status in META_DELIVERED_STATUSES:
+        return _apply_report(log, MessageLog.Status.DELIVERED)
+    if status == 'failed':
+        errors = payload.get('errors') or [{}]
+        # Meta doesn't promise order: a late 'failed' must not undo a delivery.
+        return _apply_report(
+            log, MessageLog.Status.FAILED, _meta_error(errors[0]), keep=(MessageLog.Status.DELIVERED,),
+        )
+    return log
+
+
+def _apply_report(log: MessageLog, new_status: str, error: str = '', keep: tuple = ()) -> MessageLog:
+    """Save a delivery report, and queue the SMS fallback if WhatsApp failed.
+
+    A message whose status is in `keep` is left as it is.
+    """
+    updated = MessageLog.objects.filter(pk=log.pk).exclude(status__in=(new_status, *keep)).update(
         status=new_status,
-        error='' if new_status == MessageLog.Status.DELIVERED else str(payload.get('status'))[:255],
+        error='' if new_status == MessageLog.Status.DELIVERED else error[:255],
     )
     log.refresh_from_db()
     if (
