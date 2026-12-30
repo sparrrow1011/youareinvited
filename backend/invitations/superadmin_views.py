@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from invitations.models import Invitation, Event, KNOWN_EVENT_FEATURES, UserProfile
+from invitations.signups import GUEST_SOURCES
 
 
 def _user_dict(user):
@@ -45,8 +46,8 @@ def superadmin_stats(request):
     total_checked_in = Invitation.objects.filter(checked_in=True).count()
     checkin_rate = (total_checked_in / total_invitations * 100) if total_invitations > 0 else 0
 
-    # Hosts who signed up from "Create your own" on a guest's invitation.
-    guest_page_signups = UserProfile.objects.filter(signup_source='guest_page').count()
+    # Hosts who signed up from a guest's invitation (split by place in signups.py).
+    guest_page_signups = UserProfile.objects.filter(signup_source__in=GUEST_SOURCES).count()
 
     return Response({
         'guest_page_signups': guest_page_signups,

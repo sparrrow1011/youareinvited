@@ -73,13 +73,17 @@ class UserProfile(models.Model):
     watermark_override = models.BooleanField(default=False)
     email_verified = models.BooleanField(default=True)
     default_whatsapp_message_template = models.CharField(max_length=5000, blank=True, default='')
-    # Where this host came from when they signed up: 'guest_page' when they
-    # tapped "Create your own" on a guest's invitation, else blank.
+    # Where on a guest's invitation they tapped to sign up, and which wording
+    # they saw (see signups.py). Blank for everyone else.
     signup_source = models.CharField(max_length=32, blank=True, default='')
+    signup_wording = models.CharField(max_length=8, blank=True, default='')
     signup_event = models.ForeignKey(
         'Event', on_delete=models.SET_NULL, null=True, blank=True, related_name='signups',
         help_text='The event whose guest page this host signed up from.',
     )
+    # Hosts bring hosts (see referrals.py): their own link's code, and whose link they came through.
+    referral_code = models.CharField(max_length=16, unique=True, null=True, blank=True)
+    referred_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='referred_hosts')
     # When they agreed to the Terms and Privacy Policy (shown at signup).
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     # Planner plan (roadmap 2.6): paid passes, each adding days to planner_until.
@@ -706,7 +710,11 @@ class Payment(models.Model):
     previous_tier = models.ForeignKey(
         PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
     )
-    amount_kobo = models.PositiveIntegerField()
+    amount_kobo = models.PositiveIntegerField(help_text='What was charged, after any referral credit.')
+    credit_kobo = models.PositiveIntegerField(default=0, help_text='Referral credit taken off the price.')
+    authorization_url = models.URLField(
+        max_length=500, blank=True, default='', help_text="Paystack's payment page, reopened when a checkout with credit is retried.",
+    )
     currency = models.CharField(max_length=3, default='NGN')
     reference = models.CharField(max_length=64, unique=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
@@ -1203,6 +1211,10 @@ class GiftPage(models.Model):
     account_name = models.CharField(max_length=150, blank=True, default='')
     is_open = models.BooleanField(default=True)
     online_payments = models.BooleanField(default=False, help_text='Guests can give in the app (Paystack).')
+    # The live gift wall on a screen at the venue (see gift_wall.py).
+    wall_on = models.BooleanField(default=False)
+    wall_review = models.BooleanField(default=False, help_text='A gift shows only after the hosts approve it.')
+    wall_key = models.CharField(max_length=48, blank=True, default='', db_index=True)  # the screen's secret link
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1264,6 +1276,11 @@ class Gift(models.Model):
         CASH = 'cash', 'Cash'
         ONLINE = 'online', 'Given in the app'
 
+    class WallState(models.TextChoices):
+        AUTO = '', 'Not looked at'
+        SHOWN = 'shown', 'Approved'
+        HIDDEN = 'hidden', 'Hidden'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     gift_page = models.ForeignKey(GiftPage, on_delete=models.PROTECT, related_name='gifts')
     item = models.ForeignKey(WishlistItem, null=True, blank=True, on_delete=models.PROTECT, related_name='gifts')
@@ -1292,6 +1309,10 @@ class Gift(models.Model):
     channel = models.CharField(max_length=32, blank=True, default='')
     added_by_host = models.BooleanField(default=False)
     consent_at = models.DateTimeField(null=True, blank=True)
+    # The sender's yes to showing their name and message on the gift wall.
+    wall_consent_at = models.DateTimeField(null=True, blank=True)
+    wall_show_amount = models.BooleanField(default=False)
+    wall_state = models.CharField(max_length=8, choices=WallState.choices, blank=True, default=WallState.AUTO)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1402,6 +1423,9 @@ class PlannerEvent(models.Model):
         PlannerClient, null=True, blank=True, on_delete=models.SET_NULL, related_name='event_links',
     )
     covered = models.BooleanField(default=False)
+    show_brand = models.BooleanField(
+        default=False, help_text="Guests see the planner's name and logo while their plan covers the event.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1501,3 +1525,46 @@ class WrongGuess(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['key', 'created_at'], name='wrong_guess_key_time')]
+
+
+class SignupPromptCount(models.Model):
+    """How often guests saw and tapped each "host your own" wording in a day.
+    Totals only, nothing about the guest (see signups.py)."""
+
+    day = models.DateField()
+    place = models.CharField(max_length=32)
+    wording = models.CharField(max_length=8)
+    shown = models.PositiveIntegerField(default=0)
+    tapped = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['day', 'place', 'wording'], name='unique_signup_prompt_day')]
+
+
+class ReferralCredit(models.Model):
+    """Credit a host earned by bringing another host, or used on a plan (see referrals.py)."""
+
+    class Kind(models.TextChoices):
+        EARNED = 'earned', 'Earned'
+        SPENT = 'spent', 'Used'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referral_credits')
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    amount_kobo = models.PositiveIntegerField()
+    # The payment that earned it (the friend's) or used it (the host's own).
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name='referral_credits')
+    friend = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    void_at = models.DateTimeField(null=True, blank=True, help_text='Set when the payment was fully refunded.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['user', 'kind'])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['friend'], condition=models.Q(kind='earned', void_at__isnull=True), name='one_credit_per_friend',
+            ),
+            models.UniqueConstraint(fields=['payment', 'kind'], name='one_credit_entry_per_payment'),
+        ]
+
+    def __str__(self):
+        return f"{self.user} {self.kind} ₦{self.amount_kobo // 100:,}"

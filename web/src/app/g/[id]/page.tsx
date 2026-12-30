@@ -7,6 +7,8 @@ import { isAxiosError } from 'axios';
 import { asoEbiFee, formatNaira, giftService, type PublicGiftPage, type WishlistItem } from '@/lib/api';
 import { takeGuestRef, type GuestRef } from '@/lib/guestRef';
 import GuestShell from '@/components/guest/GuestShell';
+import MadeWithBidden from '@/components/guest/MadeWithBidden';
+import WallChoice from '@/components/guest/WallChoice';
 
 const formatDate = (iso: string): string =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -40,6 +42,7 @@ export default function GiveGiftPage() {
   const [amount, setAmount] = useState('');
   const [giver, setGiver] = useState({ name: '', phone: '', email: '', message: '' });
   const [consent, setConsent] = useState(false);
+  const [wall, setWall] = useState({ show: false, show_amount: false });
   const [payOnline, setPayOnline] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -112,6 +115,8 @@ export default function GiveGiftPage() {
         item: itemId,
         consent,
         pay_online: online,
+        wall: wall.show,
+        wall_amount: wall.show_amount,
         ...from,
       });
       if (gift.authorization_url) {
@@ -261,10 +266,12 @@ export default function GiveGiftPage() {
                   </fieldset>
                 )}
 
+                {page.wall_on && <WallChoice value={wall} onChange={setWall} />}
+
                 <label className="mt-5 flex items-start gap-3 text-sm">
                   <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-1 h-4 w-4 accent-brand" />
                   <span>
-                    I agree to share my name, message and phone number with {hostName}. Only they and their team see it. Read our{' '}
+                    I agree to share my name, message and phone number with {hostName}. {wall.show ? 'Only they and their team see your phone number.' : 'Only they and their team see it.'} Read our{' '}
                     <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">privacy policy</Link>.
                   </span>
                 </label>
@@ -290,9 +297,7 @@ export default function GiveGiftPage() {
           </form>
         )}
 
-        <p className="mt-10 text-center text-xs text-on-surface-variant">
-          Made with <Link href="/" className="font-semibold text-on-surface">bidden</Link>
-        </p>
+        <MadeWithBidden target={page.target} />
       </div>
     </main>
     </GuestShell>

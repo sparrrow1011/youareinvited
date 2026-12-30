@@ -1,0 +1,5 @@
+/* "Host your own": quieter than the reply and the pass, dressed by the look (guest.css). */
+.gp .gp-own { background: color-mix(in srgb, var(--t-accent) 9%, var(--t-surface)); }
+.gp-own-cta { display: inline-flex; align-items: center; min-height: 44px; margin-top: 14px; padding: 0 20px; border-radius: var(--t-btn-radius); box-shadow: inset 0 0 0 1.5px var(--t-ink); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--t-ink); }
+a.gp-own-cta { transition: background .2s, color .2s; }
+a.gp-own-cta:hover { background: var(--t-btn); color: var(--t-on-btn); box-shadow: none; }

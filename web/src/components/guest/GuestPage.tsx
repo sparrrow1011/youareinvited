@@ -7,6 +7,7 @@ import { invitationService, eventService, resolveMediaUrl, type EventPhoto, type
 import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
+import HostYourOwn from './HostYourOwn';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import { LOOKS, pageColourVars } from '@/themes/colourways';
 import './guest.css';
@@ -550,7 +551,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           <div className="gp-host">
             <i>{markLetter}</i>
             <span>
-              {hostLabel ? 'Hosted by' : over ? 'Thank you' : 'You are invited'}
+              {hostLabel ? (invitation.brand_by === 'planner' ? 'Planned by' : 'Hosted by') : over ? 'Thank you' : 'You are invited'}
               <b>{hostLabel || pageName}</b>
             </span>
           </div>
@@ -751,6 +752,10 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             {rsvpError && <p className="gp-err" role="alert">{rsvpError}</p>}
           </div>
         </section>
+        {/* Right after replying only, so the entry pass stays at the top on later visits (C1). */}
+        {rsvpSaved && !rsvpError && !remembrance && (
+          <HostYourOwn place="guest_reply" guestId={invitation.id} eventId={invitation.event} />
+        )}
 
         {/* ── Entry pass ── */}
         {qrUrl && (
@@ -1002,6 +1007,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         </div>
 
         <div className="gp-after">
+        {over && !remembrance && (
+          <HostYourOwn place="guest_thanks" guestId={invitation.id} eventId={invitation.event} preview={preview} />
+        )}
         {/* ── Hashtag ── */}
         {hashtag && (
           <section className="gp-sec">

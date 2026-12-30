@@ -28,6 +28,8 @@ from .limits import password_guesses, too_many_guesses
 from .models import Event, Invitation
 from .serializers import EventSerializer, InvitationSerializer
 from .sessions import client_from, end_all_sessions, issue_tokens
+from .referrals import record_referrer
+from .signups import record_source
 
 
 def _brand_logo_url(profile):
@@ -104,27 +106,6 @@ def send_verification_email(user):
     )
 
 
-SIGNUP_SOURCES = {'guest_page'}
-
-
-def _signup_source(data):
-    """Where a new host came from, as sent by the signup page: ('guest_page', event)
-    when they tapped "Create your own" on an invitation. Anything unknown is ignored."""
-    from .models import Event
-
-    source = str(data.get('signup_source') or '').strip()
-    if source not in SIGNUP_SOURCES:
-        return '', None
-    event = None
-    event_id = data.get('signup_event')
-    if event_id:
-        try:
-            event = Event.objects.filter(pk=event_id).first()
-        except (ValueError, DjangoValidationError):
-            event = None
-    return source, event
-
-
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([AnonRateThrottle])
@@ -164,10 +145,10 @@ def register(request):
     profile = getattr(user, 'profile', None)
     if profile:
         profile.email_verified = False
-        profile.signup_source, profile.signup_event = _signup_source(request.data)
+        source_fields = record_source(profile, request.data) + record_referrer(profile, request.data)
         # The signup page says creating an account means agreeing to the Terms and Privacy Policy.
         profile.terms_accepted_at = timezone.now()
-        profile.save(update_fields=['email_verified', 'signup_source', 'signup_event', 'terms_accepted_at'])
+        profile.save(update_fields=['email_verified', 'terms_accepted_at', *source_fields])
 
     try:
         send_verification_email(user)
@@ -394,6 +375,7 @@ def google_auth(request):
     if created and profile:
         profile.email_verified = True
         profile.terms_accepted_at = timezone.now()
-        profile.save(update_fields=['email_verified', 'terms_accepted_at'])
+        source_fields = record_source(profile, request.data) + record_referrer(profile, request.data)
+        profile.save(update_fields=['email_verified', 'terms_accepted_at', *source_fields])
 
     return Response(issue_tokens(user, client_from(request)))
