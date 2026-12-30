@@ -32,11 +32,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from . import access, paystack
+from . import access, paystack, privacy
 from .hostpay import fee_for, online_switched_on, payout_account_for
 from .members import _display_name
 from .models import (
-    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, Event,
+    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, CelebrationGuest, Event,
 )
 from .phones import InvalidPhoneNumber, normalize_phone
 
@@ -185,6 +185,7 @@ class OrderInputSerializer(serializers.Serializer):
 class PublicOrderInputSerializer(OrderInputSerializer):
     consent = serializers.BooleanField()
     pay_online = serializers.BooleanField(required=False, default=False)
+    guest = serializers.UUIDField(required=False, allow_null=True, default=None)
 
     def validate_buyer_phone(self, value):
         value = super().validate_buyer_phone(value)
@@ -349,7 +350,7 @@ class OrderProblem(Exception):
         self.code = code
 
 
-def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False) -> AsoEbiOrder:
+def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False, celebration_guest=None) -> AsoEbiOrder:
     """Check stock and prices under a lock, then save the order and its items."""
     with transaction.atomic():
         option_ids = [item['option'] for item in data['items']]
@@ -375,6 +376,7 @@ def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False) -> As
             lines.append((option, item['quantity']))
         order = AsoEbiOrder.objects.create(
             aso_ebi=aso,
+            celebration_guest=celebration_guest,
             buyer_name=data['buyer_name'],
             buyer_phone=data.get('buyer_phone', ''),
             buyer_email=data.get('buyer_email', ''),
@@ -825,7 +827,7 @@ def public_aso_ebi(request, aso_id):
 @throttle_classes([AnonRateThrottle])
 def public_place_order(request, aso_id):
     """POST /api/aso-ebi-shop/{id}/orders/ {buyer_name, buyer_phone, buyer_email?, note,
-    items: [{option, quantity}], consent, pay_online?}"""
+    items: [{option, quantity}], consent, pay_online?, guest?}"""
     aso = _public_aso(aso_id)
     if not accepting_orders(aso):
         return _error('This aso-ebi is no longer taking orders.', 'closed')
@@ -837,8 +839,12 @@ def public_place_order(request, aso_id):
             return _error('Paying in the app is not available for this aso-ebi.', 'online_unavailable')
         if not data['buyer_email']:
             return _error('Enter your email to pay in the app.', 'email_required')
+    # The guest the order came from, if they used their own page and it belongs here.
+    guest = None
+    if data['guest'] and aso.celebration_id:
+        guest = CelebrationGuest.objects.filter(pk=data['guest'], celebration_id=aso.celebration_id).first()
     try:
-        order = create_order(aso, data, consent=True)
+        order = create_order(aso, data, consent=True, celebration_guest=guest)
         authorization_url = start_online_payment(order, data['buyer_email']) if data['pay_online'] else None
     except OrderProblem as problem:
         if problem.code == 'paystack_error':
@@ -865,6 +871,15 @@ def public_transfer_sent(request, order_id):
         order.transfer_claimed_at = timezone.now()
         order.save(update_fields=['transfer_claimed_at', 'updated_at'])
     return Response(public_order_payload(order))
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
+def public_remove_details(request, order_id):
+    """POST /api/aso-ebi-orders/{id}/remove-my-details/ — the buyer erases their contact details."""
+    privacy.erase_orders(AsoEbiOrder.objects.filter(pk=order_id))
+    return Response(public_order_payload(_public_order(order_id)))
 
 
 @api_view(['POST'])

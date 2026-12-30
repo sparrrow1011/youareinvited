@@ -794,7 +794,7 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
             <p className="gp-p">
               {invitation.details_removed_at
                 ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
-                  + 'as a note, a gift message or a photo, you can remove that too.'
+                  + 'as a note or a photo, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                 : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
                   + 'allergies and notes are shared only with the host and their team for this event.'}
             </p>

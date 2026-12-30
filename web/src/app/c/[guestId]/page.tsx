@@ -217,7 +217,7 @@ export default function CelebrationGuestPage() {
             <p className="mt-1 text-sm text-on-surface-variant">Order the fabric for the day.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {data.aso_ebis.map((aso) => (
-                <Link key={aso.id} href={`/a/${aso.id}`} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
+                <Link key={aso.id} href={`/a/${aso.id}?guest=${guestId}`} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
                   {aso.title}
                   <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                 </Link>
@@ -245,7 +245,7 @@ export default function CelebrationGuestPage() {
           <p className="text-xs font-semibold uppercase tracking-widest text-brand">Your details</p>
           <p className="mt-2 text-on-surface-variant">
             {removed
-              ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, you can remove that too. '
+              ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page. '
               : 'The host added your name and may have added your phone number so we can send your invitation. You can remove your details from every event at any time. '}
             Read our <Link href="/privacy" className="font-semibold text-brand">privacy policy</Link>.
           </p>

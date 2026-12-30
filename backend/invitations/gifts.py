@@ -33,7 +33,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from . import access, paystack
+from . import access, paystack, privacy
 from .asoebi import _image_url, _safe_cell, _target_payload
 from .hostpay import fee_for, fee_settings, online_switched_on, payout_account_for, payout_ready
 from .members import _display_name
@@ -740,6 +740,15 @@ def public_transfer_sent(request, gift_id):
         gift.transfer_claimed_at = timezone.now()
         gift.save(update_fields=['transfer_claimed_at', 'updated_at'])
     return Response(public_gift_payload(gift))
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
+def public_remove_details(request, gift_id):
+    """POST /api/gifts/{id}/remove-my-details/ — the giver erases their contact details and message."""
+    privacy.erase_gifts(Gift.objects.filter(pk=gift_id))
+    return Response(public_gift_payload(_public_gift(gift_id)))
 
 
 @api_view(['POST'])

@@ -6,7 +6,7 @@ from rest_framework.test import APIClient
 
 from invitations import reminders as reminder_logic
 from invitations.models import (
-    AsoEbi, AsoEbiOrder, Celebration, CelebrationGuest, Event, EventMember, EventPhoto, Gift, GiftPage,
+    AsoEbi, AsoEbiOption, AsoEbiOrder, Celebration, CelebrationGuest, Event, EventMember, EventPhoto, Gift, GiftPage,
     Invitation, MessageLog, PlanTier, Reminder,
 )
 
@@ -305,3 +305,55 @@ def test_host_cannot_write_allergies(auth_client, event):
     auth_client.patch(f'/api/invitations/{guest.id}/', {'allergies': 'Peanuts'}, format='json')
     guest.refresh_from_db()
     assert guest.allergies == ''
+
+
+@pytest.mark.django_db
+def test_an_order_placed_after_removal_can_still_be_erased(api_client, user, event):
+    """The number is gone by then, so the order is found through the guest's own page."""
+    celebration = Celebration.objects.create(owner=user, name='Wedding')
+    other = CelebrationGuest.objects.create(
+        celebration=Celebration.objects.create(owner=user, name='Other'), name='Kemi')
+    shared = CelebrationGuest.objects.create(celebration=celebration, name='Bisi', phone_number='+2348060681740')
+    aso = AsoEbi.objects.create(celebration=celebration)
+    option = AsoEbiOption.objects.create(aso_ebi=aso, name='Gele', price_kobo=500000)
+    remove = f'/api/celebration-guests/{shared.id}/remove-my-details/'
+    assert api_client.post(remove).status_code == 200
+
+    def place(guest):
+        response = api_client.post(f'/api/aso-ebi-shop/{aso.id}/orders/', {
+            'buyer_name': 'Bisi', 'buyer_phone': '08060681740', 'note': 'Size 12', 'consent': True,
+            'items': [{'option': str(option.id), 'quantity': 1}], 'guest': str(guest.id),
+        }, format='json')
+        assert response.status_code == 201, response.data
+        return AsoEbiOrder.objects.get(pk=response.data['id'])
+
+    order, not_theirs = place(shared), place(other)
+    assert (order.celebration_guest, not_theirs.celebration_guest) == (shared, None)
+    assert api_client.post(remove).status_code == 200
+    order.refresh_from_db()
+    not_theirs.refresh_from_db()
+    assert (order.buyer_phone, order.note, order.buyer_name) == ('', '', 'Bisi')
+    assert not_theirs.buyer_phone == '+2348060681740'
+
+
+@pytest.mark.django_db
+def test_buyers_and_givers_can_erase_from_their_own_page(api_client, event):
+    """Covers orders and gifts made from a shared link, which name no guest."""
+    aso = AsoEbi.objects.create(event=event)
+    order, other_order = (AsoEbiOrder.objects.create(
+        aso_ebi=aso, buyer_name='Bisi', buyer_phone='+2348060681740', buyer_email='b@example.com',
+        note='Size 12', subtotal_kobo=1000,
+    ) for _ in range(2))
+    gift = Gift.objects.create(
+        gift_page=GiftPage.objects.create(event=event), giver_name='Bisi', giver_phone='+2348060681740',
+        giver_email='b@example.com', message='Congrats', amount_kobo=1000,
+    )
+    response = api_client.post(f'/api/aso-ebi-orders/{order.id}/remove-my-details/')
+    assert (response.status_code, response.data['buyer_phone'], response.data['buyer_name']) == (200, '', 'Bisi')
+    assert api_client.post(f'/api/gifts/{gift.id}/remove-my-details/').status_code == 200
+    for row in (order, other_order, gift):
+        row.refresh_from_db()
+    assert (order.buyer_phone, order.buyer_email, order.note, order.subtotal_kobo) == ('', '', '', 1000)
+    assert (gift.giver_phone, gift.giver_email, gift.message, gift.amount_kobo) == ('', '', '', 1000)
+    assert other_order.buyer_phone == '+2348060681740'
+    assert api_client.post(f'/api/gifts/{order.id}/remove-my-details/').status_code == 404

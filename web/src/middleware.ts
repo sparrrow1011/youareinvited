@@ -18,9 +18,9 @@ const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
   /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
   /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
-  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
   /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
-  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {
