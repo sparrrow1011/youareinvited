@@ -476,11 +476,11 @@ class InvitationViewSet(viewsets.ModelViewSet):
         invitation.record_rsvp(
             attending=serializer.validated_data['attending'],
             guest_count=serializer.validated_data['guest_count'],
-            meal_preference=serializer.validated_data['meal_preference'],
-            allergies=serializer.validated_data['allergies'],
-            needs_parking=serializer.validated_data['needs_parking'],
-            needs_hotel_info=serializer.validated_data['needs_hotel_info'],
-            note=serializer.validated_data['note'],
+            meal_preference=serializer.validated_data.get('meal_preference'),
+            allergies=serializer.validated_data.get('allergies'),
+            needs_parking=serializer.validated_data.get('needs_parking'),
+            needs_hotel_info=serializer.validated_data.get('needs_hotel_info'),
+            note=serializer.validated_data.get('note'),
         )
         return Response(self.get_serializer(invitation).data)
 

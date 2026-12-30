@@ -367,3 +367,32 @@ def test_accept_locks_only_the_invite_row(owner_client, celebration, monkeypatch
     response = client_for(make_user('joiner2@example.com')).post(f'/api/member-invites/{token}/accept/')
     assert response.status_code == 201
     assert seen.get('of') == ('self',)
+
+
+# ── Quick replies from the celebration page ────────────────
+
+@pytest.mark.parametrize('attending', [True, False])
+@pytest.mark.parametrize('consented', [CONSENTED, None])  # None: saved before we asked for consent
+def test_quick_reply_keeps_saved_details(api_client, events, attending, consented):
+    guest = Invitation.objects.create(
+        event=events[0], name='Bisi', meal_preference='Jollof', allergies='Peanuts', allergies_consent_at=consented,
+        needs_parking=True, needs_hotel_info=True, rsvp_note='Running late',
+    )
+    guest.refresh_from_db()
+    consented = guest.allergies_consent_at
+    url = f'/api/invitations/{guest.id}/rsvp/'
+    response = api_client.post(url, {'attending': attending, 'guest_count': 1}, format='json')
+    assert response.status_code == 200
+    guest.refresh_from_db()
+    assert guest.rsvp_attending is attending and guest.rsvp_responded_at
+    assert (guest.meal_preference, guest.allergies, guest.rsvp_note) == ('Jollof', 'Peanuts', 'Running late')
+    assert (guest.needs_parking, guest.needs_hotel_info, guest.allergies_consent_at) == (True, True, consented)
+
+    # The full form sends every detail, so blank still clears it.
+    api_client.post(url, {
+        'attending': attending, 'guest_count': 1, 'meal_preference': '', 'allergies': '', 'allergies_consent': False,
+        'needs_parking': False, 'needs_hotel_info': False, 'note': '',
+    }, format='json')
+    guest.refresh_from_db()
+    assert (guest.meal_preference, guest.allergies, guest.rsvp_note) == ('', '', '')
+    assert (guest.needs_parking, guest.needs_hotel_info, guest.allergies_consent_at) == (False, False, None)
