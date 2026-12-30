@@ -75,6 +75,7 @@ export default function SettingsPage() {
   const [profileStatus, setProfileStatus] = useState('');
   const [brandStatus, setBrandStatus] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
+  const [deleteEmail, setDeleteEmail] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
   const [signingOutAll, setSigningOutAll] = useState(false);
@@ -285,11 +286,12 @@ export default function SettingsPage() {
     setPageError('');
 
     try {
-      await authService.deleteAccount(deletePassword);
+      await authService.deleteAccount(settings?.has_password === false ? { email: deleteEmail } : { password: deletePassword });
       await authService.logout();
       window.location.href = '/';
     } catch (error) {
-      setPageError(getErrorMessage(error, 'Failed to delete your account.'));
+      const fields = (error as { response?: { data?: { password?: string[]; email?: string[] } } }).response?.data;
+      setPageError(fields?.password?.[0] || fields?.email?.[0] || getErrorMessage(error, 'Failed to delete your account.'));
       setDeleting(false);
     }
   };
@@ -714,17 +716,21 @@ export default function SettingsPage() {
 
                 <form onSubmit={handleDeleteAccount} className="ba-st-danger">
                   <p className="ba-st-danger-k">Delete account</p>
-                  <p className="ba-st-tile-text">This is permanent. Confirm with your password and type DELETE.</p>
+                  <p className="ba-st-tile-text">
+                    This is permanent. It deletes your events, guest lists, photos, gifts and aso-ebi orders. We keep
+                    records of payments you made to us, without your name or email. Confirm with your{' '}
+                    {settings.has_password ? 'password' : 'email address'} and type DELETE.
+                  </p>
                   <div className="ba-st-grid2">
                     <label className="ba-st-field">
-                      <span className="ba-gp-lbl">Password</span>
+                      <span className="ba-gp-lbl">{settings.has_password ? 'Password' : 'Email address'}</span>
                       <input
-                        type="password"
-                        autoComplete="current-password"
-                        value={deletePassword}
-                        onChange={(event) => setDeletePassword(event.target.value)}
+                        type={settings.has_password ? 'password' : 'email'}
+                        autoComplete={settings.has_password ? 'current-password' : 'email'}
+                        value={settings.has_password ? deletePassword : deleteEmail}
+                        onChange={(event) => (settings.has_password ? setDeletePassword : setDeleteEmail)(event.target.value)}
                         className="ba-in"
-                        placeholder="Your current password"
+                        placeholder={settings.has_password ? 'Your current password' : 'The email you sign in with'}
                       />
                     </label>
                     <label className="ba-st-field">

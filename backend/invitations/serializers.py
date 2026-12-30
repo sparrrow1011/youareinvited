@@ -112,6 +112,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'arrived_count',
             'meal_preference',
             'allergies',
+            'allergies_consent_at',
             'needs_parking',
             'needs_hotel_info',
             'rsvp_note',
@@ -133,6 +134,8 @@ class InvitationSerializer(serializers.ModelSerializer):
             'checked_in_at', 'created_at', 'updated_at',
             'whatsapp_sent_at', 'rsvp_responded_at',
             'checked_in', 'arrived_count',
+            # Health data: only the guest can give it, with their consent (see RSVPSerializer).
+            'allergies', 'allergies_consent_at',
         ]
         extra_kwargs = {'party_size': {'min_value': 1, 'max_value': MAX_PARTY_SIZE}}
 
@@ -261,9 +264,17 @@ class RSVPSerializer(serializers.Serializer):
     guest_count = serializers.IntegerField(min_value=1, max_value=MAX_PARTY_SIZE, required=False, default=1)
     meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
     allergies = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+    allergies_consent = serializers.BooleanField(required=False, default=False)
     needs_parking = serializers.BooleanField(required=False, default=False)
     needs_hotel_info = serializers.BooleanField(required=False, default=False)
     note = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+
+    def validate(self, attrs):
+        if attrs['allergies'] and not attrs['allergies_consent']:
+            raise serializers.ValidationError({
+                'allergies_consent': 'Tick the box to share your allergies with the host, or clear them.',
+            })
+        return attrs
 
 
 from .models import Event

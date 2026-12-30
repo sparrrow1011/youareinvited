@@ -5,7 +5,10 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from invitations import reminders as reminder_logic
-from invitations.models import Event, EventMember, Invitation, MessageLog, PlanTier, Reminder
+from invitations.models import (
+    AsoEbi, AsoEbiOrder, Celebration, CelebrationGuest, Event, EventMember, EventPhoto, Gift, GiftPage,
+    Invitation, MessageLog, PlanTier, Reminder,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -192,3 +195,113 @@ def test_signup_records_terms_acceptance(settings):
     }, format='json')
     assert response.status_code in (200, 201)
     assert User.objects.get(email='new-host@example.com').profile.terms_accepted_at is not None
+
+
+# ── Removing details everywhere ────────────────────────────
+
+@pytest.mark.django_db
+def test_removing_details_covers_gifts_orders_and_photos(
+    api_client, event, guest, settings, tmp_path, django_capture_on_commit_callbacks,
+):
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+
+    settings.MEDIA_ROOT = tmp_path
+    page = GiftPage.objects.create(event=event)
+    linked = Gift.objects.create(
+        gift_page=page, invitation=guest, giver_name='Bisi', giver_email='b@example.com',
+        message='Congrats', amount_kobo=500000,
+    )
+    same_phone = Gift.objects.create(
+        gift_page=page, giver_name='Bisi A', giver_phone=guest.phone_number, amount_kobo=100000,
+    )
+    someone_else = Gift.objects.create(
+        gift_page=page, giver_name='Kemi', giver_phone='+2348011111111', message='Love', amount_kobo=100000,
+    )
+    aso = AsoEbi.objects.create(event=event)
+    order = AsoEbiOrder.objects.create(
+        aso_ebi=aso, buyer_name='Bisi', buyer_phone=guest.phone_number, buyer_email='b@example.com',
+        note='Size 12', subtotal_kobo=100000,
+    )
+    photo = EventPhoto.objects.create(event=event, uploaded_by=guest)
+    EventPhoto.objects.filter(pk=photo.pk).update(image=default_storage.save('p.jpg', ContentFile(b'x')))
+    kept_photo = EventPhoto.objects.create(event=event)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert api_client.post(f'/api/invitations/{guest.id}/remove-my-details/').status_code == 200
+    for row in (linked, same_phone, someone_else, order):
+        row.refresh_from_db()
+    assert (linked.giver_email, linked.message, linked.giver_name, linked.amount_kobo) == ('', '', 'Bisi', 500000)
+    assert same_phone.giver_phone == ''
+    assert (someone_else.giver_phone, someone_else.message) == ('+2348011111111', 'Love')
+    assert (order.buyer_phone, order.buyer_email, order.note, order.buyer_name) == ('', '', '', 'Bisi')
+    assert list(event.photos.all()) == [kept_photo]
+    assert not default_storage.exists('p.jpg')
+
+
+@pytest.mark.django_db
+def test_celebration_guest_removal_covers_shared_gifts_and_orders(api_client, user, event):
+    celebration = Celebration.objects.create(owner=user, name='Wedding')
+    event.celebration = celebration
+    event.save()
+    shared = CelebrationGuest.objects.create(celebration=celebration, name='Bisi', phone_number='+2348060681740')
+    Invitation.objects.create(event=event, name='Bisi', celebration_guest=shared, phone_number='+2348060681740')
+    gift = Gift.objects.create(
+        gift_page=GiftPage.objects.create(celebration=celebration), celebration_guest=shared,
+        giver_name='Bisi', message='Congrats', amount_kobo=1000,
+    )
+    order = AsoEbiOrder.objects.create(
+        aso_ebi=AsoEbi.objects.create(celebration=celebration), buyer_name='Bisi',
+        buyer_phone='+2348060681740', subtotal_kobo=1000,
+    )
+    assert api_client.post(f'/api/celebration-guests/{shared.id}/remove-my-details/').status_code == 200
+    gift.refresh_from_db()
+    order.refresh_from_db()
+    assert gift.message == '' and order.buyer_phone == ''
+
+
+@pytest.mark.django_db
+def test_details_added_after_removal_can_be_removed_again(api_client, guest):
+    url = f'/api/invitations/{guest.id}'
+    api_client.post(f'{url}/remove-my-details/')
+    api_client.post(f'{url}/rsvp/', {
+        'attending': True, 'allergies': 'Peanuts', 'allergies_consent': True, 'note': 'Late',
+    }, format='json')
+    api_client.post(f'{url}/remove-my-details/')
+    guest.refresh_from_db()
+    assert (guest.allergies, guest.rsvp_note, guest.allergies_consent_at) == ('', '', None)
+
+
+# ── Allergies are health data ──────────────────────────────
+
+@pytest.mark.django_db
+def test_allergies_need_consent(api_client, event):
+    guest = Invitation.objects.create(event=event, name='Bisi')
+    url = f'/api/invitations/{guest.id}/rsvp/'
+    refused = api_client.post(url, {'attending': True, 'allergies': 'Peanuts'}, format='json')
+    assert refused.status_code == 400
+    assert 'allergies_consent' in refused.data
+    guest.refresh_from_db()
+    assert (guest.allergies, guest.rsvp_responded_at) == ('', None)
+
+    # Everything else works without it.
+    assert api_client.post(url, {'attending': True, 'note': 'Late'}, format='json').status_code == 200
+
+    agreed = api_client.post(url, {'attending': True, 'allergies': 'Peanuts', 'allergies_consent': True}, format='json')
+    assert agreed.status_code == 200
+    first = agreed.data['allergies_consent_at']
+    assert first is not None
+    again = api_client.post(url, {'attending': False, 'allergies': 'Peanuts', 'allergies_consent': True}, format='json')
+    assert again.data['allergies_consent_at'] == first
+
+    # Clearing them withdraws the consent.
+    cleared = api_client.post(url, {'attending': True, 'allergies': ''}, format='json')
+    assert (cleared.data['allergies'], cleared.data['allergies_consent_at']) == ('', None)
+
+
+@pytest.mark.django_db
+def test_host_cannot_write_allergies(auth_client, event):
+    guest = Invitation.objects.create(event=event, name='Bisi')
+    auth_client.patch(f'/api/invitations/{guest.id}/', {'allergies': 'Peanuts'}, format='json')
+    guest.refresh_from_db()
+    assert guest.allergies == ''

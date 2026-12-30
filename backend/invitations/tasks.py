@@ -186,6 +186,25 @@ def build_card_pdf(*, event_id: str, print_id: str) -> dict:
 
 
 @task()
+def delete_files(*, files: list) -> dict:
+    """Remove [storage, name] files whose rows are gone (see stored_files.py)."""
+    from django.core.files.storage import storages
+
+    from .stored_files import still_used
+
+    deleted = 0
+    for storage, name in files:
+        if still_used(name):
+            continue
+        try:
+            storages[storage].delete(name)
+            deleted += 1
+        except Exception:
+            logger.exception('Could not delete a file from %s storage.', storage)
+    return {'deleted': deleted}
+
+
+@task()
 def refresh_event_cards(*, event_id: str) -> dict:
     """
     Redraw the cards an event already has, e.g. without the watermark after

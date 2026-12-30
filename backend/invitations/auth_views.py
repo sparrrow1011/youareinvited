@@ -21,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import accounts
 from .account_serializers import AccountDeletionSerializer, AccountSettingsUpdateSerializer
 from .models import Event, Invitation
 from .serializers import EventSerializer, InvitationSerializer
@@ -66,6 +67,7 @@ def _settings_payload(user):
 
     return {
         **_user_payload(user),
+        'has_password': accounts.has_password(user),
         'watermark_override': profile.watermark_override if profile else False,
         'default_whatsapp_message_template': (
             profile.default_whatsapp_message_template if profile else ''
@@ -270,7 +272,7 @@ def export_account_data(request):
 def delete_account(request):
     serializer = AccountDeletionSerializer(data=request.data, context={'user': request.user})
     serializer.is_valid(raise_exception=True)
-    request.user.delete()
+    accounts.delete_account(request.user)
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
