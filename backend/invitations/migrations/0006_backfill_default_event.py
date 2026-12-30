@@ -11,7 +11,9 @@ def create_default_event_and_backfill(apps, schema_editor):
     UserProfile = apps.get_model('invitations', 'UserProfile')
 
     email = os.environ.get('SEED_ADMIN_EMAIL', 'admin@youareinvited.com')
-    password = os.environ.get('SEED_ADMIN_PASSWORD', 'changeme123')
+    # No default: without one the account can't sign in until someone runs
+    # `python manage.py changepassword <username>`.
+    password = os.environ.get('SEED_ADMIN_PASSWORD') or None
 
     # Get or create superuser
     user, created = User.objects.get_or_create(
