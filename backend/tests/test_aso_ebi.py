@@ -143,7 +143,7 @@ def test_host_creates_aso_ebi_for_celebration_and_event(host, user, celebration)
     response = host.post('/api/aso-ebi/', {'celebration': str(celebration.id), 'title': "Groom's family"}, format='json')
     assert response.status_code == 201
     assert response.data['target'] == {
-        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '',
+        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '', 'look': '',
     }
     assert response.data['options'] == []
     assert response.data['online']['active'] is False
@@ -510,3 +510,21 @@ def test_multipart_update_can_clear_stock_limit(host, aso, gele):
     gele.refresh_from_db()
     assert gele.quantity_available is None
     gele.image.delete(save=False)
+
+
+def test_shop_wears_the_celebrations_theme(user, celebration, aso):
+    shop = f'/api/aso-ebi-shop/{aso.id}/'
+    assert client_for().get(shop).data['target']['look'] == ''
+    Event.objects.create(owner=user, name='Church', date='2027-01-06', celebration=celebration)
+    Event.objects.create(owner=user, name='Trad', date='2027-01-04', celebration=celebration, theme='trad')
+    reception = Event.objects.create(owner=user, name='Reception', date='2027-01-06', celebration=celebration, theme='wedding')
+    assert client_for().get(shop).data['target']['look'] == 'trad'  # first event with a theme
+    celebration.look_event = reception
+    celebration.save(update_fields=['look_event'])
+    assert client_for().get(shop).data['target']['look'] == 'wedding'  # the host's pick
+
+
+def test_event_shop_wears_the_events_theme(user):
+    event = Event.objects.create(owner=user, name='Owambe', date='2027-02-01', theme='owambe')
+    aso = AsoEbi.objects.create(event=event, title='Fabric', created_by=user)
+    assert client_for().get(f'/api/aso-ebi-shop/{aso.id}/').data['target']['look'] == 'owambe'

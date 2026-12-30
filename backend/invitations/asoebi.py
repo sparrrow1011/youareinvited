@@ -32,6 +32,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
+from .looks import look_for
 from . import access, paystack, privacy
 from .hostpay import fee_for, online_switched_on, payout_account_for
 from .members import public_host_name
@@ -107,10 +108,12 @@ def _target_payload(aso: AsoEbi) -> dict:
             'type': 'celebration', 'id': str(aso.celebration_id), 'name': aso.celebration.name,
             'date': min(dates) if dates else None,
             'occasion': 'remembrance' if 'remembrance' in kinds else '',
+            'look': look_for(celebration=aso.celebration),
         }
     return {
         'type': 'event', 'id': str(aso.event_id), 'name': aso.event.name, 'date': aso.event.date,
         'occasion': aso.event.occasion,
+        'look': look_for(event=aso.event),
     }
 
 

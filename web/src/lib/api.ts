@@ -1397,6 +1397,8 @@ export interface AsoEbiTarget {
   name: string;
   date: string | null;
   occasion?: Occasion | '';
+  /** The theme the event's guest page wears, so this screen can match it. */
+  look?: string;
 }
 
 export interface AsoEbiOption {
