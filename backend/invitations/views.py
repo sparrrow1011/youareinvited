@@ -1268,9 +1268,14 @@ class EventViewSet(viewsets.ModelViewSet):
                     {'detail': 'Invalid invitation.'},
                     status=status.HTTP_403_FORBIDDEN,
                 )
-            if not invitation.checked_in:
+            # From the day after (B5), guests who said they were coming can join in
+            # too: not every guest is scanned at the gate.
+            came = invitation.checked_in or (
+                event.is_over and invitation.rsvp_attending and invitation.rsvp_responded_at is not None
+            )
+            if not came:
                 return Response(
-                    {'detail': 'You must be checked in to access event photos.'},
+                    {'detail': 'Photos open once you are checked in, or the day after for guests who said they were coming.'},
                     status=status.HTTP_403_FORBIDDEN,
                 )
         else:

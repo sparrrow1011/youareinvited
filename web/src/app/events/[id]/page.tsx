@@ -182,6 +182,7 @@ export default function EventPage() {
     travel_note: '',
     dress_code: '',
     hashtag: '',
+    thank_you_message: '',
     schedule_items: [
       { time: '14:00', title: 'Guest arrival', description: '', sort_order: 0 },
     ],
@@ -283,6 +284,7 @@ export default function EventPage() {
         travel_note: ev.travel_note ?? '',
         dress_code: ev.dress_code ?? '',
         hashtag: ev.hashtag ?? '',
+        thank_you_message: ev.thank_you_message ?? '',
         schedule_items: ev.schedule_items.length > 0
           ? ev.schedule_items.map((item, index) => ({
               time: item.time.slice(0, 5),
@@ -878,6 +880,7 @@ export default function EventPage() {
         travel_note: guestAppForm.travel_note.trim(),
         dress_code: guestAppForm.dress_code.trim(),
         hashtag: guestAppForm.hashtag.trim(),
+        thank_you_message: guestAppForm.thank_you_message.trim(),
         schedule_items: cleanedSchedule,
         gift_links: cleanedGiftLinks,
       });

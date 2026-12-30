@@ -14,13 +14,14 @@ type InvitationPreviewModalProps = {
   onClose: () => void;
 };
 
-type View = 'now' | 'open' | 'replied' | 'day';
+type View = 'now' | 'open' | 'replied' | 'day' | 'after';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'now', label: 'As it is now' },
   { id: 'open', label: 'Before reply' },
   { id: 'replied', label: 'Replied' },
   { id: 'day', label: 'On the day' },
+  { id: 'after', label: 'After the event' },
 ];
 
 /** Show the guest page as it would look in each state, without saving anything. */
@@ -33,6 +34,7 @@ function patched(inv: Invitation, view: View): Invitation {
   const count = inv.rsvp_guest_count || inv.party_size || 1;
   const replied = { ...inv, rsvp_responded_at: inv.rsvp_responded_at || now, rsvp_attending: true, rsvp_guest_count: count };
   if (view === 'replied') return { ...replied, checked_in: false, checked_in_at: null } as Invitation;
+  if (view === 'after') return { ...replied, event_is_over: true } as Invitation;
   return { ...replied, checked_in: true, checked_in_at: inv.checked_in_at || now, arrived_count: inv.arrived_count || count } as Invitation;
 }
 

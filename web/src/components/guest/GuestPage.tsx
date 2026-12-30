@@ -18,7 +18,7 @@ const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
 
 const LOOKS = new Set(['wedding', 'trad', 'birthday', 'owambe', 'naming', 'thanksgiving', 'remembrance']);
 
-type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts';
+type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts' | 'photos';
 
 type RsvpForm = {
   attending: boolean;
@@ -119,7 +119,8 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const [revealing, setRevealing] = useState(() => !preview && shouldReveal({
     invitationId: revealKey,
     themeData: dress.event_theme_data,
-    checkedIn: invitation.checked_in,
+    // After the event the page is a thank-you, so there is nothing to open.
+    checkedIn: invitation.checked_in || Boolean(invitation.event_is_over),
   }));
   const [held, setHeld] = useState(revealing);
   const [settling, setSettling] = useState(false);
@@ -207,7 +208,11 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: 'start' });
   };
 
-  const galleryOn = Boolean(invitation.checked_in && invitation.event_features?.gallery);
+  // From the day after (B5) the page turns into the host's thank-you.
+  const over = Boolean(invitation.event_is_over);
+  const saidYes = Boolean(invitation.rsvp_responded_at && invitation.rsvp_attending);
+  // Photos open at check-in, or the day after for guests who said they were coming.
+  const galleryOn = Boolean(invitation.event_features?.gallery && (invitation.checked_in || (over && saidYes)));
 
   useEffect(() => {
     if (preview || !galleryOn) return;
@@ -445,7 +450,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         <div className="gp-card-moon" />
         <div className="gp-card-arch" />
         <div className="gp-card-ct">
-          <p>You are invited</p>
+          <p>{over ? 'Thank you' : 'You are invited'}</p>
           <h1>{pageName}</h1>
           <small>{celebration ? `${celebration.tabs.length} events` : dressShortDate}</small>
         </div>
@@ -454,7 +459,11 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   }
 
   const showForm = !replied || editing;
-  const navItems: { key: SectionKey; icon: string; label: string }[] = [
+  const navItems: { key: SectionKey; icon: string; label: string }[] = over ? [
+    { key: 'top', icon: 'favorite', label: 'Thanks' },
+    ...(galleryOn ? [{ key: 'photos' as const, icon: 'photo_library', label: 'Photos' }] : []),
+    ...(hasGifts ? [{ key: 'gifts' as const, icon: remembrance ? 'volunteer_activism' : 'redeem', label: remembrance ? 'Support' : 'Gifts' }] : []),
+  ] : [
     { key: 'top', icon: 'mail', label: 'Invite' },
     { key: 'reply', icon: 'event_available', label: 'Reply' },
     ...(qrUrl ? [{ key: 'pass' as const, icon: 'qr_code_2', label: 'Pass' }] : []),
@@ -476,7 +485,45 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     .map((line) => line.split('|').map((part) => part.trim()))
     .filter((parts) => parts[0])
     .map(([title, when = '', where = '']) => ({ title, when, where }));
+  const thankYou = (invitation.event_thank_you_message || '').trim() || (
+    remembrance
+      ? 'Thank you for standing with our family. Your presence and kind words meant more than we can say.'
+      : invitation.rsvp_responded_at && !invitation.rsvp_attending
+        ? 'Thank you for thinking of us. You were missed, and we hope to see you next time.'
+        : 'Thank you for celebrating with us. Having you there made the day.'
+  );
   const secondImage = invitation.event_theme_secondary_image ? resolveMediaUrl(invitation.event_theme_secondary_image) : '';
+
+  // ── Photos: after check-in, or the day after for guests who came (gallery plans only) ──
+  const photosSection = galleryOn && (
+    <section className="gp-sec" ref={over ? set('photos') : undefined} data-sec={over ? 'photos' : undefined}>
+      <div className="gp-box">
+        <p className="gp-k">{over ? 'Photos from the day' : 'Photos'}</p>
+        <h2 className="gp-h">
+          {photos.length > 0
+            ? `${photos.length} photo${photos.length === 1 ? '' : 's'}${over ? '' : ' so far'}`
+            : over ? 'Add your photos' : 'Share the day'}
+        </h2>
+        {over && (
+          <p className="gp-p">
+            {photos.length > 0
+              ? 'Took some pictures? Add yours so everyone can see the day from your side.'
+              : 'Be the first to share. Add the pictures you took so everyone can relive the day.'}
+          </p>
+        )}
+        <div className="gp-photos">
+          {photosLoading ? <div className="gp-spin" /> : <PhotoGallery photos={photos} showUploaderName />}
+        </div>
+        <label className="gp-up" style={{ cursor: uploadingPhoto || preview ? 'default' : 'pointer', opacity: uploadingPhoto ? 0.6 : 1 }}>
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+            onChange={handlePhotoUpload} disabled={uploadingPhoto || preview} />
+          <Icon name="add_a_photo" />
+          {uploadingPhoto ? 'Uploading…' : over ? 'Add your photos' : 'Add a photo'}
+        </label>
+        {uploadError && <p className="gp-err" role="alert">{uploadError}</p>}
+      </div>
+    </section>
+  );
 
   return (
     <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && (fullQr || revealing) ? ' is-locked' : ''}`} data-look={look}>
@@ -502,14 +549,16 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             ))}
           </div>
           {hashtag && <span className="gp-hash">{hashtag}</span>}
-          <a className="gp-nav-cta" href="#reply" onClick={goTo('reply')}>{replied ? 'Your reply' : 'Reply'}</a>
+          {over
+            ? galleryOn && <a className="gp-nav-cta" href="#photos" onClick={goTo('photos')}>Photos</a>
+            : <a className="gp-nav-cta" href="#reply" onClick={goTo('reply')}>{replied ? 'Your reply' : 'Reply'}</a>}
         </nav>
 
         <header className="gp-top">
           <div className="gp-host">
             <i>{markLetter}</i>
             <span>
-              {hostLabel ? 'Hosted by' : 'You are invited'}
+              {hostLabel ? 'Hosted by' : over ? 'Thank you' : 'You are invited'}
               <b>{hostLabel || pageName}</b>
             </span>
           </div>
@@ -520,8 +569,20 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           <div className="gp-stage-in">
             <div className="gp-hero">{hero}</div>
             <div className="gp-intro">
-              <p className="gp-dear">Dear {firstName}</p>
+              <p className="gp-dear">{over ? `Thank you, ${firstName}` : `Dear ${firstName}`}</p>
               <h1 className="gp-name">{pageName}</h1>
+              {over ? (
+                <>
+                  <p className="gp-when gp-thanks">{thankYou}</p>
+                  {galleryOn && (
+                    <div className="gp-intro-acts">
+                      <a className="gp-intro-cta" href="#photos" onClick={goTo('photos')}>
+                        {photos.length > 0 ? 'See the photos' : 'Add your photos'}<Icon name="arrow_downward" />
+                      </a>
+                    </div>
+                  )}
+                </>
+              ) : (<>
               <p className="gp-when">
                 {celebration ? (
                   celebration.tabs.length === 1
@@ -537,6 +598,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                   {replied ? 'See your reply' : 'Reply now'}<Icon name="arrow_downward" />
                 </a>
               </div>
+              </>)}
             </div>
           </div>
         </section>
@@ -568,6 +630,10 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             : {})}
         >
         <div className="gp-left">
+        {/* After the event the photos lead the page (B5). */}
+        {over && photosSection}
+
+        {!over && (<>
         {/* ── Reply ── */}
         <section className="gp-sec" ref={set('reply')} data-sec="reply">
           <div className="gp-box">
@@ -762,11 +828,12 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             {walletError && <p className="gp-err" role="alert">{walletError}</p>}
           </section>
         )}
+        </>)}
 
         </div>
         <div className="gp-right">
         {/* ── A note from the host (Joy's "our story") ── */}
-        {(note || scripture || secondImage) && (
+        {!over && (note || scripture || secondImage) && (
           <section className="gp-sec">
             <div className="gp-box gp-note">
               <p className="gp-k">{remembrance ? 'From the family' : 'A note from the host'}</p>
@@ -786,6 +853,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         )}
 
         {/* ── The day ── */}
+        {!over && (
         <section className="gp-sec" ref={set('day')} data-sec="day">
           <div className="gp-box">
             <p className="gp-k">{celebration ? invitation.event_name : 'The day'}</p>
@@ -879,9 +947,10 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             )}
           </div>
         </section>
+        )}
 
         {/* ── Aso-ebi (celebration pages) ── */}
-        {celebration && celebration.asoEbis.length > 0 && (
+        {!over && celebration && celebration.asoEbis.length > 0 && (
           <section className="gp-sec">
             <div className="gp-box">
               <p className="gp-k">Aso-ebi</p>
@@ -929,27 +998,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           </section>
         )}
 
-        {/* ── Photos (after check-in, when the host turned the gallery on) ── */}
-        {galleryOn && (
-          <section className="gp-sec">
-            <div className="gp-box">
-              <p className="gp-k">Photos</p>
-              <h2 className="gp-h">
-                {photos.length > 0 ? `${photos.length} photo${photos.length === 1 ? '' : 's'} so far` : 'Share the day'}
-              </h2>
-              <div className="gp-photos">
-                {photosLoading ? <div className="gp-spin" /> : <PhotoGallery photos={photos} showUploaderName />}
-              </div>
-              <label className="gp-up" style={{ cursor: uploadingPhoto || preview ? 'default' : 'pointer', opacity: uploadingPhoto ? 0.6 : 1 }}>
-                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-                  onChange={handlePhotoUpload} disabled={uploadingPhoto || preview} />
-                <Icon name="add_a_photo" />
-                {uploadingPhoto ? 'Uploading…' : 'Add a photo'}
-              </label>
-              {uploadError && <p className="gp-err" role="alert">{uploadError}</p>}
-            </div>
-          </section>
-        )}
+        {!over && photosSection}
 
         </div>
         </div>

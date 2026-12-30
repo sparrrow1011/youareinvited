@@ -51,6 +51,8 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_travel_note = serializers.CharField(source='event.travel_note', read_only=True)
     event_theme = serializers.CharField(source='event.theme', read_only=True)
     event_hashtag = serializers.CharField(source='event.hashtag', read_only=True)
+    event_thank_you_message = serializers.CharField(source='event.thank_you_message', read_only=True)
+    event_is_over = serializers.BooleanField(source='event.is_over', read_only=True)
     event_occasion = serializers.CharField(source='event.occasion', read_only=True)
     event_theme_data = serializers.JSONField(source='event.theme_data', read_only=True)
     event_theme_hero_image = serializers.SerializerMethodField()
@@ -85,6 +87,8 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_travel_note',
             'event_theme',
             'event_hashtag',
+            'event_thank_you_message',
+            'event_is_over',
             'event_occasion',
             'event_theme_data',
             'event_theme_hero_image',
@@ -340,7 +344,7 @@ class EventSerializer(serializers.ModelSerializer):
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items', 'occasion',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
-            'guest_consent_at', 'celebration',
+            'guest_consent_at', 'celebration', 'thank_you_message',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']

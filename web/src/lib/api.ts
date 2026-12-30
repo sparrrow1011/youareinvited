@@ -385,6 +385,8 @@ export interface Event {
   gift_links: EventGiftLink[];
   /** Shown on the guest page, e.g. "#AdeAndTolu2027". Empty means none. */
   hashtag?: string;
+  /** Shown on the guest page from the day after the event. Empty = a default message. */
+  thank_you_message?: string;
   /** What kind of event: picks the starting template and invite wording. */
   occasion?: Occasion | '';
   /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
@@ -430,6 +432,7 @@ export interface EventCreate {
   travel_note?: string;
   dress_code?: string;
   hashtag?: string;
+  thank_you_message?: string;
   occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
   theme_secondary_image?: File | string | null;
@@ -607,6 +610,10 @@ export interface Invitation {
   event_gift_links: EventGiftLink[];
   gift_page?: { id: string; title: string } | null;
   event_hashtag?: string;
+  /** The host's thank-you, shown from the day after the event (B5). Empty = a default. */
+  event_thank_you_message?: string;
+  /** True from the day after the event: the guest page becomes a thank-you. */
+  event_is_over?: boolean;
   event_occasion?: Occasion | '';
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;

@@ -18,6 +18,7 @@ export type GuestAppForm = {
   travel_note: string;
   dress_code: string;
   hashtag: string;
+  thank_you_message: string;
   schedule_items: Array<{ time: string; title: string; description: string; sort_order: number }>;
   gift_links: EventGiftLink[];
 };
@@ -317,6 +318,31 @@ export default function EventGuestAppSection({
           <span className="material-symbols-outlined" aria-hidden="true">add</span>
           Add gift link
         </button>
+      </section>
+
+      {/* After the event (B5) */}
+      <section className="ba-card ba-gp-sec" aria-labelledby="gp-thanks">
+        <div className="ba-gp-hd">
+          <p className="ba-kicker">After the event</p>
+          <h2 id="gp-thanks" className="ba-gp-h">Your <em>thank-you</em></h2>
+        </div>
+        <p className="ba-gp-layout-desc" style={{ marginBottom: 12 }}>
+          From the day after, every guest&rsquo;s page turns into a thank-you from you, with the photos and a nudge
+          to add theirs. Leave this empty for a short message from us.
+        </p>
+        <FormField id="guest-app-thank-you" label="Thank-you message (optional)" labelClassName="ba-gp-lbl">
+          {(fieldProps) => (
+            <textarea
+              {...fieldProps}
+              value={form.thank_you_message}
+              onChange={(event) => set((current) => ({ ...current, thank_you_message: event.target.value }))}
+              rows={4}
+              maxLength={1500}
+              placeholder="e.g. Thank you for dancing with us. We felt so loved. Please add your photos below!"
+              className="ba-in ba-in-area"
+            />
+          )}
+        </FormField>
       </section>
 
       {/* Save */}

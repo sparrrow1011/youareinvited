@@ -249,6 +249,9 @@ class Event(models.Model):
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
     hashtag = models.CharField(max_length=60, blank=True, default='')
+    # The host's thank-you, shown on the guest page from the day after (B5).
+    # Blank = a short default message.
+    thank_you_message = models.TextField(max_length=1500, blank=True, default='')
     # What kind of event (wedding, naming, remembrance…). Picks the starting
     # template and invite wording; blank for events made before it existed.
     occasion = models.CharField(max_length=20, choices=Occasion.choices, blank=True, default='')
@@ -278,6 +281,15 @@ class Event(models.Model):
     def has_feature(self, key: str) -> bool:
         """Return True if the named pro feature is enabled for this event."""
         return bool(self.features.get(key, False))
+
+    @property
+    def is_over(self) -> bool:
+        """True from the day after the event, in Lagos time (most events run past midnight)."""
+        from datetime import date, datetime
+        from zoneinfo import ZoneInfo
+
+        day = date.fromisoformat(self.date) if isinstance(self.date, str) else self.date
+        return bool(day) and datetime.now(ZoneInfo('Africa/Lagos')).date() > day
 
 
 class Invitation(models.Model):
