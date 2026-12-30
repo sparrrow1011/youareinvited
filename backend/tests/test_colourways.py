@@ -55,8 +55,9 @@ def test_every_card_style_is_a_guest_page_look_and_draws():
 
     assert LOOKS == {theme for theme in STYLES if theme}
     assert 'introduction' in LOOKS
-    for colourway in ('', 'green', 'indigo'):
-        event = Event(name='Emeka & Folake', date='2027-03-06', theme='introduction', theme_data={'colourway': colourway})
-        with mock.patch('invitations.cards._brand', return_value=None):
-            image = render_card(Invitation(event=event, name='Ngozi Eze'), show_watermark=False)
-        assert image.size[0] > 0
+    for theme in LOOKS:
+        for colourway in ('', *COLOURWAYS.get(theme, {})):
+            event = Event(name='Emeka & Folake', date='2027-03-06', theme=theme, theme_data={'colourway': colourway})
+            with mock.patch('invitations.cards._brand', return_value=None):
+                image = render_card(Invitation(event=event, name='Ngozi Eze'), show_watermark=False)
+            assert image.size[0] > 0, (theme, colourway)

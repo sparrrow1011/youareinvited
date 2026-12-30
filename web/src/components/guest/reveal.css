@@ -145,6 +145,16 @@
 @keyframes gr-rays { 30% { opacity: 1; } to { opacity: 1; transform: translateY(-58vh) rotate(14deg); } }
 .gr[data-reveal=thanksgiving] .gr-words { margin-top: 0; }
 
+/* ── white wedding: the church doors open onto light ── */
+.gr-doors { position: relative; width: 150px; height: 210px; margin-top: -16vh; border-radius: 75px 75px 4px 4px; overflow: hidden; perspective: 600px; box-shadow: 0 0 0 1px var(--t-accent), 0 0 0 7px var(--t-bg), 0 0 0 8px color-mix(in srgb, var(--t-accent) 45%, transparent); }
+.gr-doors i { position: absolute; top: 0; bottom: 0; display: block; }
+.gr-doors-light { left: 0; right: 0; background: radial-gradient(ellipse at 50% 70%, #fff 0%, color-mix(in srgb, var(--t-accent) 22%, #fff) 70%); }
+.gr-door { width: 50%; background: color-mix(in srgb, var(--t-accent) 14%, var(--t-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-accent) 40%, transparent); animation: gr-door 1.1s 0.3s cubic-bezier(0.5, 0, 0.2, 1) forwards; }
+.gr-door.is-l { left: 0; transform-origin: 0 50%; }
+.gr-door.is-r { right: 0; transform-origin: 100% 50%; --gr-door-turn: 100deg; }
+@keyframes gr-door { to { transform: rotateY(var(--gr-door-turn, -100deg)); opacity: 0.2; } }
+.gr[data-reveal=whitewedding] .gr-words { margin-top: 36vh; }
+
 /* ── introduction: the calabash lid lifts and the kola nuts rise ── */
 .gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
 .gr-cal i, .gr-cal-kola { position: absolute; display: block; }

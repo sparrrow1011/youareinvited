@@ -105,6 +105,25 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  whitewedding: [
+    classic('Ivory and sage', ['#2B3A2F', '#9DB394']),
+    {
+      id: 'blue', name: 'White and dusty blue', swatch: ['#23303B', '#A7BCCB'],
+      invite: { sage: '#5F7E99', leaf: '#A7BCCB', mist: '#EAF0F4', ink: '#23303B', muted: '#5E6A75', ivory: '#FAFBFC' },
+      page: {
+        bg: '#FAFBFC', ink: '#23303B', muted: '#5E6A75', accent: '#5F7E99', btn: '#23303B', passAccent: '#5F7E99',
+        line: 'rgb(35 48 59/.12)', dock: 'rgb(35 48 59/.92)', dockOn: '#D6E2EA', dockOnInk: '#23303B',
+      },
+    },
+    {
+      id: 'blush', name: 'Blush and champagne', swatch: ['#3A2A27', '#D9B8A8'],
+      invite: { sage: '#B07B70', leaf: '#D9B8A8', mist: '#F7EEEA', ink: '#3A2A27', muted: '#7A6460', ivory: '#FCF8F6' },
+      page: {
+        bg: '#FCF8F6', ink: '#3A2A27', muted: '#7A6460', accent: '#B07B70', btn: '#3A2A27', passAccent: '#B07B70',
+        line: 'rgb(58 42 39/.12)', dock: 'rgb(58 42 39/.92)', dockOn: '#F0DDD5', dockOnInk: '#3A2A27',
+      },
+    },
+  ],
   introduction: [
     classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
     {
