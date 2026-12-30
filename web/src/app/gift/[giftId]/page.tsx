@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import RemoveMyDetails from '@/components/RemoveMyDetails';
 import { formatNaira, giftService, type PublicGift } from '@/lib/api';
+import GuestShell from '@/components/guest/GuestShell';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -115,6 +116,7 @@ export default function MyGiftPage() {
   };
 
   return (
+    <GuestShell look={gift.gift_page.target.look}>
     <main className="min-h-screen bg-lp-background font-body text-on-surface">
       <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
         <header className="text-center">
@@ -213,5 +215,6 @@ export default function MyGiftPage() {
         </p>
       </div>
     </main>
+    </GuestShell>
   );
 }

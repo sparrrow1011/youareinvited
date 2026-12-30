@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { asoEbiFee, asoEbiService, formatNaira, type PublicAsoEbi } from '@/lib/api';
+import GuestShell from '@/components/guest/GuestShell';
 
 const formatDate = (iso: string): string =>
   new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -108,6 +109,7 @@ export default function AsoEbiShopPage() {
   };
 
   return (
+    <GuestShell look={shop.target.look}>
     <main className="min-h-screen bg-lp-background font-body text-on-surface">
       <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
         <header className="text-center">
@@ -243,5 +245,6 @@ export default function AsoEbiShopPage() {
         </p>
       </div>
     </main>
+    </GuestShell>
   );
 }

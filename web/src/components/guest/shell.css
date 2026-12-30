@@ -1,0 +1,48 @@
+/* Guest screens beyond the guest page (aso-ebi shop, gift page, order and gift
+   receipts) wear the event's theme too (B4). The wrapper is `.gp.gs` with the
+   event's data-look, so the --t-* values come from guest.css; this file maps the
+   few shared utility classes those screens use onto them. */
+
+.gs { min-height: 100vh; }
+.gs main { background: transparent; color: var(--t-muted); font-family: var(--t-label); }
+.gs .bg-lp-background { background: var(--t-bg); }
+
+/* Type */
+.gs .font-headline { font-family: var(--t-display); font-weight: var(--t-display-w); color: var(--t-ink); letter-spacing: 0; }
+.gs h1.font-headline { font-weight: var(--t-display-w); }
+.gs .text-on-surface { color: var(--t-ink); }
+.gs .text-on-surface-variant { color: var(--t-muted); }
+.gs .text-brand { color: var(--t-accent); }
+.gs .text-tertiary { color: var(--t-accent); }
+.gs .uppercase { font-family: var(--t-label); }
+
+/* Cards */
+.gs .bg-white\/80 { background: var(--t-surface); }
+.gs .border-white\/50 { border-color: var(--t-line); }
+.gs .rounded-3xl { border-radius: var(--t-radius); }
+.gs .shadow-sm { box-shadow: 0 18px 40px -30px rgb(0 0 0 / .35); }
+.gs .border-outline-variant\/20 { border-color: var(--t-line); }
+
+/* Buttons and chips */
+.gs .bg-brand { background: var(--t-btn); color: var(--t-on-btn); }
+.gs .bg-brand.rounded-full { border-radius: var(--t-btn-radius); }
+.gs button.rounded-full:not(.h-9), .gs a.rounded-full { border-radius: var(--t-btn-radius); }
+.gs .text-white { color: var(--t-on-btn); }
+.gs .bg-surface-container { background: color-mix(in srgb, var(--t-ink) 7%, var(--t-surface)); color: var(--t-ink); }
+.gs .bg-brand\/10 { background: color-mix(in srgb, var(--t-accent) 12%, transparent); color: var(--t-accent); }
+.gs .bg-tertiary\/10 { background: color-mix(in srgb, var(--t-accent) 12%, transparent); color: var(--t-ink); }
+.gs .ring-brand { --tw-ring-color: var(--t-accent); }
+.gs .accent-brand { accent-color: var(--t-accent); }
+
+/* Fields */
+.gs input:not([type=checkbox]):not([type=radio]), .gs textarea, .gs select {
+  background: var(--t-bg);
+  border-color: var(--t-line);
+  color: var(--t-ink);
+  border-radius: calc(var(--t-radius) * .5 + 6px);
+}
+.gs input:focus, .gs textarea:focus, .gs select:focus { border-color: var(--t-accent); }
+.gs input::placeholder, .gs textarea::placeholder { color: color-mix(in srgb, var(--t-muted) 60%, transparent); }
+
+/* A thin band in the theme's colours above each screen. */
+.gs-band { height: 6px; background: linear-gradient(90deg, var(--t-accent), var(--t-btn), var(--t-pass-accent)); }
