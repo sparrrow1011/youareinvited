@@ -4,11 +4,14 @@ from .views import InvitationViewSet, EventViewSet
 from . import billing
 from . import members
 from . import asoebi
+from . import gift_wall
 from . import gifts
 from . import hostpay
 from . import celebrations
 from . import messaging_views
 from . import planner
+from . import referrals
+from . import signups
 from . import wallet
 
 router = DefaultRouter()
@@ -28,6 +31,8 @@ urlpatterns = [
     path('messaging/meta/webhook/', messaging_views.meta_webhook),
     path('celebration-guests/<uuid:guest_id>/', celebrations.public_guest),
     path('celebration-guests/<uuid:guest_id>/remove-my-details/', celebrations.public_remove_details),
+    path('signup-prompts/', signups.prompt_seen),
+    path('referrals/', referrals.summary),
     path('planner/', planner.summary),
     path('planner/checkout/', planner.checkout),
     path('planner/events/', planner.events_board),
@@ -43,10 +48,12 @@ urlpatterns = [
     path('aso-ebi-orders/<uuid:order_id>/remove-my-details/', asoebi.public_remove_details),
     path('aso-ebi-orders/<uuid:order_id>/pay/', asoebi.public_pay),
     path('aso-ebi-orders/<uuid:order_id>/verify/', asoebi.public_verify),
+    path('gift-wall/<str:key>/', gift_wall.public_wall),
     path('gift-shop/<uuid:page_id>/', gifts.public_gift_page),
     path('gift-shop/<uuid:page_id>/gifts/', gifts.public_give),
     path('gifts/<uuid:gift_id>/', gifts.public_gift),
     path('gifts/<uuid:gift_id>/transfer-sent/', gifts.public_transfer_sent),
+    path('gifts/<uuid:gift_id>/wall/', gifts.public_wall_choice),
     path('gifts/<uuid:gift_id>/remove-my-details/', gifts.public_remove_details),
     path('gifts/<uuid:gift_id>/pay/', gifts.public_pay),
     path('gifts/<uuid:gift_id>/verify/', gifts.public_verify),

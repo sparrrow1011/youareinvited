@@ -46,6 +46,7 @@ from . import privacy
 from . import wallet
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
+from .branding import brand_payload
 from .plans import check_guest_limit, cover_hint, event_plan, shows_watermark
 from . import access
 from .phones import digits_only, try_normalize_phone
@@ -1123,27 +1124,11 @@ class EventViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get'], permission_classes=[], authentication_classes=[])
     def public_info(self, request, pk=None):
         event = get_object_or_404(Event.objects.select_related('owner__profile'), pk=pk)
-        profile = getattr(event.owner, 'profile', None)
-
-        if profile and profile.uses_event_branding():
-            try:
-                brand_logo_url = profile.brand_logo.url if profile.brand_logo else None
-            except ValueError:
-                brand_logo_url = None
-            brand_name = profile.brand_name
-            show_event_branding = True
-        else:
-            brand_logo_url = None
-            brand_name = ''
-            show_event_branding = False
-
         return Response({
             'id': str(event.id),
             'name': event.name,
             'date': str(event.date),
-            'brand_name': brand_name,
-            'brand_logo_url': brand_logo_url,
-            'show_event_branding': show_event_branding,
+            **brand_payload(event),
         })
 
     @action(detail=True, methods=['post'], permission_classes=[], authentication_classes=[])

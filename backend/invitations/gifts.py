@@ -11,7 +11,8 @@ Like aso-ebi, there are two ways to give:
   the host's bank; the guest pays bidden's fee on top.
 
 Only the hosts and their team see gifts. Guests see their own gift, and
-wishlist progress as a percentage.
+wishlist progress as a percentage. A sender can also agree to show their name
+and message on the gift wall at the venue (gift_wall.py).
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
-from . import access, guest_refs, paystack, privacy
+from . import access, gift_wall, guest_refs, paystack, privacy
 from .asoebi import _image_url, _safe_cell, _target_payload
 from .hostpay import fee_for, fee_settings, online_switched_on, payout_account_for, payout_ready
 from .members import public_host_name
@@ -161,6 +162,9 @@ class GiftInputSerializer(serializers.Serializer):
 class PublicGiftInputSerializer(GiftInputSerializer):
     consent = serializers.BooleanField()
     pay_online = serializers.BooleanField(required=False, default=False)
+    # The gift wall at the venue: their own choice, never needed to give.
+    wall = serializers.BooleanField(required=False, default=False)
+    wall_amount = serializers.BooleanField(required=False, default=False)
     # Whose page the gift came from (guest_refs). The ids are the older form, still sent by open pages.
     ref = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     invitation = serializers.UUIDField(required=False, allow_null=True, default=None)
@@ -210,6 +214,9 @@ def gift_payload(gift: Gift) -> dict:
         'received_at': gift.received_at,
         'thanked_at': gift.thanked_at,
         'added_by_host': gift.added_by_host,
+        'wall': {
+            'agreed': gift.wall_consent_at is not None, 'show_amount': gift.wall_show_amount, 'state': gift.wall_state,
+        },
         'created_at': gift.created_at,
     }
 
@@ -243,6 +250,7 @@ def page_payload(page: GiftPage, user, request=None, full=True) -> dict:
         'target': _target_payload(page),
         'is_owner': is_owner(page, user),
         'summary': summary_payload(page),
+        'wall': gift_wall.host_payload(page),
         'created_at': page.created_at,
     }
     if full:
@@ -269,6 +277,7 @@ def public_page_payload(page: GiftPage, request=None) -> dict:
         'host_name': public_host_name(page.owner),
         'items': [item_payload(i, given, request, public=True) for i in page.items.filter(is_active=True)],
         'can_pay_online': can_pay_online(page),
+        'wall_on': gift_wall.is_live(page),
         **fee_settings(),
     }
 
@@ -278,6 +287,7 @@ def public_gift_payload(gift: Gift) -> dict:
     data = gift_payload(gift)
     for private in ('added_by_host', 'thanked_at'):
         data.pop(private)
+    data['wall'] = gift_wall.giver_payload(gift)
     data['gift_page'] = {
         'id': str(page.id), 'title': page.title, 'target': _target_payload(page), 'host_name': public_host_name(page.owner),
     }
@@ -410,6 +420,7 @@ class GiftPageViewSet(viewsets.GenericViewSet):
     """
     /api/gift-pages/                     GET ?celebration= | ?event=, POST
     /api/gift-pages/{id}/                GET, PATCH, DELETE
+    /api/gift-pages/{id}/wall/           PATCH (the screen at the venue)
     /api/gift-pages/{id}/items/          POST
     /api/gift-pages/{id}/items/{item}/   PATCH, DELETE
     /api/gift-pages/{id}/gifts/          GET ?status=, POST (host records a gift)
@@ -504,6 +515,14 @@ class GiftPageViewSet(viewsets.GenericViewSet):
         page.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @action(detail=True, methods=['patch'])
+    def wall(self, request, pk=None):
+        """PATCH {on?, review?, new_link?}: the gift wall at the venue."""
+        page = self._get(pk)
+        if isinstance(page, Response):
+            return page
+        return gift_wall.update_wall(page, request.data) or Response(page_payload(page, request.user, request))
+
     # Wishlist -------------------------------------------------------------------
 
     @action(detail=True, methods=['post'])
@@ -574,7 +593,7 @@ class GiftPageViewSet(viewsets.GenericViewSet):
 
     @action(detail=True, methods=['patch'], url_path=r'gifts/(?P<gift_id>[0-9a-f-]{36})')
     def gift_detail(self, request, pk=None, gift_id=None):
-        """PATCH {status, payment_method, thanked}."""
+        """PATCH {status, payment_method, thanked, wall_state}."""
         page = self._get(pk)
         if isinstance(page, Response):
             return page
@@ -619,6 +638,12 @@ class GiftPageViewSet(viewsets.GenericViewSet):
                     return _error('Mark the gift received before you thank them.', 'not_received')
                 gift.thanked_at = (gift.thanked_at or timezone.now()) if thanked else None
                 fields.add('thanked_at')
+            if 'wall_state' in request.data:
+                # Hosts can hide or approve what the sender agreed to show, never show the rest.
+                if request.data['wall_state'] not in Gift.WallState.values:
+                    return _error('Unknown choice.', 'invalid_wall_state')
+                gift.wall_state = request.data['wall_state']
+                fields.add('wall_state')
             gift.save(update_fields=list(fields))
         return Response(gift_payload(gift))
 
@@ -708,7 +733,7 @@ def public_gift_page(request, page_id):
 @throttle_classes([AnonRateThrottle])
 def public_give(request, page_id):
     """POST /api/gift-shop/{id}/gifts/ {giver_name, giver_phone?, giver_email?, message,
-    amount_kobo, item?, consent, pay_online?, ref?}"""
+    amount_kobo, item?, consent, pay_online?, wall?, wall_amount?, ref?}"""
     page = _public_page(page_id)
     if not page.is_open:
         return _error('This gift page is closed.', 'closed')
@@ -723,6 +748,8 @@ def public_give(request, page_id):
     invitation, guest = _giver_link(page, data)
     try:
         gift = create_gift(page, data, consent=True, invitation=invitation, celebration_guest=guest)
+        if data['wall'] and gift_wall.is_live(page):
+            gift_wall.ask_consent(gift, show=True, show_amount=data['wall_amount'])
         authorization_url = start_online_payment(gift, data['giver_email']) if data['pay_online'] else None
     except GiftProblem as problem:
         if problem.code == 'paystack_error':
@@ -746,6 +773,18 @@ def public_transfer_sent(request, gift_id):
     if gift.status == Gift.Status.PENDING and gift.transfer_claimed_at is None:
         gift.transfer_claimed_at = timezone.now()
         gift.save(update_fields=['transfer_claimed_at', 'updated_at'])
+    return Response(public_gift_payload(gift))
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def public_wall_choice(request, gift_id):
+    """POST /api/gifts/{id}/wall/ {show, show_amount?} — the sender puts their gift on the wall or takes it off."""
+    gift = _public_gift(gift_id)
+    show = request.data.get('show') in (True, 'true', 1)
+    if show and not gift_wall.giver_payload(gift)['available']:
+        return _error('There is no gift wall here.', 'not_available')
+    gift_wall.ask_consent(gift, show=show, show_amount=request.data.get('show_amount') in (True, 'true', 1))
     return Response(public_gift_payload(gift))
 
 
