@@ -112,3 +112,11 @@ def test_celebration_guest_page_flags_a_remembrance_gift_page(user):
     event.occasion = 'remembrance'
     event.save(update_fields=['occasion'])
     assert APIClient().get(url).data['gift_page']['remembrance'] is True
+
+
+def test_introduction_occasion_starts_with_the_introduction_theme(host):
+    response = create(host, name="Emeka & Folake's Introduction", occasion='introduction')
+    assert response.status_code == 201
+    event = Event.objects.get(pk=response.data['id'])
+    assert (event.occasion, event.theme) == ('introduction', 'introduction')
+    assert 'families' in event.whatsapp_message_template

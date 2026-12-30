@@ -1,5 +1,6 @@
 import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
+import IntroductionTheme from './introduction';
 import NamingTheme from './naming';
 import OwambeTheme from './owambe';
 import RemembranceTheme from './remembrance';
@@ -36,6 +37,24 @@ export const THEMES: ThemeMeta[] = [
       { key: 'colours', label: 'Colours of the day', placeholder: 'Wine & Gold', hint: 'Colour names like wine, gold, emerald or royal blue show as swatches.' },
       { key: 'dressCode', label: 'Dress code', placeholder: 'Traditional attire. Aso-ebi available from the families.' },
       { key: 'note', label: 'Invitation note', placeholder: 'Two families, one joy. Come and witness the knocking of the door, the prayers and the dancing.' },
+    ],
+  },
+  {
+    id: 'introduction',
+    name: 'Introduction',
+    description: 'Warm and family-first: both families named large, kola nuts and a carved calabash',
+    accentColor: '#A4492A',
+    component: IntroductionTheme,
+    occasions: ['introduction', 'trad'],
+    extraFields: [
+      { key: 'groomFamily', label: "Groom's family", placeholder: 'The Okafor family of Nnewi' },
+      { key: 'brideFamily', label: "Bride's family", placeholder: 'The Adeyemi family of Ibadan' },
+      { key: 'introducing', label: 'Who is introducing whom', placeholder: 'Chukwuemeka, son of Mr & Mrs Okafor, comes to ask for the hand of Folake, daughter of Mr & Mrs Adeyemi', multiline: true },
+      { key: 'location', label: 'Venue', placeholder: "The bride's family house, Bodija, Ibadan" },
+      { key: 'time', label: 'Time', placeholder: '12:00 noon' },
+      { key: 'colours', label: 'Colours of the day', placeholder: 'Terracotta & gold', hint: 'Colour names like wine, gold, emerald or royal blue show as swatches.' },
+      { key: 'dressCode', label: 'What to wear', placeholder: 'Traditional attire' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Two families meeting as one. Come and share the kola, the prayers and the joy.' },
     ],
   },
   {
@@ -125,6 +144,7 @@ export function getTheme(id: string): ThemeMeta | undefined {
 export const OCCASION_FILTERS: { id: string; label: string }[] = [
   { id: 'wedding', label: 'Weddings' },
   { id: 'trad', label: 'Traditional engagements' },
+  { id: 'introduction', label: 'Introductions' },
   { id: 'birthday', label: 'Birthdays' },
   { id: 'owambe', label: 'Owambe' },
   { id: 'naming', label: 'Naming ceremonies' },

@@ -4,7 +4,10 @@ host's chosen colours (B6)."""
 
 from __future__ import annotations
 
-LOOKS = {'wedding', 'trad', 'birthday', 'owambe', 'naming', 'thanksgiving', 'remembrance'}
+from .cards import STYLES
+
+# Every theme with a card style also dresses the guest pages; '' is the plain bidden look.
+LOOKS = {theme for theme in STYLES if theme}
 
 
 def _themed(event) -> bool:

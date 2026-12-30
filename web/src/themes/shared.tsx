@@ -92,6 +92,7 @@ const COLOUR_NAMES: Record<string, string> = {
   green: '#1E6B47', emerald: '#1E6B57', olive: '#6B6B2E', teal: '#1F6F6F', blue: '#1F4E9C', navy: '#1C2B4A',
   royal: '#2547A8', sky: '#7DB3E0', purple: '#5B2A86', lilac: '#B79AD6', lavender: '#B9A7DA', pink: '#E58FB0',
   rose: '#D98A93', fuchsia: '#C2185B', magenta: '#B0127A', brown: '#6B4426', coffee: '#4B3226', nude: '#D7B79C',
+  terracotta: '#A4492A', rust: '#A4492A', indigo: '#27346B', forest: '#2F5D3A', ochre: '#C08A2E', mint: '#9FD8C3',
 };
 
 /** Colour names ("Wine & Gold") to up to five hex swatches. */

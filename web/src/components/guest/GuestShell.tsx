@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import './guest.css';
 import './shell.css';
-import { pageColourVars } from '@/themes/colourways';
-
-const LOOKS = new Set(['wedding', 'trad', 'birthday', 'owambe', 'naming', 'thanksgiving', 'remembrance']);
+import { LOOKS, pageColourVars } from '@/themes/colourways';
 
 /** Dresses a guest screen (aso-ebi, gifts, receipts) in the event's theme, so it
  *  matches the guest page the guest came from (B4). */

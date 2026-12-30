@@ -105,6 +105,25 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  introduction: [
+    classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
+    {
+      id: 'green', name: 'Forest green and gold', swatch: ['#2F5D3A', '#E9B85C'],
+      invite: { terracotta: '#2F5D3A', kola: '#6B4A1E', ink: '#1F2A1E', muted: '#56664F', clay: '#DCE3D2' },
+      page: {
+        ink: '#1F2A1E', muted: '#56664F', accent: '#2F5D3A', pass: '#2F5D3A', line: 'rgb(31 42 30/.14)',
+        btn: '#1F2A1E', dock: 'rgb(31 42 30/.95)', dockOnInk: '#1F2A1E', s1: '#2F5D3A',
+      },
+    },
+    {
+      id: 'indigo', name: 'Indigo and gold', swatch: ['#27346B', '#E9B85C'],
+      invite: { terracotta: '#27346B', ink: '#161C33', muted: '#555D7A', cream: '#EEF0F6', paper: '#F7F8FB', clay: '#D6DAE8' },
+      page: {
+        bg: '#F1F2F8', surface: '#FBFBFE', ink: '#161C33', muted: '#555D7A', accent: '#27346B', pass: '#27346B',
+        line: 'rgb(22 28 51/.14)', btn: '#161C33', onBtn: '#F1F2F8', dock: 'rgb(22 28 51/.95)', dockOnInk: '#161C33', s1: '#27346B',
+      },
+    },
+  ],
   owambe: [
     classic('Purple and gold', ['#24062F', '#F4C430']),
     {
@@ -170,6 +189,9 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
     },
   ],
 };
+
+/** Every theme that dresses the guest pages (the plain look is 'bidden'). */
+export const LOOKS = new Set(Object.keys(COLOURWAYS));
 
 export function colourwaysFor(theme?: string | null): Colourway[] {
   return (theme && COLOURWAYS[theme]) || [];
