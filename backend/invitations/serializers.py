@@ -3,6 +3,7 @@ import json
 from rest_framework import serializers
 from .models import Invitation, EventScheduleItem, EventGiftLink
 from .models import MAX_PARTY_SIZE
+from . import guest_refs
 
 
 def _public_brand_payload(profile):
@@ -62,6 +63,8 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
     gift_page = serializers.SerializerMethodField()
+    # For the gift link, in place of the id (which opens the guest's entry pass).
+    guest_ref = serializers.SerializerMethodField()
     event_has_template = serializers.SerializerMethodField()
     invitation_url = serializers.SerializerMethodField()
     whatsapp_share_url = serializers.SerializerMethodField()
@@ -98,6 +101,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_schedule_items',
             'event_gift_links',
             'gift_page',
+            'guest_ref',
             'event_has_template',
             'name',
             'seat_number',
@@ -166,6 +170,9 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_event_gift_links(self, obj):
         links = [link for link in obj.event.gift_links.all() if link.is_active]
         return EventGiftLinkSerializer(links, many=True).data
+
+    def get_guest_ref(self, obj) -> str:
+        return guest_refs.ref_for(obj)
 
     def get_gift_page(self, obj):
         from .gifts import open_gift_page_for_event

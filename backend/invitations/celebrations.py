@@ -20,12 +20,11 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 
-from . import access, privacy
+from . import access, guest_refs, privacy
 from . import tasks as jobs
 from .members import InviteSerializer, MAX_PENDING_INVITES, _display_name
 from .models import (
@@ -676,6 +675,7 @@ def public_guest_payload(guest: CelebrationGuest, request=None) -> dict:
         'look_invitation_id': _look_invitation_id(celebration, events),
         'guest': {
             'id': str(guest.id),
+            'ref': guest_refs.ref_for(guest),
             'name': guest.name,
             'party_size': guest.party_size,
             'details_removed_at': guest.details_removed_at,
@@ -757,7 +757,6 @@ def _open_invitation_id(events: list[dict], wanted_event: str | None) -> str | N
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AnonRateThrottle])
 def public_remove_details(request, guest_id):
     """POST /api/celebration-guests/{id}/remove-my-details/ — erase the guest's phone
     number and notes from every event in the celebration (NDPA)."""

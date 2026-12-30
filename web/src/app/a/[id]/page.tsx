@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { asoEbiFee, asoEbiService, formatNaira, type PublicAsoEbi } from '@/lib/api';
+import { takeGuestRef, type GuestRef } from '@/lib/guestRef';
 import GuestShell from '@/components/guest/GuestShell';
 
 const formatDate = (iso: string): string =>
@@ -19,8 +20,6 @@ const errorText = (err: unknown, fallback: string): string => {
   }
   return fallback;
 };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50';
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant';
@@ -38,8 +37,12 @@ export default function AsoEbiShopPage() {
   const [payOnline, setPayOnline] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
+  // Set when a guest came from their own celebration page.
+  const [from, setFrom] = useState<GuestRef>({});
 
   useEffect(() => {
+    const found = takeGuestRef();
+    if (found) setFrom(found);
     asoEbiService.publicGet(id).then(setShop).catch(() => setNotFound(true));
   }, [id]);
 
@@ -82,8 +85,6 @@ export default function AsoEbiShopPage() {
       setError('Choose at least one item.');
       return;
     }
-    // Set when a guest came from their own celebration page.
-    const guest = new URLSearchParams(window.location.search).get('guest') ?? '';
     setPlacing(true);
     try {
       const order = await asoEbiService.publicOrder(id, {
@@ -94,7 +95,8 @@ export default function AsoEbiShopPage() {
         items,
         consent,
         pay_online: online,
-        guest: UUID.test(guest) ? guest : undefined,
+        ref: from.ref,
+        guest: from.guest,
       });
       if (order.authorization_url) {
         window.location.href = order.authorization_url;

@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { isAxiosError } from 'axios';
 import { GoogleLogin } from '@react-oauth/google';
 import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { authService } from '@/lib/api';
@@ -83,8 +84,10 @@ function LoginForm() {
     try {
       await authService.login(email, password);
       router.push(next);
-    } catch {
-      setError('Invalid email or password.');
+    } catch (err) {
+      setError(isAxiosError(err) && err.response?.status === 429
+        ? 'Too many tries. Please wait 10 minutes, then try again.'
+        : 'Invalid email or password.');
     } finally {
       setLoading(false);
     }

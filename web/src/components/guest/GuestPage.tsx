@@ -81,6 +81,8 @@ export type CelebrationView = {
   name: string;
   /** The celebration guest's id: the opening plays once for all their events. */
   guestId: string;
+  /** Stands in for the id on shop links, which get shared. */
+  guestRef?: string;
   /** The guest's invitation whose theme and card dress the whole page. */
   look: Invitation;
   tabs: CelebrationTab[];
@@ -956,7 +958,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
               <p className="gp-k">Aso-ebi</p>
               <h2 className="gp-h">Order the fabric for the day</h2>
               {celebration.asoEbis.map((aso) => (
-                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}?guest=${celebration.guestId}`}>
+                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}${celebration.guestRef ? `?ref=${celebration.guestRef}` : ''}`}>
                   <Icon name="checkroom" />
                   <div><b>{aso.title}</b></div>
                   <span className="go"><Icon name="arrow_forward" /></span>
@@ -975,7 +977,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                 {giftPage && giftLinks.length === 0 ? giftPage.title : remembrance ? 'Ways to support the family' : 'If you would like to give'}
               </h2>
               {giftPage && (
-                <a className="gp-gift" href={`/g/${giftPage.id}?invitation=${invitation.id}`}>
+                <a className="gp-gift" href={`/g/${giftPage.id}${invitation.guest_ref ? `?ref=${invitation.guest_ref}` : ''}`}>
                   <Icon name={remembrance ? 'volunteer_activism' : 'redeem'} />
                   <div>
                     <b>{remembrance ? 'Support the family' : 'Send a gift'}</b>

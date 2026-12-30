@@ -33,7 +33,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .looks import look_for
-from . import access, paystack, privacy
+from . import access, guest_refs, paystack, privacy
 from .hostpay import fee_for, online_switched_on, payout_account_for
 from .members import public_host_name
 from .models import (
@@ -188,6 +188,8 @@ class OrderInputSerializer(serializers.Serializer):
 class PublicOrderInputSerializer(OrderInputSerializer):
     consent = serializers.BooleanField()
     pay_online = serializers.BooleanField(required=False, default=False)
+    # Whose page the order came from (guest_refs). `guest` is the older form, still sent by open pages.
+    ref = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     guest = serializers.UUIDField(required=False, allow_null=True, default=None)
 
     def validate_buyer_phone(self, value):
@@ -830,7 +832,7 @@ def public_aso_ebi(request, aso_id):
 @throttle_classes([AnonRateThrottle])
 def public_place_order(request, aso_id):
     """POST /api/aso-ebi-shop/{id}/orders/ {buyer_name, buyer_phone, buyer_email?, note,
-    items: [{option, quantity}], consent, pay_online?, guest?}"""
+    items: [{option, quantity}], consent, pay_online?, ref?}"""
     aso = _public_aso(aso_id)
     if not accepting_orders(aso):
         return _error('This aso-ebi is no longer taking orders.', 'closed')
@@ -844,8 +846,11 @@ def public_place_order(request, aso_id):
             return _error('Enter your email to pay in the app.', 'email_required')
     # The guest the order came from, if they used their own page and it belongs here.
     guest = None
-    if data['guest'] and aso.celebration_id:
-        guest = CelebrationGuest.objects.filter(pk=data['guest'], celebration_id=aso.celebration_id).first()
+    if aso.celebration_id:
+        guests = CelebrationGuest.objects.filter(celebration_id=aso.celebration_id)
+        guest = guest_refs.find(data['ref'], guests)
+        if guest is None and data['guest']:
+            guest = guests.filter(pk=data['guest']).first()
     try:
         order = create_order(aso, data, consent=True, celebration_guest=guest)
         authorization_url = start_online_payment(order, data['buyer_email']) if data['pay_online'] else None
@@ -866,7 +871,6 @@ def public_order(request, order_id):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AnonRateThrottle])
 def public_transfer_sent(request, order_id):
     """POST /api/aso-ebi-orders/{id}/transfer-sent/ — the buyer says they paid by transfer."""
     order = _public_order(order_id)
@@ -878,7 +882,6 @@ def public_transfer_sent(request, order_id):
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
-@throttle_classes([AnonRateThrottle])
 def public_remove_details(request, order_id):
     """POST /api/aso-ebi-orders/{id}/remove-my-details/ — the buyer erases their contact details."""
     privacy.erase_orders(AsoEbiOrder.objects.filter(pk=order_id))

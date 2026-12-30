@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { asoEbiFee, formatNaira, giftService, type PublicGiftPage, type WishlistItem } from '@/lib/api';
+import { takeGuestRef, type GuestRef } from '@/lib/guestRef';
 import GuestShell from '@/components/guest/GuestShell';
 
 const formatDate = (iso: string): string =>
@@ -23,7 +24,6 @@ const errorText = (err: unknown, fallback: string): string => {
 const nairaToKobo = (value: string): number => Math.round((Number(value.replace(/[^\d.]/g, '')) || 0) * 100);
 
 const QUICK_AMOUNTS = [500000, 1000000, 2000000, 5000000];
-const UUID = /^[0-9a-f-]{36}$/i;
 
 const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50';
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant';
@@ -43,21 +43,17 @@ export default function GiveGiftPage() {
   const [payOnline, setPayOnline] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const [from, setFrom] = useState<{ invitation?: string; guest?: string }>({});
+  const [from, setFrom] = useState<GuestRef>({});
 
   useEffect(() => {
+    const found = takeGuestRef();
+    if (found) setFrom(found);
     giftService.publicGet(id).then((loaded) => {
       setPage(loaded);
       const search = new URLSearchParams(window.location.search);
       const wanted = search.get('item');
       const item = loaded.items.find((i) => i.id === wanted && i.remaining_kobo > 0);
       if (item) choose(item);
-      const invitation = search.get('invitation') ?? '';
-      const guest = search.get('guest') ?? '';
-      setFrom({
-        invitation: UUID.test(invitation) ? invitation : undefined,
-        guest: UUID.test(guest) ? guest : undefined,
-      });
     }).catch(() => setNotFound(true));
   }, [id]);
 

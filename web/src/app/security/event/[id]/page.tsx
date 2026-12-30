@@ -103,6 +103,10 @@ export default function SecurityPinPage() {
         setError('Invalid PIN. Please try again.');
         return;
       }
+      if (res.status === 429) {
+        setError('Too many wrong tries. Please wait 10 minutes, then try again.');
+        return;
+      }
       if (res.status === 403) {
         setError('No security PIN is configured for this event.');
         return;
