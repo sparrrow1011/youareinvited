@@ -877,7 +877,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
               <p className="gp-k">Aso-ebi</p>
               <h2 className="gp-h">Order the fabric for the day</h2>
               {celebration.asoEbis.map((aso) => (
-                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}`}>
+                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}?guest=${celebration.guestId}`}>
                   <Icon name="checkroom" />
                   <div><b>{aso.title}</b></div>
                   <span className="go"><Icon name="arrow_forward" /></span>
@@ -965,12 +965,13 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
             <p className="gp-p">
               {celebration
                 ? (celebration.detailsRemoved
-                  ? 'You removed your details from every event. The host keeps your name for the gate.'
+                  ? 'You removed your details from every event. The host keeps your name for the gate. If you have added '
+                    + 'anything since, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                   : 'The host added your name and phone number to send you this invitation. Your replies, meal choices, '
                     + 'allergies and notes are shared only with the host and their team.')
                 : invitation.details_removed_at
                 ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
-                  + 'as a note, a gift message or a photo, you can remove that too.'
+                  + 'as a note or a photo, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                 : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
                   + 'allergies and notes are shared only with the host and their team for this event.'}
             </p>

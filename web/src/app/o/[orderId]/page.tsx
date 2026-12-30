@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { isAxiosError } from 'axios';
+import RemoveMyDetails from '@/components/RemoveMyDetails';
 import { asoEbiService, formatNaira, type PublicAsoEbiOrder } from '@/lib/api';
 
 const errorText = (err: unknown, fallback: string): string => {
@@ -216,6 +217,16 @@ export default function AsoEbiOrderPage() {
         )}
 
         <p className="mt-6 text-center text-xs text-on-surface-variant">Keep this page&apos;s link to check your order later.</p>
+        {(order.buyer_phone || order.buyer_email || order.note) && (
+          <RemoveMyDetails
+            what="phone number, email and note"
+            onRemove={async () => {
+              setOrder(await asoEbiService.removeMyDetails(orderId));
+              setEmail('');
+              setMessage({ kind: 'ok', text: 'Your details are removed from this order.' });
+            }}
+          />
+        )}
         <p className="mt-10 text-center text-xs text-on-surface-variant">
           Made with <Link href="/" className="font-semibold text-on-surface">bidden</Link>
         </p>
