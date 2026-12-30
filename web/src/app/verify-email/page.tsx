@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from 'react';
 import Wordmark from '@/components/bidden/Wordmark';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authService, api } from '@/lib/api';
-import { setToken } from '@/lib/auth';
+import { setTokens } from '@/lib/auth';
 import Link from 'next/link';
 import '@/components/bidden/solo.css';
 
@@ -25,7 +25,7 @@ function VerifyEmailContent() {
 
     api.get(`/auth/verify-email/?token=${encodeURIComponent(token)}`)
       .then((res) => {
-        setToken(res.data.access);
+        setTokens(res.data);
         setState('success');
         setTimeout(() => router.push('/dashboard'), 1500);
       })

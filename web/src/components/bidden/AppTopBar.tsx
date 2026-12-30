@@ -10,7 +10,7 @@ import './topbar.css';
 type AppTopBarProps = {
   user: AuthUser | null;
   /** Which main link is the current page, if any. */
-  current?: 'home' | 'analytics';
+  current?: 'home' | 'planner' | 'analytics';
   /** Events for the "Go to event" menu. Loaded when the menu first opens if left out. */
   events?: Event[];
   /** The event being viewed, marked in the menu. */
@@ -79,6 +79,7 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
 
         <nav className="ba-top-nav" aria-label="Main">
           <Link href="/dashboard" aria-current={current === 'home' ? 'page' : undefined}>Home</Link>
+          <Link href="/planner" aria-current={current === 'planner' ? 'page' : undefined}>Planner</Link>
           <Link href="/analytics" aria-current={current === 'analytics' ? 'page' : undefined}>Analytics</Link>
         </nav>
 
@@ -142,6 +143,9 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
               </div>
               <Link href="/dashboard" role="menuitem" className="ba-menu-item ba-only-sm">
                 <span className="material-symbols-outlined" aria-hidden="true">home</span>Home
+              </Link>
+              <Link href="/planner" role="menuitem" className="ba-menu-item ba-only-sm">
+                <span className="material-symbols-outlined" aria-hidden="true">work</span>Planner
               </Link>
               <Link href="/analytics" role="menuitem" className="ba-menu-item ba-only-sm">
                 <span className="material-symbols-outlined" aria-hidden="true">leaderboard</span>Analytics

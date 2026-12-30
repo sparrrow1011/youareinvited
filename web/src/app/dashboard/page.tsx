@@ -269,7 +269,7 @@ export default function DashboardPage() {
                 ) : (
                   <span className="ba-next-blank">
                     <span className="ba-kicker">Invitation</span>
-                    <span>Not designed yet</span>
+                    <span>{nextUp.theme && nextUp.theme !== 'none' ? 'Theme chosen' : 'Not designed yet'}</span>
                   </span>
                 )}
               </Link>

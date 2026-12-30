@@ -3,9 +3,8 @@
 import { useState, useEffect } from 'react';
 import Wordmark from '@/components/bidden/Wordmark';
 import { useParams, useRouter } from 'next/navigation';
-import { buildApiUrl, resolveMediaUrl } from '@/lib/api';
-import { getToken } from '@/lib/auth';
-import { isExpiredJwt } from '@/lib/jwt';
+import { buildApiUrl, getFreshToken, resolveMediaUrl } from '@/lib/api';
+import { hasSession } from '@/lib/auth';
 
 type PublicEventInfo = {
   name: string;
@@ -49,18 +48,20 @@ export default function SecurityPinPage() {
       router.replace(`/security/event/${eventId}/checkin`);
       return;
     }
-    const jwt = getToken();
-    if (!jwt || isExpiredJwt(jwt)) {
+    if (!hasSession()) {
       setCheckingAccount(false);
       return;
     }
     let cancelled = false;
     // Plain fetch: a 404 here just means "not on this event's team", so show the PIN form.
-    fetch(buildApiUrl(`/events/${eventId}/gate_token/`), {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${jwt}` },
-    })
-      .then((res) => (res.ok ? res.json() : null))
+    getFreshToken()
+      .then((jwt) => (jwt
+        ? fetch(buildApiUrl(`/events/${eventId}/gate_token/`), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${jwt}` },
+        })
+        : null))
+      .then((res) => (res?.ok ? res.json() : null))
       .then(async (data) => {
         if (cancelled) return;
         if (data?.token) {

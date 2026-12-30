@@ -260,7 +260,7 @@ export default function ExperienceClient() {
         }`}
       >
         <Link href="/" className="xp-serif text-[22px] italic sm:text-2xl">
-          YouAreInvited
+          bidden
         </Link>
         <nav className="hidden items-center gap-8 text-[13px] font-semibold tracking-wide lg:flex">
           {[

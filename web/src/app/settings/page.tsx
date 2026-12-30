@@ -76,6 +76,8 @@ export default function SettingsPage() {
   const [brandStatus, setBrandStatus] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false);
+  const [signingOutAll, setSigningOutAll] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -259,6 +261,19 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSignOutEverywhere = async () => {
+    setSigningOutAll(true);
+    setPageError('');
+    try {
+      await authService.logoutEverywhere();
+      window.location.href = '/login?reason=signed-out-everywhere';
+    } catch (error) {
+      setPageError(getErrorMessage(error, 'Could not sign out your other devices. Try again.'));
+      setSigningOutAll(false);
+      setConfirmSignOutAll(false);
+    }
+  };
+
   const handleDeleteAccount = async (event: FormEvent) => {
     event.preventDefault();
     if (deleteConfirmation !== 'DELETE') {
@@ -334,7 +349,7 @@ export default function SettingsPage() {
 
         {pageError && <p className="ba-st-alert" role="alert">{pageError}</p>}
 
-        <div className="ba-st">
+        <div className="ba-st-wrap">
           <nav className="ba-st-nav" aria-label="Settings sections">
             {SECTIONS.map((section) => (
               <a key={section.id} href={`#${section.id}`} className="ba-st-nav-link">
@@ -527,6 +542,30 @@ export default function SettingsPage() {
                 <button type="submit" disabled={profileSaving} className="fx-pill ba-st-btn">
                   {profileSaving ? 'Saving…' : 'Save profile'}
                 </button>
+              </div>
+
+              <div className="ba-st-out">
+                <div>
+                  <p className="ba-st-switch-title">Sign out of all devices</p>
+                  <p className="ba-st-note">
+                    Signs you out everywhere you use bidden, including phones, other browsers and this one. Changing your password does this too.
+                  </p>
+                </div>
+                {confirmSignOutAll ? (
+                  <div className="ba-st-out-acts" role="group" aria-label="Confirm signing out of all devices">
+                    <button type="button" onClick={handleSignOutEverywhere} disabled={signingOutAll} className="fx-pill ba-st-btn">
+                      {signingOutAll ? 'Signing out…' : 'Yes, sign out'}
+                    </button>
+                    <button type="button" onClick={() => setConfirmSignOutAll(false)} disabled={signingOutAll} className="ba-ghost">
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setConfirmSignOutAll(true)} className="ba-ghost">
+                    <span className="material-symbols-outlined" aria-hidden="true">devices</span>
+                    Sign out everywhere
+                  </button>
+                )}
               </div>
             </form>
 

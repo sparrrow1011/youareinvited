@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift, PlannerPlan, PlannerClient, PlannerEvent, Refund
 
 
 @admin.register(Invitation)
@@ -71,7 +71,7 @@ class InvitationAdmin(admin.ModelAdmin):
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ['user', 'brand_name', 'plan', 'watermark_override', 'signup_source', 'created_at']
+    list_display = ['user', 'brand_name', 'plan', 'planner_until', 'watermark_override', 'signup_source', 'created_at']
     list_editable = ['plan', 'watermark_override']
     list_filter = ['plan', 'signup_source']
     raw_id_fields = ['signup_event']
@@ -130,8 +130,8 @@ class PlanTierAdmin(admin.ModelAdmin):
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
     """Read-only record of Paystack checkouts. Changes happen only through Paystack."""
-    list_display = ['reference', 'user', 'event_name', 'tier', 'amount_naira', 'status', 'channel', 'paid_at', 'created_at']
-    list_filter = ['status', 'tier', 'channel', 'created_at']
+    list_display = ['reference', 'user', 'kind', 'event_name', 'tier', 'planner_plan', 'amount_naira', 'status', 'channel', 'paid_at', 'created_at']
+    list_filter = ['status', 'kind', 'tier', 'planner_plan', 'channel', 'created_at']
     search_fields = ['reference', 'user__email', 'event_name', 'paystack_transaction_id']
     date_hierarchy = 'created_at'
 
@@ -147,6 +147,50 @@ class PaymentAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Refund)
+class RefundAdmin(admin.ModelAdmin):
+    """Refunds started from the admin app. Read-only: Paystack holds the truth."""
+    list_display = ['payment', 'amount_naira', 'status', 'undid_purchase', 'requested_by', 'created_at', 'processed_at']
+    list_filter = ['status', 'created_at']
+    search_fields = ['payment__reference', 'payment__user__email', 'paystack_refund_id']
+    readonly_fields = [field.name for field in Refund._meta.fields]
+
+    @admin.display(description='Amount (₦)', ordering='amount_kobo')
+    def amount_naira(self, obj):
+        return f"{obj.amount_kobo / 100:,.0f}"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PlannerPlan)
+class PlannerPlanAdmin(admin.ModelAdmin):
+    list_display = ['name', 'code', 'price_naira', 'days', 'event_limit', 'is_active', 'sort_order']
+    list_editable = ['days', 'event_limit', 'is_active', 'sort_order']
+    prepopulated_fields = {'code': ('name',)}
+
+    @admin.display(description='Price (₦)', ordering='price_kobo')
+    def price_naira(self, obj):
+        return f"{obj.price_kobo / 100:,.0f}"
+
+
+@admin.register(PlannerClient)
+class PlannerClientAdmin(admin.ModelAdmin):
+    list_display = ['name', 'planner', 'phone', 'email', 'created_at']
+    search_fields = ['name', 'planner__email', 'email', 'phone']
+
+
+@admin.register(PlannerEvent)
+class PlannerEventAdmin(admin.ModelAdmin):
+    list_display = ['event', 'planner', 'client', 'covered', 'updated_at']
+    list_filter = ['covered']
+    search_fields = ['event__name', 'planner__email']
+    raw_id_fields = ['event', 'planner', 'client']
 
 
 @admin.register(MessageLog)

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
+import { absoluteUrl, siteUrl } from './site';
 
-export const siteUrl = new URL(
-  process.env.NEXT_PUBLIC_SITE_URL || 'https://youare-invited.com'
-);
+export { absoluteUrl, siteUrl };
 
 export const siteName = 'bidden';
 
@@ -37,8 +36,6 @@ export const publicRoutes = [
   { path: '/signup', priority: 0.75 },
   { path: '/login', priority: 0.35 },
 ] as const;
-
-export const absoluteUrl = (path = '/') => new URL(path, siteUrl).toString();
 
 type SeoMetadataInput = {
   title: string;

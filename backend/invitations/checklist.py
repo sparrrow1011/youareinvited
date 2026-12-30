@@ -14,7 +14,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .models import EventInvite, EventMember, Gate, Invitation, MessageLog, Reminder
-from .plans import event_plan
+from .plans import cover_hint, event_plan
 
 # How far back a failed message still needs the host's attention.
 FAILED_MESSAGE_WINDOW = timedelta(days=14)
@@ -56,6 +56,7 @@ def with_counts(events):
     sent = Q(whatsapp_sent_at__isnull=False) | Q(sms_sent_at__isnull=False)
     now = timezone.now()
     return events.annotate(
+        may_be_covered=cover_hint(),
         cl_guests=_count(Invitation.objects.filter(event=outer)),
         cl_sent=_count(Invitation.objects.filter(sent, event=outer)),
         cl_replied=_count(Invitation.objects.filter(event=outer, rsvp_responded_at__isnull=False)),

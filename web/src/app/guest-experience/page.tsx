@@ -1,6 +1,6 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
-import { createPageMetadata } from '@/lib/seo';
+import { absoluteUrl, createPageMetadata } from '@/lib/seo';
 
 export const metadata = createPageMetadata({
   title: 'Guest Invitation Experience',
@@ -51,7 +51,7 @@ export default function GuestExperiencePage() {
                   <span>Table 4</span>
                 </p>
                 <span className="fx-inv-qr">
-                  <QRCodeSVG value="https://youare-invited.com/guest-experience" size={92} bgColor="#ffffff" fgColor="#2b1c24" level="M" />
+                  <QRCodeSVG value={absoluteUrl('/guest-experience')} size={92} bgColor="#ffffff" fgColor="#2b1c24" level="M" />
                 </span>
               </div>
             </div>

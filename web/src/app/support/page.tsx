@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { Arrow, Lines, PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
 import { FAQ_ITEMS, GUIDE_CARDS } from '@/app/support/content';
+import { supportEmail as SUPPORT_EMAIL } from '@/lib/site';
 
-const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@youare-invited.com';
 const SUPPORT_WHATSAPP_URL = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP_URL || '';
 const CHECKLIST_STORAGE_KEY = 'yai_support_checklist_v1';
 

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getToken, setToken, clearToken } from './auth';
+import { getToken, getRefreshToken, setTokens, clearToken, type SessionTokens } from './auth';
 import { isExpiredJwt } from './jwt';
 import { readSignupSource, clearSignupSource } from './signupSource';
 
@@ -13,7 +13,12 @@ const DEFAULT_SERVER_BACKEND_URL =
     ? `http://127.0.0.1:${LOCAL_BACKEND_PORT}`
     : PRODUCTION_BACKEND_URL;
 const PRODUCTION_DIRECT_API_BASE_URL = `${PRODUCTION_BACKEND_URL}/api`;
-const PRODUCTION_BROWSER_API_HOSTS = new Set(['youare-invited.com', 'www.youare-invited.com']);
+const PRODUCTION_BROWSER_API_HOSTS = new Set([
+  'bidden.live',
+  'www.bidden.live',
+  'youare-invited.com',
+  'www.youare-invited.com',
+]);
 const LOCAL_BROWSER_API_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 const getDefaultApiBaseUrl = (): string => {
@@ -96,7 +101,7 @@ export const api = axios.create({
   },
 });
 
-const AUTH_FREE_PATHS = ['/auth/login/', '/auth/register/', '/auth/refresh/'];
+const AUTH_FREE_PATHS = ['/auth/login/', '/auth/register/', '/auth/refresh/', '/auth/google/', '/auth/verify-email/'];
 let hasRedirectedForExpiredSession = false;
 
 const isAuthFreePath = (url?: string): boolean => {
@@ -121,14 +126,65 @@ const redirectToSessionExpiredLogin = (): void => {
   window.location.href = `/login?reason=session-expired&next=${next}`;
 };
 
+// Quiet renewal. When the 1-hour access token is close to running out, the
+// refresh token is swapped for a new pair before the request goes out. One swap
+// runs at a time, across every open tab: refresh tokens change on each use, so
+// two tabs spending the same one would sign the second tab out.
+const EXPIRY_MARGIN_MS = 30_000;
+const REFRESH_LOCK = 'bidden-session-refresh';
+let refreshInFlight: Promise<string | null> | null = null;
+
+const freshAccess = (): string | null => {
+  const access = getToken();
+  return access && !isExpiredJwt(access, Date.now() + EXPIRY_MARGIN_MS) ? access : null;
+};
+
+const swapRefreshToken = async (): Promise<string | null> => {
+  // Another tab may have renewed while this one waited for the lock.
+  const renewed = freshAccess();
+  if (renewed) return renewed;
+
+  const refresh = getRefreshToken();
+  if (!refresh || isExpiredJwt(refresh)) return null;
+  try {
+    const response = await axios.post<SessionTokens>(`${API_BASE_URL}/auth/refresh/`, { refresh });
+    setTokens(response.data);
+    return response.data.access;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response && [400, 401].includes(error.response.status)) {
+      clearToken();  // ended, used elsewhere, or the account is gone
+    }
+    return null;  // offline or a server error: keep the tokens and let the call fail
+  }
+};
+
+export const refreshSession = (): Promise<string | null> => {
+  if (!refreshInFlight) {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    // locks.request resolves with the callback's settled value; TypeScript's DOM types nest the promise.
+    const run = locks
+      ? (locks.request(REFRESH_LOCK, swapRefreshToken) as unknown as Promise<string | null>)
+      : swapRefreshToken();
+    refreshInFlight = run.finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+};
+
+/** A usable access token, renewed first if needed; null when signed out. */
+export const getFreshToken = async (): Promise<string | null> => freshAccess() ?? refreshSession();
+
+const hadSession = (): boolean => !!(getToken() || getRefreshToken());
+
 // Attach JWT to every request
-api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (!token || isAuthFreePath(config.url)) {
+api.interceptors.request.use(async (config) => {
+  if (isAuthFreePath(config.url) || !hadSession()) {
     return config;
   }
 
-  if (isExpiredJwt(token)) {
+  const token = await getFreshToken();
+  if (!token) {
     clearToken();
     if (onGuestPage()) return config;  // carry on signed out
     redirectToSessionExpiredLogin();
@@ -141,11 +197,19 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (
-      error.response?.status === 401 &&
-      !isAuthFreePath(error.config?.url)
-    ) {
+  async (error) => {
+    const config = error.config as (typeof error.config & { _renewed?: boolean }) | undefined;
+    if (error.response?.status === 401 && config && !isAuthFreePath(config.url)) {
+      // The access token was refused early (a password change elsewhere, a clock
+      // that runs fast). Renew once and retry; if that fails the session is over.
+      if (!config._renewed && getRefreshToken()) {
+        config._renewed = true;
+        const token = await refreshSession();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+          return api.request(config);
+        }
+      }
       clearToken();
       redirectToSessionExpiredLogin();
     }
@@ -200,20 +264,30 @@ export const authService = {
     // Tells us when a host signed up from a guest page (see signupSource.ts).
     const source = readSignupSource();
     const response = await api.post<AuthTokens>('/auth/register/', { email, password, ...source });
-    setToken(response.data.access);
+    setTokens(response.data);
     clearSignupSource();
   },
 
   login: async (email: string, password: string): Promise<void> => {
     const response = await api.post<AuthTokens>('/auth/login/', { email, password });
-    setToken(response.data.access);
+    setTokens(response.data);
   },
 
   logout: async (): Promise<void> => {
     try {
-      await api.post('/auth/logout/');
+      // Retires this browser's refresh token so it can't be used again.
+      await api.post('/auth/logout/', { refresh: getRefreshToken() });
     } catch {
       // ignore errors on logout
+    } finally {
+      clearToken();
+    }
+  },
+
+  /** Ends every session on every device, this browser included. */
+  logoutEverywhere: async (): Promise<void> => {
+    try {
+      await api.post('/auth/logout/', { everywhere: true });
     } finally {
       clearToken();
     }
@@ -231,12 +305,15 @@ export const authService = {
 
   updateSettings: async (data: AccountSettingsUpdate | FormData): Promise<AccountSettings> => {
     const isMultipart = typeof FormData !== 'undefined' && data instanceof FormData;
-    const response = await api.patch<AccountSettings>(
+    const response = await api.patch<AccountSettings & { tokens?: AuthTokens }>(
       '/auth/settings/',
       data,
       isMultipart ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
     );
-    return response.data;
+    // A new password signs out every other device; this one gets fresh tokens.
+    const { tokens, ...settings } = response.data;
+    if (tokens) setTokens(tokens);
+    return settings;
   },
 
   exportData: async (): Promise<Blob> => {
@@ -254,7 +331,7 @@ export const authService = {
 
   google: async (idToken: string): Promise<void> => {
     const response = await api.post<AuthTokens>('/auth/google/', { id_token: idToken });
-    setToken(response.data.access);
+    setTokens(response.data);
   },
 
   resendVerification: async (): Promise<void> => {
@@ -948,7 +1025,7 @@ export const reminderService = {
 // ── Plans & payments (Paystack) ───────────────────────────────
 
 export interface EventPlan {
-  source: 'free' | 'paid' | 'account_pro';
+  source: 'free' | 'paid' | 'account_pro' | 'planner';
   is_paid: boolean;
   tier: string | null;
   tier_name: string;
@@ -984,11 +1061,14 @@ export interface PlansResponse {
 export interface PaymentRecord {
   id: string;
   reference: string;
+  kind: 'event_plan' | 'planner_pass';
   event: string | null;
   event_name: string;
-  tier: string;
+  tier: string | null;
+  /** What was bought: the event tier's name or the planner plan's. */
   tier_name: string;
   amount_kobo: number;
+  refunded_kobo: number;
   currency: string;
   status: 'pending' | 'success' | 'failed';
   channel: string;
@@ -1649,4 +1729,90 @@ export const cardPrintService = {
   /** The finished PDF. Signed-in only: it holds every guest's gate QR. */
   download: async (eventId: string, printId: string): Promise<Blob> =>
     (await api.get(`/events/${eventId}/card-prints/${printId}/download/`, { responseType: 'blob' })).data,
+};
+
+// ── Planner workspace (roadmap 2.6) ───────────────────────────
+
+export interface PlannerPlan {
+  code: string;
+  name: string;
+  days: number;
+  price_kobo: number;
+  event_limit: number;
+}
+
+export interface PlannerPass {
+  active: boolean;
+  plan: PlannerPlan | null;
+  until: string | null;
+  days_left: number | null;
+  event_limit: number;
+  covered_count: number;
+  plans: PlannerPlan[];
+  payments_enabled: boolean;
+}
+
+export interface PlannerBoardEvent {
+  id: string;
+  name: string;
+  date: string;
+  start_time: string | null;
+  venue_name: string;
+  days_to_go: number;
+  role: 'owner' | 'co_host' | 'planner' | 'usher' | null;
+  celebration: { id: string; name: string } | null;
+  can_cover: boolean;
+  client: { id: string; name: string } | null;
+  covered: boolean;
+  plan: { source: EventPlan['source']; tier_name: string; is_paid: boolean };
+  guests: number;
+  sent: number;
+  replied: number;
+  attending: number;
+  arrived: number;
+  collected_kobo: number;
+  failed_messages: number;
+  progress: { done: number; total: number };
+  next_step: { key: string; title: string; tab: string } | null;
+}
+
+export interface PlannerBoard {
+  upcoming: PlannerBoardEvent[];
+  past: PlannerBoardEvent[];
+  totals: { upcoming: number; this_month: number; guests: number; collected_kobo: number };
+  planner: PlannerPass;
+}
+
+export interface PlannerClient {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  notes: string;
+  events: { id: string; name: string; date: string }[];
+  created_at: string;
+}
+
+export type PlannerClientInput = Pick<PlannerClient, 'name' | 'phone' | 'email' | 'notes'>;
+
+export const plannerService = {
+  getPass: async (): Promise<PlannerPass> => (await api.get('/planner/')).data,
+  /** Starts a Paystack checkout for a pass; send the browser to `authorization_url`. */
+  checkout: async (plan: string): Promise<{ authorization_url: string; reference: string }> =>
+    (await api.post('/planner/checkout/', { plan })).data,
+  verify: async (reference: string): Promise<{ payment: PaymentRecord; planner?: PlannerPass }> =>
+    (await api.post('/payments/verify/', { reference })).data,
+  getBoard: async (): Promise<PlannerBoard> => (await api.get('/planner/events/')).data,
+  updateEvent: async (
+    eventId: string,
+    data: { client?: string | null; covered?: boolean },
+  ): Promise<PlannerBoardEvent> => (await api.patch(`/planner/events/${eventId}/`, data)).data,
+  listClients: async (): Promise<PlannerClient[]> => (await api.get('/planner/clients/')).data,
+  createClient: async (data: PlannerClientInput): Promise<PlannerClient> =>
+    (await api.post('/planner/clients/', data)).data,
+  updateClient: async (id: string, data: Partial<PlannerClientInput>): Promise<PlannerClient> =>
+    (await api.patch(`/planner/clients/${id}/`, data)).data,
+  deleteClient: async (id: string): Promise<void> => {
+    await api.delete(`/planner/clients/${id}/`);
+  },
 };

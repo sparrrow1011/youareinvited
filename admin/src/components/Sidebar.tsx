@@ -2,21 +2,23 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutDashboard, Users, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, CreditCard, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { clearAdminToken } from '@/lib/auth';
+import { logoutAdmin } from '@/lib/auth';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/users', label: 'Users', icon: Users },
+  { href: '/payments', label: 'Payments', icon: CreditCard },
+  { href: '/payouts', label: 'Payouts', icon: Landmark },
 ] as const;
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const handleLogout = () => {
-    clearAdminToken();
+  const handleLogout = async () => {
+    await logoutAdmin();
     router.push('/');
   };
 

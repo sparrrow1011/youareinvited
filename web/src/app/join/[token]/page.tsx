@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
 import { teamService, ROLE_DESCRIPTIONS, ROLE_LABELS, type InvitePreview } from '@/lib/api';
-import { getToken } from '@/lib/auth';
-import { isExpiredJwt } from '@/lib/jwt';
+import { hasSession } from '@/lib/auth';
 import Wordmark from '@/components/bidden/Wordmark';
 import '@/components/bidden/solo.css';
 
@@ -43,8 +42,7 @@ export default function JoinEventPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const jwt = getToken();
-    setSignedIn(Boolean(jwt && !isExpiredJwt(jwt)));
+    setSignedIn(hasSession());
     teamService
       .previewInvite(token)
       .then(setPreview)

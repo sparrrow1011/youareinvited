@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
+import { supportEmail } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -94,7 +95,7 @@ const PRIVACY_SECTIONS = [
   {
     title: 'Contact',
     paragraphs: [
-      'If you have privacy questions, contact bidden at support@youare-invited.com. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.',
+      `If you have privacy questions, contact bidden at ${supportEmail}. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.`,
     ],
   },
 ] as const;
