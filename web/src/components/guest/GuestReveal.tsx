@@ -168,6 +168,16 @@ export default function GuestReveal({ look, eventName, guestName, detail = '', o
           </div>
         )}
 
+        {look === 'gala' && (
+          <div className="gr-deco">
+            {Array.from({ length: 13 }, (_, i) => (
+              <i key={i} className={i % 2 ? 'is-short' : ''} style={{ '--a': `${-90 + i * 15}deg`, '--d': `${Math.abs(6 - i) * 45}ms` } as CSSProperties} />
+            ))}
+            <b className="gr-deco-sun" />
+            <span className="gr-deco-rule" />
+          </div>
+        )}
+
         {look === 'introduction' && (
           <div className="gr-cal">
             <span className="gr-cal-kola"><i /><i /><i /></span>

@@ -12,6 +12,7 @@ the server image has no system fonts.
 
 from __future__ import annotations
 
+import math
 import random
 import unicodedata
 from dataclasses import dataclass, field, replace
@@ -76,6 +77,11 @@ STYLES: dict[str, Style] = {
     'graduation': Style(
         bg='#F6F2E9', ink='#1B2233', accent='#1B2A4A', muted='#5E6576', line='#C8A04A',
         kicker='Please join us to celebrate', guest_label='Admit', motif='mortarboard',
+    ),
+    'gala': Style(
+        bg='#0E0E10', ink='#F4EFE4', accent='#D4B676', muted='#B9B2A3', line='#D4B676',
+        display='JosefinSans.ttf', display_weight=300, kicker='You are cordially invited', guest_label='Admit',
+        motif='deco',
     ),
     'introduction': Style(
         bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
@@ -142,6 +148,10 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
     'graduation': {
         'maroon': {'accent': '#5A1A24', 'ink': '#2A1519', 'muted': '#6E5A5C'},
         'green': {'bg': '#F2F4F1', 'accent': '#1D4A3A', 'ink': '#17251F', 'muted': '#56645D', 'line': '#9AA6AD'},
+    },
+    'gala': {
+        'midnight': {'bg': '#0D1630', 'ink': '#F1F3F7', 'accent': '#C4CAD4', 'muted': '#A7AFC0', 'line': '#C4CAD4'},
+        'oxblood': {'bg': '#2B0B10', 'muted': '#C9B3AE'},
     },
     'introduction': {
         'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
@@ -356,6 +366,20 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
             draw.line([w - inset, inset + radius, w - inset, h - inset], fill=colour, width=width)
             draw.line([inset, h - inset, w - inset, h - inset], fill=colour, width=width)
         return 300, h - 150
+    if motif == 'deco':
+        # A thin frame with stepped corners and a sunburst fan at the top.
+        draw.rectangle([56, 56, w - 56, h - 56], outline=style.line, width=2)
+        for cx, cy, dx, dy in ((56, 56, 1, 1), (w - 56, 56, -1, 1), (56, h - 56, 1, -1), (w - 56, h - 56, -1, -1)):
+            for step in (22, 44):
+                draw.line([(cx + dx * step, cy + dy * step), (cx + dx * (step + 40), cy + dy * step)], fill=style.line, width=2)
+                draw.line([(cx + dx * step, cy + dy * step), (cx + dx * step, cy + dy * (step + 40))], fill=style.line, width=2)
+        cx, base = w // 2, 290
+        for i in range(13):
+            angle = math.pi + i / 12 * math.pi
+            r = 150 if i % 2 == 0 else 118
+            draw.line([(cx, base), (cx + math.cos(angle) * r, base + math.sin(angle) * r)], fill=style.line, width=3 if i % 2 == 0 else 2)
+        draw.pieslice([cx - 46, base - 46, cx + 46, base + 46], 180, 360, fill=style.accent)
+        return base + 60, h - 130
     if motif == 'mortarboard':
         # A school-colour band with a cap and tassel, and a gold rule under it.
         band = 230
@@ -527,6 +551,9 @@ def _content(canvas: Canvas, invitation, qr) -> None:
     if event.theme == 'remembrance' and theme_data.get('years'):
         canvas.y += k(8)
         canvas.block(theme_data['years'], 'Newsreader-Italic.ttf', 400, k(54), k(34), style.muted, max_lines=1)
+    if event.theme == 'gala' and str(theme_data.get('dressCode') or '').strip():
+        canvas.y += k(18)
+        canvas.label(str(theme_data['dressCode']), k(26), style.accent)
     if event.theme == 'graduation':
         year = str(theme_data.get('classOf') or '').strip()
         degree = str(theme_data.get('degree') or '').strip()

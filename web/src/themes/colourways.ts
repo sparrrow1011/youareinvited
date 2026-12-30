@@ -183,6 +183,25 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  gala: [
+    classic('Black and champagne', ['#0E0E10', '#D4B676']),
+    {
+      id: 'midnight', name: 'Midnight blue and silver', swatch: ['#0D1630', '#C4CAD4'],
+      invite: { black: '#0D1630', panel: '#16213F', gold: '#C4CAD4', deep: '#4E5A73', ivory: '#F1F3F7', muted: '#A7AFC0' },
+      page: {
+        bg: '#0D1630', surface: '#16213F', line: 'rgb(241 243 247/.14)', ink: '#F1F3F7', muted: '#A7AFC0', accent: '#C4CAD4',
+        btn: '#C4CAD4', onBtn: '#0D1630', pass: '#F1F3F7', passInk: '#0D1630', passAccent: '#4E5A73',
+        dock: 'rgb(22 33 63/.96)', dockOn: '#C4CAD4', dockOnInk: '#0D1630',
+      },
+    },
+    {
+      id: 'oxblood', name: 'Oxblood and gold', swatch: ['#2B0B10', '#D4B676'],
+      invite: { black: '#2B0B10', panel: '#3A1218', muted: '#C9B3AE' },
+      page: {
+        bg: '#2B0B10', surface: '#3A1218', muted: '#C9B3AE', dock: 'rgb(58 18 24/.96)',
+      },
+    },
+  ],
   introduction: [
     classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
     {

@@ -209,6 +209,18 @@
 @keyframes gr-grad-shadow { 45% { transform: scale(0.4); opacity: 0.4; } to { transform: none; opacity: 1; } }
 .gr[data-reveal=graduation] .gr-words { margin-top: 40vh; }
 
+/* ── gala: an art deco sunburst fans open from the centre ── */
+.gr-deco { position: relative; width: 240px; height: 130px; margin-top: -16vh; }
+.gr-deco i { position: absolute; left: 50%; bottom: 0; width: 1.5px; height: 118px; margin-left: -0.75px; background: var(--t-accent); transform-origin: 50% 100%; transform: rotate(var(--a)) scaleY(0); animation: gr-ray 0.8s calc(0.15s + var(--d)) cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.gr-deco i.is-short { height: 92px; width: 1px; opacity: 0.8; }
+.gr-deco-sun { position: absolute; left: 50%; bottom: 0; width: 76px; height: 38px; margin-left: -38px; border-radius: 38px 38px 0 0; background: var(--t-accent); transform: scale(0); transform-origin: 50% 100%; animation: gr-deco-sun 0.6s 0.1s cubic-bezier(0.3, 1.4, 0.4, 1) forwards; }
+.gr-deco-rule { position: absolute; left: 0; right: 0; bottom: -10px; height: 5px; border-top: 1px solid var(--t-accent); border-bottom: 1px solid var(--t-accent); transform: scaleX(0); animation: gr-deco-rule 0.7s 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes gr-ray { to { transform: rotate(var(--a)) scaleY(1); } }
+@keyframes gr-deco-sun { to { transform: none; } }
+@keyframes gr-deco-rule { to { transform: none; } }
+.gr[data-reveal=gala] .gr-words { margin-top: 30vh; }
+.gr[data-reveal=gala] .gr-name { text-transform: uppercase; letter-spacing: 0.12em; font-family: var(--t-label); font-weight: 300; font-size: clamp(22px, 6vw, 32px); }
+
 /* ── introduction: the calabash lid lifts and the kola nuts rise ── */
 .gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
 .gr-cal i, .gr-cal-kola { position: absolute; display: block; }
