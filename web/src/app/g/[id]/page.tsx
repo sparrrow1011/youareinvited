@@ -127,7 +127,7 @@ export default function GiveGiftPage() {
   };
 
   return (
-    <GuestShell look={page.target.look}>
+    <GuestShell look={page.target.look} colourway={page.target.colourway}>
     <main className="min-h-screen bg-lp-background font-body text-on-surface">
       <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
         <header className="text-center">

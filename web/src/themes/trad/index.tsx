@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
 import { Detail, FONTS, GuestPass, colourSwatches, frame, parseEventDate, text } from '../shared';
+import { inviteColours } from '../colourways';
 
-const C = {
+const BASE = {
   cream: '#F6EEDF',
   paper: '#FBF6EC',
   coral: '#B8432B',
@@ -12,21 +13,27 @@ const C = {
   muted: '#7A6450',
 };
 
-/** Woven aso-oke stripes. */
-const asoOke = `repeating-linear-gradient(90deg,
-  ${C.coral} 0 14px, ${C.gold} 14px 18px, ${C.green} 18px 30px, ${C.gold} 30px 34px,
-  ${C.cream} 34px 38px, ${C.coral} 38px 46px)`;
-const weave = 'repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 4px)';
+/** The design's shared styles in the chosen colours. */
+function paint(C: typeof BASE) {
+  /** Woven aso-oke stripes. */
+  const asoOke = `repeating-linear-gradient(90deg,
+    ${C.coral} 0 14px, ${C.gold} 14px 18px, ${C.green} 18px 30px, ${C.gold} 30px 34px,
+    ${C.cream} 34px 38px, ${C.coral} 38px 46px)`;
+  const weave = 'repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 1px, transparent 1px 4px)';
 
-const label: CSSProperties = {
-  fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.3em', textTransform: 'uppercase', color: C.coral,
-};
-const value: CSSProperties = { fontFamily: FONTS.newsreader, fontSize: 20, lineHeight: 1.3, marginTop: 4, color: C.ink };
+  const label: CSSProperties = {
+    fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.3em', textTransform: 'uppercase', color: C.coral,
+  };
+  const value: CSSProperties = { fontFamily: FONTS.newsreader, fontSize: 20, lineHeight: 1.3, marginTop: 4, color: C.ink };
+  return { asoOke, weave, label, value };
+}
 
 export default function TradTheme({
   eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
-  families, colours, dressCode, note,
+  families, colours, dressCode, note, colourway,
 }: ThemeProps) {
+  const C = inviteColours(BASE, 'trad', colourway);
+  const { asoOke, weave, label, value } = paint(C);
   const date = parseEventDate(eventDate);
   const names = text(eventName);
   const [first, second] = names.includes('&') ? names.split('&').map((s) => s.trim()) : [names, ''];

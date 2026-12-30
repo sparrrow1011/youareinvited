@@ -143,7 +143,7 @@ def test_host_creates_aso_ebi_for_celebration_and_event(host, user, celebration)
     response = host.post('/api/aso-ebi/', {'celebration': str(celebration.id), 'title': "Groom's family"}, format='json')
     assert response.status_code == 201
     assert response.data['target'] == {
-        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '', 'look': '',
+        'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '', 'look': '', 'colourway': '',
     }
     assert response.data['options'] == []
     assert response.data['online']['active'] is False
@@ -528,3 +528,16 @@ def test_event_shop_wears_the_events_theme(user):
     event = Event.objects.create(owner=user, name='Owambe', date='2027-02-01', theme='owambe')
     aso = AsoEbi.objects.create(event=event, title='Fabric', created_by=user)
     assert client_for().get(f'/api/aso-ebi-shop/{aso.id}/').data['target']['look'] == 'owambe'
+
+
+def test_shop_carries_the_hosts_colour_option(user, celebration, aso):
+    shop = f'/api/aso-ebi-shop/{aso.id}/'
+    trad = Event.objects.create(
+        owner=user, name='Trad', date='2027-01-04', celebration=celebration, theme='trad',
+        theme_data={'colourway': 'emerald'},
+    )
+    target = client_for().get(shop).data['target']
+    assert (target['look'], target['colourway']) == ('trad', 'emerald')
+    trad.theme_data = {'colourway': ['not', 'text']}
+    trad.save(update_fields=['theme_data'])
+    assert client_for().get(shop).data['target']['colourway'] == ''

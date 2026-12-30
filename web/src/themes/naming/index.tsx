@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
 import { Detail, FONTS, GuestPass, frame, parseEventDate, text } from '../shared';
+import { inviteColours } from '../colourways';
 
-const C = {
+const BASE = {
   sky: '#EAF3F8',
   cloud: '#FFFFFF',
   sage: '#7F9C86',
@@ -12,17 +13,21 @@ const C = {
   muted: '#6C7C86',
 };
 
-const sky = [
-  'radial-gradient(ellipse 60% 22% at 18% 16%, rgba(255,255,255,0.95), transparent 70%)',
-  'radial-gradient(ellipse 50% 18% at 84% 28%, rgba(255,255,255,0.9), transparent 70%)',
-  `radial-gradient(circle at 70% 8%, ${C.blush}, transparent 34%)`,
-  `linear-gradient(180deg, ${C.sky} 0%, #F7FAFC 100%)`,
-].join(', ');
+/** The design's shared styles in the chosen colours. */
+function paint(C: typeof BASE) {
+  const sky = [
+    'radial-gradient(ellipse 60% 22% at 18% 16%, rgba(255,255,255,0.95), transparent 70%)',
+    'radial-gradient(ellipse 50% 18% at 84% 28%, rgba(255,255,255,0.9), transparent 70%)',
+    `radial-gradient(circle at 70% 8%, ${C.blush}, transparent 34%)`,
+    `linear-gradient(180deg, ${C.sky} 0%, #F7FAFC 100%)`,
+  ].join(', ');
 
-const label: CSSProperties = {
-  fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.3em', textTransform: 'uppercase', color: C.sage,
-};
-const value: CSSProperties = { fontFamily: FONTS.newsreader, fontSize: 19, lineHeight: 1.35, marginTop: 4, color: C.ink };
+  const label: CSSProperties = {
+    fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.3em', textTransform: 'uppercase', color: C.sage,
+  };
+  const value: CSSProperties = { fontFamily: FONTS.newsreader, fontSize: 19, lineHeight: 1.35, marginTop: 4, color: C.ink };
+  return { sky, label, value };
+}
 
 /** "Oluwatobi — God is great" lines, one per row. */
 function meanings(raw: string): { name: string; meaning: string }[] {
@@ -36,8 +41,10 @@ function meanings(raw: string): { name: string; meaning: string }[] {
 
 export default function NamingTheme({
   eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
-  parents, babyNames, note,
+  parents, babyNames, note, colourway,
 }: ThemeProps) {
+  const C = inviteColours(BASE, 'naming', colourway);
+  const { sky, label, value } = paint(C);
   const date = parseEventDate(eventDate);
   const names = meanings(text(babyNames));
 

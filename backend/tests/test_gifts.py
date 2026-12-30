@@ -137,7 +137,7 @@ def signed_webhook(payload):
 def test_host_creates_one_gift_page_per_celebration(host, celebration):
     response = host.post('/api/gift-pages/', {'celebration': str(celebration.id), 'title': 'Our gifts'}, format='json')
     assert response.status_code == 201
-    assert response.data['target'] == {'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '', 'look': ''}
+    assert response.data['target'] == {'type': 'celebration', 'id': str(celebration.id), 'name': 'Ada & Tolu', 'date': None, 'occasion': '', 'look': '', 'colourway': ''}
     again = host.post('/api/gift-pages/', {'celebration': str(celebration.id)}, format='json')
     assert again.status_code == 409
     assert again.data['id'] == response.data['id']

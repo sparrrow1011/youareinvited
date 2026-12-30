@@ -1409,6 +1409,8 @@ export interface AsoEbiTarget {
   occasion?: Occasion | '';
   /** The theme the event's guest page wears, so this screen can match it. */
   look?: string;
+  /** The host's colour option for that theme (B6). */
+  colourway?: string;
 }
 
 export interface AsoEbiOption {

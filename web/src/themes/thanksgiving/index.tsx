@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
 import { Detail, FONTS, GuestPass, frame, parseEventDate, text } from '../shared';
+import { inviteColours } from '../colourways';
 
-const C = {
+const BASE = {
   ivory: '#FAF6EE',
   navy: '#17284A',
   navyDeep: '#0F1C36',
@@ -12,12 +13,16 @@ const C = {
   muted: '#6A6F7C',
 };
 
-const label: CSSProperties = {
-  fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.32em', textTransform: 'uppercase', color: C.gold,
-};
-const value: CSSProperties = { fontFamily: FONTS.noto, fontSize: 18, lineHeight: 1.4, marginTop: 4, color: C.ink };
+/** The design's shared styles in the chosen colours. */
+function paint(C: typeof BASE) {
+  const label: CSSProperties = {
+    fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.32em', textTransform: 'uppercase', color: C.gold,
+  };
+  const value: CSSProperties = { fontFamily: FONTS.noto, fontSize: 18, lineHeight: 1.4, marginTop: 4, color: C.ink };
+  return { label, value };
+}
 
-function Rule() {
+function Rule({ C }: { C: typeof BASE }) {
   return (
     <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '22px auto', width: 180 }}>
       <span style={{ flex: 1, height: 1, background: C.gold }} />
@@ -29,8 +34,10 @@ function Rule() {
 
 export default function ThanksgivingTheme({
   eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
-  reason, scripture, scriptureRef, reception, note,
+  reason, scripture, scriptureRef, reception, note, colourway,
 }: ThemeProps) {
+  const C = inviteColours(BASE, 'thanksgiving', colourway);
+  const { label, value } = paint(C);
   const date = parseEventDate(eventDate);
 
   return (
@@ -40,7 +47,7 @@ export default function ThanksgivingTheme({
         <div style={{ marginTop: 18, fontFamily: FONTS.noto, fontSize: 15, letterSpacing: '0.36em', textTransform: 'uppercase', color: C.goldSoft }}>
           Thanksgiving service
         </div>
-        <Rule />
+        <Rule C={C} />
         <div style={{ fontFamily: FONTS.noto, fontSize: 44, lineHeight: 1.05 }}>
           {text(eventName)}
         </div>
@@ -74,7 +81,7 @@ export default function ThanksgivingTheme({
           </p>
           <footer style={{ ...label, marginTop: 10 }}>{text(scriptureRef, text(scripture) ? '' : 'Psalm 136:1')}</footer>
         </blockquote>
-        <Rule />
+        <Rule C={C} />
         {text(note) && (
           <p style={{ margin: 0, fontFamily: FONTS.noto, fontSize: 17, lineHeight: 1.6, textAlign: 'center', color: C.ink }}>
             {text(note)}
