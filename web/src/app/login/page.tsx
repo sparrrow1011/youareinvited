@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { GoogleLogin } from '@react-oauth/google';
+import GoogleAuthProvider from '@/components/GoogleAuthProvider';
 import { authService } from '@/lib/api';
 import { Arrow, Lines } from '@/components/bidden/Editorial';
 import Wordmark from '@/components/bidden/Wordmark';
@@ -192,14 +193,16 @@ function LoginForm() {
       <p className="au-or">or</p>
 
       <div className="au-google">
-        <GoogleLogin
-          onSuccess={handleGoogleSuccess}
-          onError={() => setError('Google sign-in failed. Please try again.')}
-          shape="pill"
-          theme="outline"
-          size="large"
-          text="signin_with"
-        />
+        <GoogleAuthProvider>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError('Google sign-in failed. Please try again.')}
+            shape="pill"
+            theme="outline"
+            size="large"
+            text="signin_with"
+          />
+        </GoogleAuthProvider>
       </div>
 
       <div className="au-alt">

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { invitationService, eventService, resolveMediaUrl, type EventPhoto, type Invitation } from '@/lib/api';
-import { rememberSignupSource } from '@/lib/signupSource';
+import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
@@ -25,6 +25,7 @@ type RsvpForm = {
   guest_count: number;
   meal_preference: string;
   allergies: string;
+  allergies_consent: boolean;
   needs_parking: boolean;
   needs_hotel_info: boolean;
   note: string;
@@ -40,6 +41,7 @@ function formFrom(invitation: Invitation): RsvpForm {
     guest_count: invitation.rsvp_guest_count || 1,
     meal_preference: invitation.meal_preference || '',
     allergies: invitation.allergies || '',
+    allergies_consent: Boolean(invitation.allergies_consent_at),
     needs_parking: invitation.needs_parking || false,
     needs_hotel_info: invitation.needs_hotel_info || false,
     note: invitation.rsvp_note || '',
@@ -141,11 +143,13 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
     }
   };
 
-  // Reset the form when a different guest (or a preview state) is shown.
+  // Reset the form when a different guest (or a preview state) is shown, and after
+  // "Remove my details", so the form doesn't send the old answers back.
   useEffect(() => {
     setRsvpForm(formFrom(invitation));
     setEditing(false);
-  }, [invitation.id, invitation.rsvp_responded_at, invitation.rsvp_attending, invitation.rsvp_guest_count]);
+  }, [invitation.id, invitation.rsvp_responded_at, invitation.rsvp_attending, invitation.rsvp_guest_count,
+    invitation.details_removed_at]);
 
   const galleryOn = Boolean(invitation.checked_in && invitation.event_features?.gallery);
 
@@ -185,18 +189,25 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
   const replied = Boolean(invitation.rsvp_responded_at);
   const attending = replied && invitation.rsvp_attending;
 
-  const saveRsvp = async (nextForm: RsvpForm = rsvpForm) => {
-    if (preview) return;
+  const saveRsvp = async (nextForm: RsvpForm = rsvpForm): Promise<boolean> => {
+    if (preview) return false;
+    setRsvpSaved(false);
+    if (nextForm.allergies.trim() && !nextForm.allergies_consent) {
+      setMoreOpen(true);
+      setRsvpError('Tick the box to share your allergies with the host, or clear them.');
+      return false;
+    }
     setSavingRsvp(true);
     setRsvpError('');
-    setRsvpSaved(false);
     try {
       const updated = await invitationService.rsvp(invitation.id, nextForm);
       onChange?.(updated);
       setRsvpSaved(true);
       setEditing(false);
+      return true;
     } catch {
       setRsvpError('Could not save your reply. Please try again.');
+      return false;
     } finally {
       setSavingRsvp(false);
     }
@@ -210,7 +221,8 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
     }
     const nextForm = { ...rsvpForm, attending: yes };
     setRsvpForm(nextForm);
-    await saveRsvp(nextForm);
+    // Go back to the saved answer if the new one wasn't saved.
+    if (!(await saveRsvp(nextForm))) setRsvpForm((f) => ({ ...f, attending: rsvpForm.attending }));
   };
 
   const changeCount = (delta: number) => {
@@ -236,14 +248,18 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
   const removeDetails = async () => {
     if (preview) return;
     const ok = window.confirm(
-      'Remove your phone number, meal choice and notes? The host keeps your name so you can still get in at the gate, '
-      + 'but you will not get messages about this event.',
+      'Remove your phone number, meal choice, allergies, notes and any photos you added? Your contact details and '
+      + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
+      + 'The host keeps your name so you can still get in at the gate. You will not get messages about this event.',
     );
     if (!ok) return;
     setRemoving(true);
     setRemoveError('');
     try {
       onChange?.(await invitationService.removeMyDetails(invitation.id));
+      if (photos.length) {
+        eventService.listPhotos(invitation.event, invitation.id).then(setPhotos).catch(() => setPhotos([]));
+      }
     } catch {
       setRemoveError('Could not remove your details. Please try again.');
     } finally {
@@ -499,9 +515,23 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
                         </label>
                         <label>
                           Allergies
-                          <input type="text" value={rsvpForm.allergies} placeholder="Anything the kitchen should know" disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({ ...f, allergies: e.target.value }))} />
+                          <input type="text" value={rsvpForm.allergies} placeholder="Anything the kitchen should know" maxLength={500} disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({
+                              ...f,
+                              allergies: e.target.value,
+                              allergies_consent: e.target.value.trim() ? f.allergies_consent : false,
+                            }))} />
                         </label>
+                        {rsvpForm.allergies.trim() && (
+                          <label className="gp-check">
+                            <input type="checkbox" checked={rsvpForm.allergies_consent} disabled={preview}
+                              onChange={(e) => setRsvpForm((f) => ({ ...f, allergies_consent: e.target.checked }))} />
+                            <span>
+                              I agree to share my allergies with the host and their team so they can plan my food. This is
+                              health information, and I can clear it here at any time.
+                            </span>
+                          </label>
+                        )}
                         <label>
                           Note for the host
                           <textarea value={rsvpForm.note} placeholder="Optional" disabled={preview}
@@ -796,19 +826,17 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
         <section className="gp-sec">
           <div className="gp-box">
             <p className="gp-k">Your details</p>
-            {invitation.details_removed_at ? (
-              <p className="gp-p">You removed your details. The host only has your name for the gate.</p>
-            ) : (
-              <>
-                <p className="gp-p">
-                  The host added your name and phone number to send you this invitation. Your reply, meal choice and notes
-                  are shared only with the host and their team for this event.
-                </p>
-                <button type="button" className="gp-ghost" onClick={removeDetails} disabled={removing || preview}>
-                  <Icon name="person_remove" />{removing ? 'Removing…' : 'Remove my details'}
-                </button>
-              </>
-            )}
+            <p className="gp-p">
+              {invitation.details_removed_at
+                ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
+                  + 'as a note, a gift message or a photo, you can remove that too.'
+                : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
+                  + 'allergies and notes are shared only with the host and their team for this event.'}
+            </p>
+            <button type="button" className="gp-ghost" onClick={removeDetails} disabled={removing || preview}>
+              <Icon name="person_remove" />
+              {removing ? 'Removing…' : invitation.details_removed_at ? 'Remove again' : 'Remove my details'}
+            </button>
             <p className="gp-small">See our <Link href="/privacy">Privacy Policy</Link>.</p>
             {removeError && <p className="gp-err" role="alert">{removeError}</p>}
           </div>
@@ -817,7 +845,7 @@ export default function GuestPage({ invitation, onChange, preview = false, repla
 
         <footer className="gp-foot">
           <b>bidden</b>
-          <Link href="/signup" onClick={() => rememberSignupSource('guest_page', invitation.event)}>
+          <Link href={signupHref('guest_page', invitation.event)}>
             Planning an event? Create your own
           </Link>
           {!preview && <LegalFooterLinks className="mt-3 text-[11px] font-medium" />}

@@ -87,7 +87,7 @@ const PRIVACY_SECTIONS = [
       'Guests can remove their details from their invitation page, or contact the event organizer, who controls the guest list they upload.',
     ],
     bullets: [
-      'Manage optional cookie preferences from the Cookie Settings page.',
+      'See what bidden stores in your browser on the Cookies page.',
       'Request support, data export, or account deletion from the Settings or Support areas.',
       'Use updated sharing or security settings to limit how invitation links are distributed.',
     ],

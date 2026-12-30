@@ -309,6 +309,8 @@ class Invitation(models.Model):
     arrived_count = models.PositiveSmallIntegerField(default=0)
     meal_preference = models.CharField(max_length=120, blank=True, default='')
     allergies = models.CharField(max_length=500, blank=True, default='')
+    # Allergies are health data, so the guest agrees to share them (NDPA).
+    allergies_consent_at = models.DateTimeField(null=True, blank=True)
     needs_parking = models.BooleanField(default=False)
     needs_hotel_info = models.BooleanField(default=False)
     rsvp_note = models.CharField(max_length=500, blank=True, default='')
@@ -395,12 +397,18 @@ class Invitation(models.Model):
         needs_hotel_info: bool = False,
         note: str = '',
     ):
+        """The caller checks the guest agreed to share any allergies."""
+        consent_at = None
+        if allergies:
+            same = allergies == self.allergies
+            consent_at = (self.allergies_consent_at if same else None) or timezone.now()
         type(self).objects.filter(pk=self.pk).update(
             rsvp_attending=attending,
             rsvp_responded_at=timezone.now(),
             rsvp_guest_count=guest_count,
             meal_preference=meal_preference,
             allergies=allergies,
+            allergies_consent_at=consent_at,
             needs_parking=needs_parking,
             needs_hotel_info=needs_hotel_info,
             rsvp_note=note,
@@ -411,6 +419,7 @@ class Invitation(models.Model):
             'rsvp_guest_count',
             'meal_preference',
             'allergies',
+            'allergies_consent_at',
             'needs_parking',
             'needs_hotel_info',
             'rsvp_note',
