@@ -164,6 +164,25 @@ export const COLOURWAYS: Record<string, Colourway[]> = {
       },
     },
   ],
+  graduation: [
+    classic('Navy and gold', ['#1B2A4A', '#C8A04A']),
+    {
+      id: 'maroon', name: 'Maroon and gold', swatch: ['#5A1A24', '#C8A04A'],
+      invite: { navy: '#5A1A24', ink: '#2A1519', muted: '#6E5A5C' },
+      page: {
+        ink: '#2A1519', muted: '#6E5A5C', accent: '#8A2E3B', btn: '#5A1A24', pass: '#5A1A24',
+        line: 'rgb(90 26 36/.14)', dock: 'rgb(90 26 36/.95)', dockOnInk: '#5A1A24',
+      },
+    },
+    {
+      id: 'green', name: 'Green and silver', swatch: ['#1D4A3A', '#B9C2C7'],
+      invite: { navy: '#1D4A3A', gold: '#9AA6AD', ink: '#17251F', muted: '#56645D', parchment: '#F2F4F1', paper: '#FFFFFF' },
+      page: {
+        bg: '#F2F4F1', surface: '#FFFFFF', ink: '#17251F', muted: '#56645D', accent: '#2F6B55', btn: '#1D4A3A', pass: '#1D4A3A', passAccent: '#C9D1D5',
+        line: 'rgb(29 74 58/.14)', dock: 'rgb(29 74 58/.95)', dockOn: '#C9D1D5', dockOnInk: '#1D4A3A',
+      },
+    },
+  ],
   introduction: [
     classic('Terracotta and gold', ['#A4492A', '#E9B85C']),
     {

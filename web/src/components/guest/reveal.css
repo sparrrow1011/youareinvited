@@ -195,6 +195,20 @@
 @keyframes gr-balloon { to { transform: translateY(calc(-66vh - var(--s) * 1.4)); } }
 .gr[data-reveal=kids] .gr-words { margin-top: 44vh; }
 
+/* ── graduation: the cap is tossed up, spins and lands ── */
+.gr-grad { position: relative; width: 160px; height: 200px; margin-top: -14vh; }
+.gr-grad i, .gr-grad-cap { position: absolute; display: block; }
+.gr-grad-cap { left: 20px; top: 60px; width: 120px; height: 90px; animation: gr-toss 1.5s 0.1s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
+.gr-grad-board { left: 10px; top: -14px; width: 100px; height: 100px; background: var(--t-pass); transform: scaleY(0.42) rotate(45deg); transform-origin: 50% 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--t-pass) 70%, #fff); }
+.gr-grad-crown { left: 30px; top: 40px; width: 60px; height: 30px; border-radius: 0 0 30px 30px / 0 0 14px 14px; background: color-mix(in srgb, var(--t-pass) 82%, #000); }
+.gr-grad-tassel { left: 92px; top: 36px; width: 3px; height: 40px; background: var(--t-pass-accent); transform-origin: 50% 0; animation: gr-tassel 1.5s 0.1s ease-in-out forwards; }
+.gr-grad-tassel::after { content: ''; position: absolute; left: -4px; bottom: -12px; width: 11px; height: 14px; border-radius: 2px 2px 5px 5px; background: var(--t-pass-accent); }
+.gr-grad-shadow { left: 40px; bottom: 0; width: 80px; height: 10px; border-radius: 50%; background: rgb(0 0 0 / 0.12); animation: gr-grad-shadow 1.5s 0.1s cubic-bezier(0.3, 0, 0.4, 1) forwards; }
+@keyframes gr-toss { 45% { transform: translateY(-34vh) rotate(200deg); } 80% { transform: translateY(6px) rotate(350deg); } to { transform: translateY(0) rotate(360deg); } }
+@keyframes gr-tassel { 30% { transform: rotate(40deg); } 60% { transform: rotate(-30deg); } 85% { transform: rotate(12deg); } to { transform: rotate(0); } }
+@keyframes gr-grad-shadow { 45% { transform: scale(0.4); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.gr[data-reveal=graduation] .gr-words { margin-top: 40vh; }
+
 /* ── introduction: the calabash lid lifts and the kola nuts rise ── */
 .gr-cal { position: relative; width: 150px; height: 150px; margin-top: -14vh; }
 .gr-cal i, .gr-cal-kola { position: absolute; display: block; }

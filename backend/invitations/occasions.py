@@ -18,6 +18,7 @@ class Occasion(models.TextChoices):
     BIRTHDAY = 'birthday', 'Birthday'
     OWAMBE = 'owambe', 'Owambe party'
     NAMING = 'naming', 'Naming ceremony'
+    GRADUATION = 'graduation', 'Graduation'
     THANKSGIVING = 'thanksgiving', 'Thanksgiving service'
     REMEMBRANCE = 'remembrance', 'Remembrance / celebration of life'
     OTHER = 'other', 'Something else'
@@ -54,6 +55,10 @@ DEFAULTS: dict[str, OccasionDefaults] = {
     Occasion.NAMING: OccasionDefaults(
         'naming',
         "Dear {{name}}, come and rejoice with us at {{event}} 👶\nOpen your invitation and RSVP: {{link}}",
+    ),
+    Occasion.GRADUATION: OccasionDefaults(
+        'graduation',
+        "{{name}}, you're invited to celebrate {{event}} 🎓\nOpen your invitation and RSVP: {{link}}",
     ),
     Occasion.THANKSGIVING: OccasionDefaults(
         'thanksgiving',

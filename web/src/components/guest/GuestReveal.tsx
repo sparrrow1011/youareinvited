@@ -157,6 +157,17 @@ export default function GuestReveal({ look, eventName, guestName, detail = '', o
           </div>
         )}
 
+        {look === 'graduation' && (
+          <div className="gr-grad">
+            <span className="gr-grad-cap">
+              <i className="gr-grad-board" />
+              <i className="gr-grad-crown" />
+              <i className="gr-grad-tassel" />
+            </span>
+            <i className="gr-grad-shadow" />
+          </div>
+        )}
+
         {look === 'introduction' && (
           <div className="gr-cal">
             <span className="gr-cal-kola"><i /><i /><i /></span>

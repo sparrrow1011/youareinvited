@@ -348,7 +348,7 @@ export const countSignupPrompt = (place: string, wording: string, action: 'shown
 };
 
 // Event types
-export type Occasion = 'wedding' | 'trad' | 'introduction' | 'birthday' | 'owambe' | 'naming' | 'thanksgiving' | 'remembrance' | 'other';
+export type Occasion = 'wedding' | 'trad' | 'introduction' | 'birthday' | 'owambe' | 'naming' | 'graduation' | 'thanksgiving' | 'remembrance' | 'other';
 
 /** Same list and order as the backend's Occasion choices. */
 export const OCCASIONS: { id: Occasion; label: string; icon: string }[] = [
@@ -358,6 +358,7 @@ export const OCCASIONS: { id: Occasion; label: string; icon: string }[] = [
   { id: 'birthday', label: 'Birthday', icon: 'cake' },
   { id: 'owambe', label: 'Owambe party', icon: 'celebration' },
   { id: 'naming', label: 'Naming ceremony', icon: 'child_care' },
+  { id: 'graduation', label: 'Graduation', icon: 'school' },
   { id: 'thanksgiving', label: 'Thanksgiving service', icon: 'church' },
   { id: 'remembrance', label: 'Celebration of life', icon: 'local_florist' },
   { id: 'other', label: 'Something else', icon: 'event' },
