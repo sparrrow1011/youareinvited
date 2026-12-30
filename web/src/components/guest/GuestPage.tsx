@@ -146,6 +146,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
 
   const rootRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  // The invitation on screen now, so a late reply for another tab is dropped.
+  const shownId = useRef(invitation.id);
+  shownId.current = invitation.id;
   const sections = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
 
   useEffect(() => {
@@ -208,11 +211,14 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
 
   useEffect(() => {
     if (preview || !galleryOn) return;
+    // A reply for an event whose tab is no longer open is ignored.
+    let current = true;
     setPhotosLoading(true);
     eventService.listPhotos(invitation.event, invitation.id)
-      .then(setPhotos)
+      .then((list) => { if (current) setPhotos(list); })
       .catch(() => {})
-      .finally(() => setPhotosLoading(false));
+      .finally(() => { if (current) setPhotosLoading(false); });
+    return () => { current = false; };
   }, [preview, galleryOn, invitation.event, invitation.id]);
 
   // Highlight the bottom bar item for the section on screen.
@@ -289,8 +295,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     setUploadError('');
     setUploadingPhoto(true);
     try {
-      const newPhoto = await eventService.uploadPhoto(invitation.event, invitation.id, file);
-      setPhotos((prev) => [newPhoto, ...prev]);
+      const forId = invitation.id;
+      const newPhoto = await eventService.uploadPhoto(invitation.event, forId, file);
+      if (shownId.current === forId) setPhotos((prev) => [newPhoto, ...prev]);
     } catch {
       setUploadError('Could not upload photo. Please try again.');
     } finally {
@@ -328,7 +335,10 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     try {
       onChange?.(await invitationService.removeMyDetails(invitation.id));
       if (photos.length) {
-        eventService.listPhotos(invitation.event, invitation.id).then(setPhotos).catch(() => setPhotos([]));
+        const forId = invitation.id;
+        eventService.listPhotos(invitation.event, forId)
+          .then((list) => { if (shownId.current === forId) setPhotos(list); })
+          .catch(() => { if (shownId.current === forId) setPhotos([]); });
       }
     } catch {
       setRemoveError('Could not remove your details. Please try again.');

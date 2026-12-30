@@ -27,11 +27,8 @@ export async function generateMetadata({ params }: { params: { guestId: string }
     if (!res.ok) throw new Error('not found');
     const data = await res.json();
     const lookId: string | undefined = data.look_invitation_id || data.events?.[0]?.invitation_id;
-    let imageUrl = '';
-    if (lookId) {
-      const inv = await fetch(`${SERVER_API_BASE_URL}/invitations/${lookId}/`, { cache: 'no-store' });
-      if (inv.ok) imageUrl = resolveMedia((await inv.json()).e_invite_image);
-    }
+    const look = (data.invitations ?? []).find((inv: { id: string }) => inv.id === lookId);
+    const imageUrl = resolveMedia(look?.e_invite_image);
     const title = `${data.guest.name}'s Invitation`;
     const description = `You're invited — ${data.celebration.name}`;
     return {

@@ -4,22 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
   celebrationService,
-  invitationService,
   type Invitation,
-  type PublicCelebrationEvent,
   type PublicCelebrationGuest,
 } from '@/lib/api';
 import GuestPage from '@/components/guest/GuestPage';
 import '@/components/guest/guest.css';
-
-/** The event to open first: the one the link names, else the next one coming up, else the last. */
-function firstEvent(events: PublicCelebrationEvent[], wanted: string | null): PublicCelebrationEvent | undefined {
-  const named = wanted ? events.find((e) => e.event_id === wanted) : undefined;
-  if (named) return named;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return events.find((e) => new Date(`${e.date}T00:00:00`) >= today) ?? events[events.length - 1];
-}
 
 function GuestState({ title, body, busy = false }: { title?: string; body?: string; busy?: boolean }) {
   return (
@@ -37,7 +26,9 @@ function GuestState({ title, body, busy = false }: { title?: string; body?: stri
   );
 }
 
-/** A celebration guest's one page (/c/<guest id>): every event they're invited to, as tabs. */
+/** A celebration guest's one page (/c/<guest id>): every event they're invited to, as tabs.
+ *  Everything comes back in one request: guests aren't signed in, and the API
+ *  allows only a few requests a minute without signing in. */
 export default function CelebrationGuestPage() {
   const params = useParams();
   const guestId = params.guestId as string;
@@ -48,24 +39,25 @@ export default function CelebrationGuestPage() {
   // Opening a tab counts as a view for that event, once per visit.
   const viewed = useRef(new Set<string>());
 
-  const load = useCallback(async (wanted: string | null) => {
-    const guest = await celebrationService.publicGuest(guestId);
-    const first = firstEvent(guest.events, wanted);
-    const loaded = await Promise.all(guest.events.map((e) => {
-      const track = e.invitation_id === first?.invitation_id && !viewed.current.has(e.invitation_id);
-      if (track) viewed.current.add(e.invitation_id);
-      return invitationService.getById(e.invitation_id, { trackView: track });
-    }));
-    setInvitations(Object.fromEntries(loaded.map((inv) => [inv.id, inv])));
+  const show = useCallback((guest: PublicCelebrationGuest) => {
+    const list = guest.invitations ?? [];
+    setInvitations(Object.fromEntries(list.map((inv) => [inv.id, inv])));
     setData(guest);
-    setSelected((current) => (current && loaded.some((inv) => inv.id === current) ? current : first?.invitation_id ?? null));
-  }, [guestId]);
+    setSelected((current) => (
+      current && list.some((inv) => inv.id === current) ? current : guest.open_invitation_id ?? list[0]?.id ?? null
+    ));
+  }, []);
 
   useEffect(() => {
-    load(new URLSearchParams(window.location.search).get('e')).catch(() => setFailed(true));
-    // Only on first open; the ?e= link picks the starting tab.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load]);
+    // The ?e= link picks the starting tab; the server counts that view.
+    const open = new URLSearchParams(window.location.search).get('e');
+    celebrationService.publicGuest(guestId, { open })
+      .then((guest) => {
+        if (guest.open_invitation_id) viewed.current.add(guest.open_invitation_id);
+        show(guest);
+      })
+      .catch(() => setFailed(true));
+  }, [guestId, show]);
 
   const select = (invitationId: string) => {
     setSelected(invitationId);
@@ -77,17 +69,14 @@ export default function CelebrationGuestPage() {
     }
     if (!viewed.current.has(invitationId)) {
       viewed.current.add(invitationId);
-      invitationService.getById(invitationId, { trackView: true })
-        .then((inv) => setInvitations((all) => ({ ...all, [inv.id]: inv })))
-        .catch(() => {});
+      celebrationService.publicGuest(guestId, { view: invitationId }).then(show).catch(() => {});
     }
   };
 
   const update = (inv: Invitation) => setInvitations((all) => ({ ...all, [inv.id]: inv }));
 
   const removeDetails = async () => {
-    await celebrationService.removeMyDetails(guestId);
-    await load(null);
+    show(await celebrationService.removeMyDetails(guestId));
   };
 
   if (failed) {

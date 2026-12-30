@@ -353,6 +353,44 @@ def test_guests_see_each_events_dress_code(owner_client, celebration, events):
     assert APIClient().get(f'/api/invitations/{invitation_id}/').data['event_dress_code'] == 'Aso-ebi: gold and green'
 
 
+def test_guest_page_loads_every_event_in_one_request(owner_client, celebration, events):
+    trad, church = events
+    guest = owner_client.post(
+        url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id), str(church.id)]}, format='json',
+    ).data
+    data = APIClient().get(f"/api/celebration-guests/{guest['id']}/").data
+    assert [inv['event_name'] for inv in data['invitations']] == ['Trad', 'Church']
+    assert data['invitations'][0]['id'] == guest['events'][str(trad.id)]['invitation_id']
+
+
+def test_guest_page_counts_a_view_of_one_tab(owner_client, celebration, events):
+    trad, church = events
+    guest = owner_client.post(
+        url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id), str(church.id)]}, format='json',
+    ).data
+    church_invite = guest['events'][str(church.id)]['invitation_id']
+    APIClient().get(f"/api/celebration-guests/{guest['id']}/", {'view': church_invite})
+    assert Invitation.objects.get(pk=church_invite).view_count == 1
+    assert Invitation.objects.get(event=trad).view_count == 0
+    # Not one of theirs, or not an id at all: nothing counted, page still loads.
+    stranger = Invitation.objects.create(event=trad, name='Walk-in')
+    assert APIClient().get(f"/api/celebration-guests/{guest['id']}/", {'view': str(stranger.id)}).status_code == 200
+    assert APIClient().get(f"/api/celebration-guests/{guest['id']}/", {'view': 'nope'}).status_code == 200
+    assert Invitation.objects.get(pk=stranger.pk).view_count == 0
+
+
+def test_guest_page_opens_the_linked_event_and_counts_it(owner_client, celebration, events):
+    trad, church = events
+    guest = owner_client.post(
+        url(celebration, 'guests/'), {'name': 'Bisi', 'events': [str(trad.id), str(church.id)]}, format='json',
+    ).data
+    church_invite = guest['events'][str(church.id)]['invitation_id']
+    data = APIClient().get(f"/api/celebration-guests/{guest['id']}/", {'e': str(church.id), 'track_view': '1'}).data
+    assert data['open_invitation_id'] == church_invite
+    assert Invitation.objects.get(pk=church_invite).view_count == 1
+    assert Invitation.objects.get(event=trad).view_count == 0
+
+
 def test_guest_removes_details_everywhere(owner_client, celebration, events):
     trad, church = events
     guest = owner_client.post(url(celebration, 'guests/'), {

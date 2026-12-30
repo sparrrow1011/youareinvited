@@ -1324,6 +1324,10 @@ export interface PublicCelebrationGuest {
   events: PublicCelebrationEvent[];
   aso_ebis: { id: string; title: string }[];
   gift_page?: { id: string; title: string; remembrance?: boolean } | null;
+  /** Each event's full guest page, in the same order as events. */
+  invitations?: Invitation[];
+  /** The tab to open first: the event the link names, else the next one. */
+  open_invitation_id?: string | null;
 }
 
 export const canManageCelebration = (celebration?: Pick<Celebration, 'my_role'> | null): boolean =>
@@ -1370,8 +1374,17 @@ export const celebrationService = {
     await api.delete(`/celebrations/${id}/members/${memberId}/`);
   },
 
-  publicGuest: async (guestId: string): Promise<PublicCelebrationGuest> =>
-    (await api.get(`/celebration-guests/${guestId}/`)).data,
+  /** One request for the whole page. `open` names the event to open first and
+   *  counts that view; `view` counts a view of another tab. */
+  publicGuest: async (
+    guestId: string,
+    options?: { open?: string | null; view?: string },
+  ): Promise<PublicCelebrationGuest> =>
+    (await api.get(`/celebration-guests/${guestId}/`, {
+      params: options?.view
+        ? { view: options.view }
+        : options && 'open' in options ? { track_view: '1', ...(options.open ? { e: options.open } : {}) } : undefined,
+    })).data,
   removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
     (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
 };
