@@ -1,0 +1,44 @@
+/* The gift wall: read from across a hall, so type scales with the screen.
+   Colours come from the look's entry pass (--t-pass*, guest.css). */
+.gp.gw { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; padding: clamp(18px, 3.2vmin, 56px) clamp(18px, 4vw, 80px); background: var(--t-pass); color: var(--t-pass-ink); }
+.gw.gw-msg { display: grid; grid-template-rows: 1fr; place-items: center; text-align: center; font-size: clamp(16px, 2vw, 28px); }
+
+.gw-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.gw-top h1 { margin: 0; font: 400 clamp(20px, 3.4vmin, 48px)/1.15 var(--t-display); overflow-wrap: anywhere; }
+.gw-top button { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px currentColor; font-size: 13px; opacity: .8; }
+.gw :focus-visible { outline-color: var(--t-pass-accent); }
+
+.gw-now { display: grid; place-items: center; text-align: center; padding: 3vmin 0; min-width: 0; }
+.gw-gift { max-width: min(92vw, 1500px); min-width: 0; animation: gw-in .7s cubic-bezier(.2, .8, .2, 1) both; }
+/* The light looks have pale accents: darken them so they read on a projector. */
+.gw { --gw-accent: var(--t-pass-accent); }
+.gw[data-look='owambe'], .gw[data-look='naming'] { --gw-accent: color-mix(in srgb, var(--t-pass-accent) 60%, var(--t-pass-ink)); }
+.gw-lead { font-size: clamp(15px, 2.6vmin, 34px); color: var(--gw-accent); }
+.gw-gift h2 { margin: .12em 0 0; font: var(--t-display-w) clamp(44px, 13vmin, 190px)/1.02 var(--t-display); overflow-wrap: anywhere; text-wrap: balance; }
+.gw-gift h2.is-long { font-size: clamp(34px, 9vmin, 130px); }
+.gw-amount { margin-top: .25em !important; font: 400 clamp(28px, 6.4vmin, 92px)/1.1 var(--t-display); color: var(--gw-accent); font-variant-numeric: tabular-nums; }
+.gw-text { max-width: 34ch; margin: .8em auto 0 !important; font-size: clamp(18px, 3.5vmin, 48px); line-height: 1.35; overflow-wrap: anywhere; text-wrap: balance; }
+.gw-item { margin-top: 1em !important; font-size: clamp(14px, 2.1vmin, 28px); opacity: .85; }
+
+.gw-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(18px, 3vw, 56px); }
+.gw-give { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 28px); }
+.gw-give p { max-width: 24ch; font-size: clamp(13px, 1.9vmin, 24px); line-height: 1.35; }
+.gw-give b { display: block; margin-bottom: .15em; font: 400 clamp(20px, 3.4vmin, 46px)/1.1 var(--t-display); }
+.gw-qr { flex: none; width: clamp(92px, 17vmin, 240px); padding: clamp(8px, 1.1vmin, 16px); border-radius: clamp(8px, 1.4vmin, 18px); background: #fff; line-height: 0; }
+.gw-qr svg { width: 100%; height: auto; }
+.gw-recent { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; max-height: 4.4em; overflow: hidden; font-size: clamp(14px, 2.1vmin, 30px); line-height: 1.4; opacity: .85; }
+.gw-made { grid-column: 3; text-align: right; font-size: clamp(12px, 1.6vmin, 20px); line-height: 1.4; opacity: .85; }
+.gw-made b { font: 400 1.35em/1 var(--font-newsreader), 'Newsreader', serif; }
+
+.gw-top, .gw-now, .gw-foot { position: relative; z-index: 1; }
+.gw-spray { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.gw-spray i { position: absolute; top: -12vmin; width: 15vmin; height: 7vmin; display: grid; place-items: center; border-radius: 4px; background: var(--gw-accent); color: var(--t-pass); font: 400 3.4vmin/1 var(--t-display); box-shadow: inset 0 0 0 .5vmin var(--gw-accent), inset 0 0 0 .7vmin var(--t-pass); opacity: .92; animation: gw-fall 4s linear both; }
+
+@keyframes gw-in { from { opacity: 0; transform: translateY(3vmin) scale(.97); } }
+@keyframes gw-fall { from { transform: translateY(0) rotate(-24deg); } 50% { transform: translateY(58vh) translateX(4vw) rotate(38deg); } to { transform: translateY(125vh) translateX(-3vw) rotate(-60deg); } }
+@media (prefers-reduced-motion: reduce) { .gw-gift { animation: none; } .gw-spray { display: none; } }
+@media (max-width: 760px) {
+  .gw-foot { grid-template-columns: 1fr auto; }
+  .gw-recent { display: none; }
+  .gw-made { grid-column: 2; }
+}

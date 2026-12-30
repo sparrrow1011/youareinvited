@@ -378,6 +378,11 @@ TASKS = {
 PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY', default='').strip()
 PAYSTACK_BASE_URL = config('PAYSTACK_BASE_URL', default='https://api.paystack.co').strip().rstrip('/')
 
+# Hosts bring hosts (invitations/referrals.py): credit for a new host's first plan
+# payment, as a share of it up to a cap. 0 percent turns earning off.
+REFERRAL_CREDIT_PERCENT = config('REFERRAL_CREDIT_PERCENT', default=20, cast=int)
+REFERRAL_CREDIT_MAX_KOBO = config('REFERRAL_CREDIT_MAX_KOBO', default=500000, cast=int)
+
 # Aso-ebi and gifts paid in the app go straight to the host's bank through a
 # Paystack subaccount. Off until host bank checks and payout terms are ready;
 # hosts can still collect by bank transfer and mark payments received.

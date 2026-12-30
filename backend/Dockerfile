@@ -36,4 +36,4 @@ RUN python manage.py collectstatic --noinput || true
 EXPOSE 8000
 
 # Run gunicorn
-CMD ["gunicorn", "api.wsgi:app", "--bind", "0.0.0.0:8000", "--workers", "4"]
+CMD ["gunicorn", "api.wsgi:app", "--bind", "0.0.0.0:8000", "--workers", "2"]

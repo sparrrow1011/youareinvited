@@ -1,0 +1,74 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { formatNaira, referralService, type ReferralSummary } from '@/lib/api';
+
+/** The host's own link for bringing other hosts, and the credit it has earned.
+ *  Hidden if referrals are off or can't be loaded. */
+export default function ReferralCard({ className = '', forPlanner = false }: { className?: string; forPlanner?: boolean }) {
+  const [data, setData] = useState<ReferralSummary | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => { referralService.get().then(setData).catch(() => undefined); }, []);
+  if (!data || (!data.on && data.balance_kobo === 0)) return null;
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(data.link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  const message = `I use bidden for invitations, RSVPs and the gate. Start your event here: ${data.link}`;
+
+  return (
+    <section className={className} aria-labelledby="referral-title">
+      <h2 id="referral-title" className="font-headline text-2xl">
+        {forPlanner ? 'Bring another planner or host' : 'Bring another host'}
+      </h2>
+      <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
+        When they pay for their first plan, you get {data.percent}% of it as credit, up to {formatNaira(data.max_kobo)}.
+        Credit takes up to half off your own plans. It can&apos;t be paid out as cash.
+      </p>
+      {data.on && (
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            readOnly
+            value={data.link}
+            aria-label="Your link"
+            onFocus={(e) => e.target.select()}
+            className="min-w-0 flex-1 rounded-xl border border-outline-variant/30 bg-white px-4 py-2.5 text-sm sm:max-w-md"
+          />
+          <div className="flex gap-2">
+            <button type="button" onClick={copy} className="min-h-11 rounded-full bg-surface-container px-5 text-sm font-semibold">
+              {copied ? 'Copied' : 'Copy link'}
+            </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-white"
+            >
+              Share on WhatsApp
+            </a>
+          </div>
+        </div>
+      )}
+      <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
+        {([
+          ['Credit to use', formatNaira(data.balance_kobo - data.held_kobo)],
+          ['Signed up', data.joined.toLocaleString()],
+          ['Bought a plan', data.paid.toLocaleString()],
+        ] as const).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-on-surface-variant">{label}</dt>
+            <dd className="mt-0.5 font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {data.held_kobo > 0 && (
+        <p className="mt-3 text-sm text-on-surface-variant">
+          {formatNaira(data.held_kobo)} is set aside for a payment you started. If you don&apos;t finish it, the credit comes back within 24 hours.
+        </p>
+      )}
+    </section>
+  );
+}
