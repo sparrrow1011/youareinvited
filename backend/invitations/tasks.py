@@ -316,12 +316,24 @@ def send_reminder(*, reminder_id: int) -> dict:
     return run_reminder(reminder_id)
 
 
+WALLET_RETRY_MINUTES = [1, 5, 15, 60, 180]
+
+
 @task()
-def refresh_wallet_passes(event_id=None, invitation_ids=None):
-    """Push changed wallet passes to Apple and Google (see invitations/wallet.py)."""
+def refresh_wallet_passes(event_id=None, invitation_ids=None, attempt=0):
+    """Push changed wallet passes to Apple and Google (see invitations/wallet.py).
+    If a delivery failed, try again later with growing gaps."""
     from . import wallet
 
     changed = wallet.refresh(event_id=event_id, invitation_ids=invitation_ids)
     if changed:
         logger.info('Wallet passes refreshed: %s changed.', changed)
+    if (
+        attempt < len(WALLET_RETRY_MINUTES)
+        and uses_job_queue()
+        and wallet.still_pending(event_id=event_id, invitation_ids=invitation_ids)
+    ):
+        refresh_wallet_passes.using(
+            run_after=timezone.now() + timedelta(minutes=WALLET_RETRY_MINUTES[attempt]),
+        ).enqueue(event_id=event_id, invitation_ids=invitation_ids, attempt=attempt + 1)
     return changed

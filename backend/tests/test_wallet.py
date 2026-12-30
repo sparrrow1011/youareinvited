@@ -274,7 +274,7 @@ def test_device_asks_what_changed_and_gets_the_new_pass(apple_on, invitation):
     # The host moves the guest to another table.
     invitation.table_number = '12'
     invitation.save()
-    with mock.patch.object(wallet, '_push_apple') as push:
+    with mock.patch.object(wallet, '_push_apple', return_value=set()) as push:
         assert wallet.refresh(invitation_ids=[invitation.id]) == 1
     push.assert_called_once_with({'push-token-1'})
 
@@ -324,7 +324,7 @@ def test_push_drops_devices_apple_says_are_gone(apple_on, invitation):
             return mock.Mock(status_code=410 if url.endswith('gone-token') else 200, content=b'', text='')
 
     with mock.patch('httpx.Client', FakeClient):
-        wallet._push_apple({'live-token', 'gone-token'})
+        assert wallet._push_apple({'live-token', 'gone-token'}) == set()
 
     assert sorted(sent) == [
         ('https://api.push.apple.com/3/device/gone-token', PASS_TYPE),
@@ -368,7 +368,7 @@ def test_no_refresh_for_guests_without_a_pass(invitation, django_capture_on_comm
 def test_refresh_job_runs_end_to_end(apple_on, invitation, django_capture_on_commit_callbacks):
     wallet.track(invitation)
     _register(invitation)
-    with mock.patch.object(wallet, '_push_apple') as push:
+    with mock.patch.object(wallet, '_push_apple', return_value=set()) as push:
         with django_capture_on_commit_callbacks(execute=True):
             invitation.event.name = 'Ada & Tolu 2027'
             invitation.event.save()
@@ -379,14 +379,96 @@ def test_refresh_job_runs_end_to_end(apple_on, invitation, django_capture_on_com
     push.assert_not_called()
 
 
-def test_a_failed_push_does_not_lose_the_change(apple_on, invitation):
+def test_a_failed_push_is_tried_again(apple_on, invitation):
     wallet.track(invitation)
     _register(invitation)
     invitation.seat_number = '9'
     invitation.save()
     with mock.patch.object(wallet, '_push_apple', side_effect=RuntimeError('apns down')):
         assert wallet.refresh(invitation_ids=[invitation.id]) == 1
-    assert WalletPass.objects.get().fingerprint == wallet.fingerprint(wallet.pass_content(invitation))
+    wallet_pass = WalletPass.objects.get()
+    assert wallet_pass.fingerprint == wallet.fingerprint(wallet.pass_content(invitation))
+    assert wallet_pass.apple_pending is True
+    assert wallet.still_pending(invitation_ids=[invitation.id])
+
+    # Apple answers with an error for the device: still pending.
+    with mock.patch.object(wallet, '_push_apple', return_value={'push-token-1'}) as push:
+        assert wallet.refresh(invitation_ids=[invitation.id]) == 0
+    push.assert_called_once_with({'push-token-1'})
+    assert WalletPass.objects.get().apple_pending is True
+
+    # Next try, nothing changed but the missed update is sent and cleared.
+    with mock.patch.object(wallet, '_push_apple', return_value=set()) as push:
+        assert wallet.refresh(invitation_ids=[invitation.id]) == 0
+    push.assert_called_once_with({'push-token-1'})
+    assert not wallet.still_pending(invitation_ids=[invitation.id])
+    with mock.patch.object(wallet, '_push_apple') as push:
+        wallet.refresh(invitation_ids=[invitation.id])
+    push.assert_not_called()
+
+
+def test_failed_google_update_is_tried_again(google_on, invitation):
+    wallet.track(invitation, google=True)
+    invitation.party_size = 5
+    invitation.save()
+    session = mock.Mock()
+    session.patch.return_value = mock.Mock(status_code=503, text='busy')
+    with mock.patch.object(wallet, '_google_session', return_value=session):
+        assert wallet.refresh(invitation_ids=[invitation.id]) == 1
+    assert WalletPass.objects.get().google_pending is True
+
+    session.patch.return_value = mock.Mock(status_code=200)
+    with mock.patch.object(wallet, '_google_session', return_value=session):
+        assert wallet.refresh(invitation_ids=[invitation.id]) == 0
+    assert WalletPass.objects.get().google_pending is False
+
+
+def test_refresh_job_schedules_a_retry_while_delivery_fails(settings, apple_on, invitation):
+    from invitations import tasks as jobs
+    from .conftest import DATABASE_TASKS
+
+    settings.TASKS = DATABASE_TASKS
+    wallet.track(invitation)
+    _register(invitation)
+    invitation.table_number = '20'
+    invitation.save()
+    with mock.patch.object(wallet, '_push_apple', return_value={'push-token-1'}):
+        jobs.refresh_wallet_passes.call(invitation_ids=[str(invitation.id)])
+    from django_tasks.backends.database.models import DBTaskResult
+    queued = DBTaskResult.objects.get(task_path=jobs.refresh_wallet_passes.module_path)
+    assert queued.args_kwargs['kwargs']['attempt'] == 1
+    assert queued.run_after is not None
+
+    # Once delivered, no further retry is queued.
+    queued.delete()
+    with mock.patch.object(wallet, '_push_apple', return_value=set()):
+        jobs.refresh_wallet_passes.call(invitation_ids=[str(invitation.id)], attempt=1)
+    assert not DBTaskResult.objects.exists()
+
+
+def test_google_updates_clear_removed_fields(google_on, invitation, event):
+    wallet.track(invitation, google=True)
+    invitation.seat_number = ''
+    invitation.save()
+    event.venue_name = ''
+    event.venue_address = ''
+    event.start_time = None
+    event.save()
+    session = mock.Mock()
+    session.patch.return_value = mock.Mock(status_code=200)
+    with mock.patch.object(wallet, '_google_session', return_value=session):
+        wallet.refresh(event_id=event.id)
+    bodies = {call.args[0].split('/')[-2]: call.kwargs['json'] for call in session.patch.call_args_list}
+    assert bodies['eventTicketObject']['seatInfo'] is None
+    assert bodies['eventTicketClass']['venue'] is None
+    # The date is still set (no start time means midnight), so it is sent, not cleared.
+    assert bodies['eventTicketClass']['dateTime']['start'].startswith('2027-02-14')
+    # The save link (an insert) never carries nulls.
+    from google.auth import jwt
+    url = wallet.google_save_url(invitation)
+    claims = jwt.decode(url[len(wallet.GOOGLE_SAVE_URL):], verify=False)
+    assert 'seatInfo' not in claims['payload']['eventTicketObjects'][0]
+    assert 'venue' not in claims['payload']['eventTicketClasses'][0]
 
 
 # ── Google ────────────────────────────────────────────────────

@@ -27,6 +27,11 @@ updates every pass that changed:
   then fetches the new pass from our server.
 - **Google:** we update the pass through the Google Wallet API.
 
+If Apple or Google can't be reached, the pass stays marked as pending and the
+job tries again after 1, 5, 15, 60 and 180 minutes. The next edit to that
+guest or event also retries it. Fields the host clears (a seat, the venue) are
+removed from Google passes too.
+
 Edits made through bulk tools that skip model saves (`.update()` querysets)
 don't trigger a refresh. Saving the invitation or event again does.
 

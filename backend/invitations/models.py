@@ -1416,6 +1416,10 @@ class WalletPass(models.Model):
     invitation = models.OneToOneField(Invitation, on_delete=models.CASCADE, related_name='wallet_pass')
     fingerprint = models.CharField(max_length=64, blank=True, default='')
     google_requested = models.BooleanField(default=False)
+    # A change not yet delivered to Apple devices / Google. Kept until the push
+    # or PATCH succeeds, so a failed delivery is retried.
+    apple_pending = models.BooleanField(default=False)
+    google_pending = models.BooleanField(default=False)
     # When the pass content last changed; Apple devices ask "what changed since".
     changed_at = models.DateTimeField(default=timezone.now, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)

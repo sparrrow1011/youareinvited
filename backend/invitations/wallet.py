@@ -31,7 +31,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.http import HttpResponse, JsonResponse
@@ -482,10 +482,11 @@ def apple_log(request):
 # ── Apple: push ───────────────────────────────────────────────
 
 
-def _push_apple(tokens: set[str]) -> None:
-    """Tell each device that a pass changed. Apple then fetches it from us."""
+def _push_apple(tokens: set[str]) -> set[str]:
+    """Tell each device that a pass changed. Apple then fetches it from us.
+    Returns the tokens that weren't reached (worth trying again later)."""
     if not tokens:
-        return
+        return set()
     import httpx
     from cryptography.hazmat.primitives import serialization
 
@@ -505,7 +506,7 @@ def _push_apple(tokens: set[str]) -> None:
             with os.fdopen(fd, 'wb') as handle:
                 handle.write(body)
 
-        gone = []
+        gone, failed = [], set()
         with httpx.Client(http2=True, cert=(cert_path, key_path), timeout=10) as client:
             for token in tokens:
                 try:
@@ -516,6 +517,7 @@ def _push_apple(tokens: set[str]) -> None:
                     )
                 except httpx.HTTPError:
                     logger.warning('Apple Wallet push failed for one device.', exc_info=True)
+                    failed.add(token)
                     continue
                 if response.status_code == 410 or (
                     response.status_code == 400 and b'BadDeviceToken' in response.content
@@ -523,8 +525,10 @@ def _push_apple(tokens: set[str]) -> None:
                     gone.append(token)
                 elif response.status_code != 200:
                     logger.warning('Apple Wallet push answered %s: %s', response.status_code, response.text[:200])
+                    failed.add(token)
     if gone:
         AppleWalletDevice.objects.filter(push_token__in=gone).delete()
+    return failed
 
 
 # ── Google ────────────────────────────────────────────────────
@@ -550,18 +554,24 @@ def _google_class(invitation: Invitation, *, new: bool) -> dict:
     }
     if new:
         data['reviewStatus'] = 'UNDER_REVIEW'
+    # Updates are PATCHes, which keep any field left out. Send null for a
+    # field the host has since cleared so Google removes it.
     if event.venue_name or event.venue_address:
         data['venue'] = {
             'name': _text(event.venue_name or event.venue_address),
             'address': _text(event.venue_address or event.venue_name),
         }
+    elif not new:
+        data['venue'] = None
     starts = _starts_at(event)
     if starts:
         data['dateTime'] = {'start': starts.isoformat()}
+    elif not new:
+        data['dateTime'] = None
     return data
 
 
-def _google_object(invitation: Invitation) -> dict:
+def _google_object(invitation: Invitation, *, patch: bool = False) -> dict:
     content = pass_content(invitation)
     class_id, object_id = _google_ids(invitation)
     modules = []
@@ -585,6 +595,8 @@ def _google_object(invitation: Invitation) -> dict:
     }
     if content['seat']:
         data['seatInfo'] = {'seat': _text(content['seat'])}
+    elif patch:
+        data['seatInfo'] = None  # clear a seat the host removed (see _google_class)
     return data
 
 
@@ -619,74 +631,109 @@ def _google_session():
     return AuthorizedSession(credentials)
 
 
-def _update_google(invitations: list[Invitation]) -> None:
+def _update_google(invitations: list[Invitation]) -> set:
+    """PATCH each pass (and its event's class once). Returns the ids of the
+    invitations whose update didn't go through."""
     if not invitations:
-        return
+        return set()
     session = _google_session()
-    classes_done = set()
+    class_ok: dict[str, bool] = {}
 
-    def patch(kind: str, resource_id: str, body: dict) -> None:
+    def patch(kind: str, resource_id: str, body: dict) -> bool:
         try:
             response = session.patch(f'{GOOGLE_API}/{kind}/{resource_id}', json=body, timeout=10)
         except Exception:  # noqa: BLE001
             logger.warning('Google Wallet update failed for %s.', resource_id, exc_info=True)
-            return
+            return False
         # 404: the guest asked for the pass but never saved it. Nothing to update.
-        if response.status_code not in (200, 404):
-            logger.warning('Google Wallet answered %s for %s: %s',
-                           response.status_code, resource_id, response.text[:200])
+        if response.status_code in (200, 404):
+            return True
+        logger.warning('Google Wallet answered %s for %s: %s',
+                       response.status_code, resource_id, response.text[:200])
+        return False
 
+    failed = set()
     for invitation in invitations:
         class_id, object_id = _google_ids(invitation)
-        if class_id not in classes_done:
-            classes_done.add(class_id)
-            patch('eventTicketClass', class_id, _google_class(invitation, new=False))
-        patch('eventTicketObject', object_id, _google_object(invitation))
+        if class_id not in class_ok:
+            class_ok[class_id] = patch('eventTicketClass', class_id, _google_class(invitation, new=False))
+        object_ok = patch('eventTicketObject', object_id, _google_object(invitation, patch=True))
+        if not (class_ok[class_id] and object_ok):
+            failed.add(invitation.pk)
+    return failed
 
 
 # ── Keeping passes current ────────────────────────────────────
 
 
-def refresh(*, event_id=None, invitation_ids=None) -> int:
-    """Re-check the passes in scope; push the ones whose content changed.
-    Returns how many changed."""
+def _scope(event_id=None, invitation_ids=None):
     passes = WalletPass.objects.select_related('invitation__event')
     if event_id is not None:
         passes = passes.filter(invitation__event_id=event_id)
     if invitation_ids is not None:
         passes = passes.filter(invitation_id__in=invitation_ids)
+    return passes
 
-    changed = []
+
+def refresh(*, event_id=None, invitation_ids=None) -> int:
+    """Re-check the passes in scope and send out the ones whose content changed,
+    plus any earlier change that didn't reach Apple or Google. Returns how many
+    passes changed this time."""
+    changed, to_send = 0, []
     now = timezone.now()
-    for wallet_pass in passes:
+    for wallet_pass in _scope(event_id, invitation_ids):
         current = fingerprint(pass_content(wallet_pass.invitation))
-        if current == wallet_pass.fingerprint:
-            continue
-        wallet_pass.fingerprint = current
-        # Apple compares Last-Modified in whole seconds, so always move to a
-        # later second than the copy a device may already hold.
-        wallet_pass.changed_at = max(now, wallet_pass.changed_at + timedelta(seconds=1))
-        wallet_pass.save(update_fields=['fingerprint', 'changed_at'])
-        changed.append(wallet_pass)
-    if not changed:
-        return 0
+        if current != wallet_pass.fingerprint:
+            wallet_pass.fingerprint = current
+            # Apple compares Last-Modified in whole seconds, so always move to a
+            # later second than the copy a device may already hold.
+            wallet_pass.changed_at = max(now, wallet_pass.changed_at + timedelta(seconds=1))
+            # Cleared only once the update has been delivered.
+            wallet_pass.apple_pending = True
+            wallet_pass.google_pending = wallet_pass.google_requested
+            wallet_pass.save(update_fields=['fingerprint', 'changed_at', 'apple_pending', 'google_pending'])
+            changed += 1
+        if wallet_pass.apple_pending or wallet_pass.google_pending:
+            to_send.append(wallet_pass)
+    if not to_send:
+        return changed
 
-    if apple_enabled():
-        tokens = set(
-            AppleWalletDevice.objects.filter(
-                registrations__wallet_pass__in=changed,
-            ).values_list('push_token', flat=True)
-        )
+    apple_passes = [p for p in to_send if p.apple_pending]
+    if apple_passes and apple_enabled():
+        tokens_by_pass: dict[int, set[str]] = {}
+        for pass_id, token in AppleWalletRegistration.objects.filter(
+            wallet_pass__in=apple_passes,
+        ).values_list('wallet_pass_id', 'device__push_token'):
+            tokens_by_pass.setdefault(pass_id, set()).add(token)
         try:
-            _push_apple(tokens)
-        except Exception:  # noqa: BLE001 - a push failure must not undo the refresh
+            failed = _push_apple(set().union(*tokens_by_pass.values()) if tokens_by_pass else set())
+        except Exception:  # noqa: BLE001 - keep the passes pending and try again later
             logger.exception('Apple Wallet push failed.')
-    if google_enabled():
+        else:
+            for wallet_pass in apple_passes:
+                if not (tokens_by_pass.get(wallet_pass.pk, set()) & failed):
+                    wallet_pass.apple_pending = False
+
+    google_passes = [p for p in to_send if p.google_pending]
+    if google_passes and google_enabled():
         try:
-            _update_google([p.invitation for p in changed if p.google_requested])
+            failed = _update_google([p.invitation for p in google_passes])
         except Exception:  # noqa: BLE001
             logger.exception('Google Wallet update failed.')
-    return len(changed)
+        else:
+            for wallet_pass in google_passes:
+                if wallet_pass.invitation_id not in failed:
+                    wallet_pass.google_pending = False
+
+    for wallet_pass in to_send:
+        wallet_pass.save(update_fields=['apple_pending', 'google_pending'])
+    return changed
+
+
+def still_pending(*, event_id=None, invitation_ids=None) -> bool:
+    return _scope(event_id, invitation_ids).filter(
+        models.Q(apple_pending=True) | models.Q(google_pending=True),
+    ).exists()
 
 
 def _touches(update_fields, watched: set[str]) -> bool:
