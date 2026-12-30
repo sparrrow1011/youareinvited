@@ -19,6 +19,11 @@ class Migration(migrations.Migration):
             field=models.PositiveIntegerField(default=0, help_text='Referral credit taken off the price.'),
         ),
         migrations.AddField(
+            model_name='payment',
+            name='authorization_url',
+            field=models.URLField(blank=True, default='', help_text="Paystack's payment page, reopened when a checkout with credit is retried.", max_length=500),
+        ),
+        migrations.AddField(
             model_name='plannerevent',
             name='show_brand',
             field=models.BooleanField(default=False, help_text="Guests see the planner's name and logo while their plan covers the event."),

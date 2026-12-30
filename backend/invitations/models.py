@@ -712,6 +712,9 @@ class Payment(models.Model):
     )
     amount_kobo = models.PositiveIntegerField(help_text='What was charged, after any referral credit.')
     credit_kobo = models.PositiveIntegerField(default=0, help_text='Referral credit taken off the price.')
+    authorization_url = models.URLField(
+        max_length=500, blank=True, default='', help_text="Paystack's payment page, reopened when a checkout with credit is retried.",
+    )
     currency = models.CharField(max_length=3, default='NGN')
     reference = models.CharField(max_length=64, unique=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)

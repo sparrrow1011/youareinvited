@@ -54,7 +54,7 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
       )}
       <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
         {([
-          ['Credit to use', formatNaira(data.balance_kobo)],
+          ['Credit to use', formatNaira(data.balance_kobo - data.held_kobo)],
           ['Signed up', data.joined.toLocaleString()],
           ['Bought a plan', data.paid.toLocaleString()],
         ] as const).map(([label, value]) => (
@@ -64,6 +64,11 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
           </div>
         ))}
       </dl>
+      {data.held_kobo > 0 && (
+        <p className="mt-3 text-sm text-on-surface-variant">
+          {formatNaira(data.held_kobo)} is set aside for a payment you started. If you don&apos;t finish it, the credit comes back within 24 hours.
+        </p>
+      )}
     </section>
   );
 }

@@ -77,9 +77,10 @@ def covered_count(user) -> int:
 def pass_summary(user) -> dict:
     profile = _profile(user)
     active = profile.planner_active()
-    plans = PlannerPlanSerializer(PlannerPlan.objects.filter(is_active=True), many=True).data
-    for plan in plans:
-        plan['credit_kobo'] = referrals.usable_kobo(user, plan['price_kobo'])
+    on_sale = PlannerPlan.objects.filter(is_active=True)
+    plans = PlannerPlanSerializer(on_sale, many=True).data
+    for data, plan in zip(plans, on_sale):
+        data['credit_kobo'] = referrals.usable_kobo(user, plan.price_kobo, planner_plan=plan)
     days_left = None
     if active:
         # Round up: a pass bought just now has its full 30 days left, not 29.
@@ -175,15 +176,12 @@ def checkout(request):
     if not request.user.email:
         return Response({'detail': 'Add an email address to your account before paying.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    credit = referrals.usable_kobo(request.user, plan.price_kobo)
-    payment = Payment.objects.create(
-        user=request.user,
-        kind=Payment.Kind.PLANNER_PASS,
-        planner_plan=plan,
-        amount_kobo=plan.price_kobo - credit,
-        credit_kobo=credit,
-        reference=f'bid_{uuid.uuid4().hex}',
-    )
+    payment, reopened = referrals.open_checkout(request.user, plan.price_kobo, planner_plan=plan, fields={
+        'kind': Payment.Kind.PLANNER_PASS,
+        'reference': f'bid_{uuid.uuid4().hex}',
+    })
+    if reopened:
+        return _checkout_response(payment)
     try:
         data = paystack.initialize_transaction(
             email=request.user.email,
@@ -202,12 +200,18 @@ def checkout(request):
         payment.save(update_fields=['status', 'failure_reason', 'updated_at'])
         return Response({'detail': f'Could not start checkout: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
 
+    payment.authorization_url = data.get('authorization_url') or ''
+    payment.save(update_fields=['authorization_url', 'updated_at'])
+    return _checkout_response(payment)
+
+
+def _checkout_response(payment: Payment) -> Response:
     return Response({
-        'authorization_url': data.get('authorization_url'),
+        'authorization_url': payment.authorization_url,
         'reference': payment.reference,
         'amount_kobo': payment.amount_kobo,
-        'credit_kobo': credit,
-        'plan': plan.code,
+        'credit_kobo': payment.credit_kobo,
+        'plan': payment.planner_plan.code,
     }, status=status.HTTP_201_CREATED)
 
 

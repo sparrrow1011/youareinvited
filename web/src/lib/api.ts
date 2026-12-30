@@ -1913,6 +1913,8 @@ export interface ReferralSummary {
   percent: number;
   max_kobo: number;
   balance_kobo: number;
+  /** Set aside for checkouts started but not paid yet. */
+  held_kobo: number;
   earned_kobo: number;
   joined: number;
   paid: number;

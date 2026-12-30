@@ -69,21 +69,58 @@ def _total(user, kind) -> int:
     return rows.aggregate(n=Sum('amount_kobo'))['n'] or 0
 
 
+def _net(user) -> int:
+    """Below zero when more was used than earned: the next credit makes up for it."""
+    return _total(user, EARNED) - _total(user, SPENT)
+
+
 def balance_kobo(user) -> int:
-    return max(_total(user, EARNED) - _total(user, SPENT), 0)
+    return max(_net(user), 0)
 
 
-def usable_kobo(user, price_kobo: int, *, event=None) -> int:
-    """How much credit this purchase can use now. Credit already promised to
-    another checkout still open is held back; retrying the same purchase isn't."""
-    kind = Payment.Kind.EVENT_PLAN if event is not None else Payment.Kind.PLANNER_PASS
-    open_elsewhere = Payment.objects.filter(
+def _open_checkouts(user):
+    """Unpaid checkouts holding credit. Each one can still be paid, so each holds its own."""
+    return Payment.objects.filter(
         user=user, status=Payment.Status.PENDING, credit_kobo__gt=0, created_at__gte=timezone.now() - CHECKOUT_HOLD,
-    ).exclude(kind=kind, event=event)
-    held = open_elsewhere.aggregate(n=Sum('credit_kobo'))['n'] or 0
+    )
+
+
+def held_kobo(user) -> int:
+    held = _open_checkouts(user).aggregate(n=Sum('credit_kobo'))['n'] or 0
+    return min(held, balance_kobo(user))
+
+
+def _same_checkout(user, price_kobo: int, *, event=None, tier=None, planner_plan=None) -> Payment | None:
+    """This very purchase, already started with credit and still open."""
+    same = _open_checkouts(user).filter(event=event, tier=tier, planner_plan=planner_plan).exclude(authorization_url='')
+    return next((p for p in same if p.amount_kobo + p.credit_kobo == price_kobo), None)
+
+
+def usable_kobo(user, price_kobo: int, **purchase) -> int:
+    """How much credit this purchase (event and tier, or planner_plan) gets now."""
+    same = _same_checkout(user, price_kobo, **purchase)
+    if same:
+        return same.credit_kobo
+    held = _open_checkouts(user).aggregate(n=Sum('credit_kobo'))['n'] or 0
     # Whole naira, so the price stays tidy.
     most = price_kobo // MAX_SHARE // 100 * 100
-    return max(min(balance_kobo(user) - held, most), 0)
+    return max(min(_net(user) - held, most), 0)
+
+
+def open_checkout(user, price_kobo: int, *, fields: dict, **purchase) -> tuple[Payment, bool]:
+    """The payment for this purchase, with credit taken off. Trying again reopens the
+    one already started, so the same credit is never promised twice.
+    Returns (payment, reopened)."""
+    code_for(user)  # makes sure there is a profile to lock
+    with transaction.atomic():
+        UserProfile.objects.select_for_update().get(user=user)  # one checkout at a time
+        same = _same_checkout(user, price_kobo, **purchase)
+        if same:
+            return same, True
+        credit = usable_kobo(user, price_kobo, **purchase)
+        return Payment.objects.create(
+            user=user, amount_kobo=price_kobo - credit, credit_kobo=credit, **purchase, **fields,
+        ), False
 
 
 # Payments ---------------------------------------------------------------------
@@ -131,6 +168,7 @@ def summary(request):
         'percent': settings.REFERRAL_CREDIT_PERCENT,
         'max_kobo': settings.REFERRAL_CREDIT_MAX_KOBO,
         'balance_kobo': balance_kobo(request.user),
+        'held_kobo': held_kobo(request.user),
         'earned_kobo': _total(request.user, EARNED),
         'joined': joined,
         'paid': earned.count(),

@@ -111,7 +111,8 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
         _apply_status(refund, data.get('status'))
         if full:
             refund.undid_purchase = _undo_purchase(payment)
-            referrals.on_refunded(payment)
+        if amount == left and refund.status in COUNTED:
+            referrals.on_refunded(payment)  # all the money is back, in one refund or several
         refund.save()
     logger.info('Refund %s of %s kobo on %s by %s.', refund.id, amount, payment.reference, getattr(by, 'id', None))
     return refund

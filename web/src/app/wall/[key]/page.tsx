@@ -52,11 +52,17 @@ export default function GiftWallPage() {
         if (known) waiting.current.push(...next.gifts.filter((g) => !known.has(g.id)).reverse());
         seen.current = new Set([...Array.from(known ?? []), ...next.gifts.map((g) => g.id)]);
         // Taken down by its sender or the hosts: it leaves the screen now.
-        const live = new Set(next.gifts.map((g) => g.id));
-        waiting.current = waiting.current.filter((g) => live.has(g.id));
+        const live = new Map(next.gifts.map((g) => [g.id, g]));
+        waiting.current = waiting.current.flatMap((g) => live.get(g.id) ?? []);
         // Move on at once for the first load, a new gift, or when the one showing was taken down.
         const current = showing.current;
-        const gone = current !== null && !live.has(current.gift.id);
+        const latest = current && live.get(current.gift.id);
+        const gone = current !== null && !latest;
+        // The sender may have hidden the amount since: always show their latest choice.
+        if (current && latest) {
+          showing.current = { ...current, gift: latest };
+          setNow(showing.current);
+        }
         if (!current || gone || (waiting.current.length > 0 && !current.fresh)) setRound((n) => n + 1);
         setWall(next);
         setOff(false);

@@ -162,6 +162,55 @@ def test_two_open_checkouts_cannot_use_the_same_credit(with_credit):
     assert buy(with_credit).credit_kobo == 500000
 
 
+def planner_checkout(user, plan='planner-monthly'):
+    response = client_for(user).post('/api/planner/checkout/', {'plan': plan}, format='json')
+    assert response.status_code == 201, response.data
+    return Payment.objects.get(reference=response.data['reference'])
+
+
+def test_trying_again_reopens_the_same_payment(with_credit):
+    first = planner_checkout(with_credit)
+    assert first.credit_kobo == 500000
+    assert planner_checkout(with_credit) == first
+    event_plan = buy(User.objects.create_user('plain@example.com', 'plain@example.com', 'x'))
+    assert buy(event_plan.user, event=event_plan.event) != event_plan  # no credit: as before
+
+
+def test_open_checkouts_never_promise_credit_twice(with_credit):
+    plans = list(PlannerPlan.objects.filter(is_active=True).values_list('code', flat=True))
+    assert len(plans) > 1
+    for _ in range(2):
+        for plan in plans:
+            planner_checkout(with_credit, plan)
+    event = Event.objects.create(owner=with_credit, name='P', date=timezone.localdate() + timedelta(days=9))
+    for tier in ('celebration', 'grand', 'celebration'):
+        buy(with_credit, tier, event)
+    for payment in Payment.objects.filter(user=with_credit, status='pending'):
+        pay(payment)
+    assert sum(c.amount_kobo for c in ReferralCredit.objects.filter(user=with_credit, kind='spent')) == 500000
+
+
+def test_credit_held_by_an_open_checkout_is_explained(with_credit):
+    assert summary(with_credit)['held_kobo'] == 0
+    payment = planner_checkout(with_credit)
+    assert summary(with_credit)['held_kobo'] == 500000
+    shown = {p['code']: p['credit_kobo'] for p in client_for(with_credit).get('/api/planner/').data['plans']}
+    assert shown.pop('planner-monthly') == 500000  # the one they started still shows its price
+    assert set(shown.values()) == {0}
+    pay(payment)
+    assert summary(with_credit)['held_kobo'] == 0
+
+
+def test_an_old_link_paid_late_is_made_up_from_later_credit(with_credit):
+    old = planner_checkout(with_credit)
+    Payment.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(hours=25))
+    pay(planner_checkout(with_credit))
+    pay(old)
+    pay(buy(join(with_credit, 'second@example.com')))
+    assert summary(with_credit)['balance_kobo'] == 0
+    assert buy(with_credit).credit_kobo == 0
+
+
 # Refunds ----------------------------------------------------------------------
 
 
@@ -178,6 +227,18 @@ def test_a_part_refund_keeps_the_credit(user):
     payment = pay(buy(join(user)))
     refunds.start_refund(payment, amount_kobo=100000, reason='Goodwill', by=user)
     assert summary(user)['balance_kobo'] == 500000
+
+
+def test_refunds_that_add_up_to_everything_undo_both_sides(with_credit):
+    friend_payment = Payment.objects.get(status='success')
+    own = pay(buy(with_credit))
+    refunds.start_refund(own, amount_kobo=100000, reason='Part', by=with_credit)
+    assert summary(with_credit)['balance_kobo'] == 0
+    refunds.start_refund(own, amount_kobo=None, reason='Rest', by=with_credit)
+    assert summary(with_credit)['balance_kobo'] == 500000
+    refunds.start_refund(friend_payment, amount_kobo=100000, reason='Part', by=with_credit)
+    refunds.start_refund(friend_payment, amount_kobo=None, reason='Rest', by=with_credit)
+    assert summary(with_credit)['balance_kobo'] == 0
 
 
 def test_refunding_a_plan_returns_the_credit_it_used(with_credit):
