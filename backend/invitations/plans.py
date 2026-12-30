@@ -70,25 +70,25 @@ def planner_cover(event):
     if hasattr(event, '_planner_cover'):
         return event._planner_cover
     if getattr(event, 'may_be_covered', None) is False:
-        event._planner_cover = None
+        event._planner_cover = event._planner_cover_link = None
         return None
     from . import access  # access imports models; keep plans importable on its own
 
-    cover = None
+    cover = cover_link = None
     if event.pk:
         links = (
             PlannerEvent.objects.filter(
                 event_id=event.pk, covered=True, planner__profile__planner_until__gt=timezone.now(),
             )
-            .select_related('planner')
+            .select_related('planner__profile')
             .order_by('created_at')
         )
         for link in links:
             # Lost their place on the team: the pass no longer applies here.
             if access.role_for(event, link.planner) in access.PLANNER_COVER_ROLES:
-                cover = link.planner
+                cover, cover_link = link.planner, link
                 break
-    event._planner_cover = cover
+    event._planner_cover, event._planner_cover_link = cover, cover_link
     return cover
 
 

@@ -123,6 +123,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
         <ul className="mt-6 grid gap-4 sm:grid-cols-3">
           {plans.tiers.map((tier) => {
             const price = tier.upgrade_price_kobo ?? tier.price_kobo;
+            const credit = tier.credit_kobo ?? 0;
             const included = price === 0;
             const isUpgradeFromPaid = !included && price < tier.price_kobo;
             return (
@@ -138,6 +139,9 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
                 </p>
                 {isUpgradeFromPaid && (
                   <p className="text-xs text-on-surface-variant">Difference from your current plan</p>
+                )}
+                {!included && credit > 0 && (
+                  <p className="text-xs text-brand">{formatNaira(credit)} credit comes off this</p>
                 )}
                 <ul className="mt-4 space-y-2 text-sm text-on-surface-variant flex-1">
                   {tierPerks(tier).map((perk) => (
@@ -155,7 +159,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
                 >
                   {included
                     ? currentPlan?.tier === tier.code ? 'Current plan' : 'Included'
-                    : paying === tier.code ? 'Opening Paystack…' : `Pay ${formatNaira(price)}`}
+                    : paying === tier.code ? 'Opening Paystack…' : `Pay ${formatNaira(price - credit)}`}
                 </button>
               </li>
             );

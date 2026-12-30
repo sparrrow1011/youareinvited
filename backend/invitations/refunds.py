@@ -3,7 +3,7 @@ Refunds on plan payments (roadmap 2.7): event upgrades and planner passes.
 
 Staff start a refund from the admin app; it goes to Paystack straight away.
 A full refund also takes back what was bought (the event drops to the tier it
-had before, or the pass loses its days). Paystack confirms later by webhook
+had before, or the pass loses its days) and undoes any referral credit. Paystack confirms later by webhook
 (refund.processed / refund.failed).
 
 Aso-ebi and gift payments are not refunded here: that money settles straight
@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from . import paystack
+from . import paystack, referrals
 from . import tasks as jobs
 from .models import Event, Payment, Refund
 
@@ -111,6 +111,7 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
         _apply_status(refund, data.get('status'))
         if full:
             refund.undid_purchase = _undo_purchase(payment)
+            referrals.on_refunded(payment)
         refund.save()
     logger.info('Refund %s of %s kobo on %s by %s.', refund.id, amount, payment.reference, getattr(by, 'id', None))
     return refund

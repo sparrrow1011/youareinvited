@@ -14,6 +14,7 @@ import {
   type PayoutAccountInfo,
   type WishlistItem,
 } from '@/lib/api';
+import GiftWallCard from '@/components/GiftWallCard';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -335,7 +336,7 @@ export default function GiftPageHost() {
             <p className="text-xs font-semibold uppercase tracking-widest text-tertiary">Gifts</p>
             <h1 className="font-headline text-3xl sm:text-4xl">{page.title}</h1>
             <p className="mt-1 text-sm text-on-surface-variant">
-              {page.is_open ? 'Open for gifts' : 'Closed to new gifts'} · Only you and your team see who gave what
+              {page.is_open ? 'Open for gifts' : 'Closed to new gifts'} · {page.wall.on ? 'The gift wall is on' : 'Only you and your team see who gave what'}
             </p>
           </div>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -569,6 +570,8 @@ export default function GiftPageHost() {
             </table>
           </div>
         </section>
+
+        <GiftWallCard page={page} gifts={gifts} run={run} />
 
         {/* Wishlist */}
         <section className="mt-12" aria-labelledby="gift-wishlist">
