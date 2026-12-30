@@ -123,8 +123,36 @@ services:
     command: sh -c "while true; do python manage.py send_due_reminders; python manage.py flushexpiredtokens; sleep 300; done"
     restart: unless-stopped
 
+  # Saves the database once a day and keeps two weeks (docs/BACKUPS.md). The files
+  # are in a plain folder on the server, so removing Docker volumes can't delete them.
+  # "unhealthy" in `docker compose ps` means there is no backup from the last 26 hours.
+  backup:
+    image: postgres:15-alpine
+    container_name: youareinvited-backup
+    environment:
+      PGHOST: postgres
+      PGUSER: youareinvited
+      PGDATABASE: youareinvited
+      PGPASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backup:/scripts:ro
+      - /var/backups/youareinvited:/backups
+    command: sh /scripts/backup.sh loop
+    init: true
+    stop_signal: SIGTERM  # the image asks for SIGINT, which this script would ignore
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'db-*.dump' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 5s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
   # Frontend runs on Vercel — not deployed to this Droplet.
-  # Only postgres, backend, worker and scheduler run here.
+  # Only postgres, backend, worker, scheduler and backup run here.
 
 volumes:
   postgres_data:
