@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('invitations', '0043_planners_refunds'),
+        ('invitations', '0047_order_celebration_guest'),
     ]
 
     operations = [

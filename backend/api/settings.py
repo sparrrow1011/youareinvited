@@ -49,6 +49,11 @@ for host in (host_from_url(os.getenv('VERCEL_URL', '')), host_from_url(BACKEND_U
 if IS_DIGITALOCEAN and BACKEND_URL:
     ALLOWED_HOSTS = append_unique(ALLOWED_HOSTS, host_from_url(BACKEND_URL))
 
+# The backend answers on both domains: links and webhooks already in use point at
+# the old one, so it must keep working after the move to bidden.live.
+for host in ('api.bidden.live', 'backend.v0.youare-invited.com'):
+    ALLOWED_HOSTS = append_unique(ALLOWED_HOSTS, host)
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -66,6 +71,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'django_tasks',
     'django_tasks.backends.database',
+    'drf_spectacular',
 ]
 
 MIDDLEWARE = [
@@ -186,6 +192,16 @@ CSRF_TRUSTED_ORIGINS = config(
     cast=split_csv,
 )
 
+# The web app's own domains are always allowed, whatever the environment sets.
+for origin in (
+    'https://bidden.live',
+    'https://www.bidden.live',
+    'https://youare-invited.com',
+    'https://www.youare-invited.com',
+):
+    CORS_ALLOWED_ORIGINS = append_unique(CORS_ALLOWED_ORIGINS, origin)
+    CSRF_TRUSTED_ORIGINS = append_unique(CSRF_TRUSTED_ORIGINS, origin)
+
 # Super-admin
 SUPER_ADMIN_SECRET = config('SUPER_ADMIN_SECRET', default='')
 # Strip trailing slash — browsers send Origin without it, so CORS matching must be exact
@@ -197,7 +213,7 @@ if SUPER_ADMIN_ORIGIN and SUPER_ADMIN_ORIGIN not in CORS_ALLOWED_ORIGINS:
 if SUPER_ADMIN_ORIGIN and SUPER_ADMIN_ORIGIN not in CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS = CSRF_TRUSTED_ORIGINS + [SUPER_ADMIN_ORIGIN]
 
-CORS_ALLOW_HEADERS = list(default_headers) + ['X-Security-Token']
+CORS_ALLOW_HEADERS = list(default_headers) + ['X-Security-Token', 'X-Bidden-Client']
 
 # Django REST Framework
 REST_FRAMEWORK = {
@@ -205,9 +221,15 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
     ],
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'invitations.authentication.BiddenJWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
+    # /api/v1/ errors come back as {detail, code, fields?}; /api/ is unchanged.
+    'DEFAULT_RENDERER_CLASSES': [
+        'invitations.api_errors.BiddenJSONRenderer',
+        'rest_framework.renderers.BrowsableAPIRenderer',
+    ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
     ],
@@ -216,9 +238,32 @@ REST_FRAMEWORK = {
     },
 }
 
+# Sign-in sessions (see invitations/sessions.py). Refresh tokens rotate on every use.
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=1),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=config('WEB_REFRESH_DAYS', default=14, cast=int)),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': False,
+}
+APP_REFRESH_TOKEN_LIFETIME = timedelta(days=config('APP_REFRESH_DAYS', default=60, cast=int))
+
+# Phone app settings served at /api/v1/app/config/
+APP_MIN_VERSION = config('APP_MIN_VERSION', default='1.0.0')
+APP_LATEST_VERSION = config('APP_LATEST_VERSION', default='1.0.0')
+APP_ANDROID_STORE_URL = config('APP_ANDROID_STORE_URL', default='')
+APP_IOS_STORE_URL = config('APP_IOS_STORE_URL', default='')
+
+# API schema at /api/v1/schema/ and docs at /api/v1/docs/ (staff, or anyone when DEBUG)
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'bidden API',
+    'DESCRIPTION': 'The API shared by the bidden website and phone apps. See docs/API.md.',
+    'VERSION': '1',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': r'/api/v1',
+    'PREPROCESSING_HOOKS': ['invitations.api_docs.only_v1_paths'],
+    'COMPONENT_SPLIT_REQUEST': True,
+    'DISABLE_ERRORS_AND_WARNINGS': True,
 }
 
 # Email
@@ -232,6 +277,11 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 # Without a limit, an unreachable mail server hangs the signup request until gunicorn kills it.
 EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@youare-invited.com')
+
+# Erase guests' phone numbers, meals, allergies and notes this many months after
+# their event. 0 = never. Erasing can't be undone: check the effect first with
+# `python manage.py erase_old_guest_details --months 6 --dry-run`.
+GUEST_DATA_RETENTION_MONTHS = config('GUEST_DATA_RETENTION_MONTHS', default=0, cast=int)
 
 # Google OAuth
 GOOGLE_CLIENT_ID = config('GOOGLE_CLIENT_ID', default='')
@@ -372,3 +422,20 @@ META_WEBHOOK_VERIFY_TOKEN = config('META_WEBHOOK_VERIFY_TOKEN', default='').stri
 META_GRAPH_API_VERSION = (config('META_GRAPH_API_VERSION', default='').strip() or 'v27.0')
 # Which provider sends automatic WhatsApp messages: 'termii', 'meta' or 'twilio'.
 WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()
+
+# Wallet passes (workplan A2). Each wallet switches on once its keys are set;
+# see docs/WALLET_SETUP.md. Certificates and keys are base64-encoded PEM (or JSON).
+APPLE_WALLET_PASS_TYPE_ID = config('APPLE_WALLET_PASS_TYPE_ID', default='').strip()
+APPLE_WALLET_TEAM_ID = config('APPLE_WALLET_TEAM_ID', default='').strip()
+APPLE_WALLET_CERT_B64 = config('APPLE_WALLET_CERT_B64', default='').strip()
+APPLE_WALLET_KEY_B64 = config('APPLE_WALLET_KEY_B64', default='').strip()
+APPLE_WALLET_KEY_PASSWORD = config('APPLE_WALLET_KEY_PASSWORD', default='')
+APPLE_WALLET_WWDR_B64 = config('APPLE_WALLET_WWDR_B64', default='').strip()
+APPLE_WALLET_APNS_HOST = config('APPLE_WALLET_APNS_HOST', default='https://api.push.apple.com').strip().rstrip('/')
+# Must be https in production; Apple Wallet refuses plain http.
+WALLET_WEB_SERVICE_URL = (
+    config('WALLET_WEB_SERVICE_URL', default='').strip().rstrip('/')
+    or (f'{BACKEND_URL.rstrip("/")}/api/wallet/apple' if BACKEND_URL else '')
+)
+GOOGLE_WALLET_ISSUER_ID = config('GOOGLE_WALLET_ISSUER_ID', default='').strip()
+GOOGLE_WALLET_SERVICE_ACCOUNT_B64 = config('GOOGLE_WALLET_SERVICE_ACCOUNT_B64', default='').strip()

@@ -14,6 +14,7 @@
     "@fontsource-variable/manrope": "^6.0.0",
     "@fontsource-variable/newsreader": "^6.0.1",
     "@fontsource-variable/noto-serif": "^6.0.1",
+    "@fontsource/material-symbols-outlined": "^6.0.0",
     "@react-oauth/google": "^0.13.4",
     "autoprefixer": "^10.4.17",
     "axios": "^1.6.5",

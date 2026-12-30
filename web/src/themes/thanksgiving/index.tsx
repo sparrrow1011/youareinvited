@@ -67,7 +67,7 @@ export default function ThanksgivingTheme({
         )}
       </section>
 
-      <section style={{ padding: '26px 26px 34px' }}>
+      <section data-theme-details="" style={{ padding: '26px 26px 34px' }}>
         <blockquote style={{ margin: 0, padding: '0 6px', textAlign: 'center' }}>
           <p style={{ margin: 0, fontFamily: FONTS.noto, fontStyle: 'italic', fontSize: 19, lineHeight: 1.55, color: C.navy }}>
             “{text(scripture, 'O give thanks unto the Lord, for he is good: for his mercy endureth for ever.')}”

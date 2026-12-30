@@ -139,8 +139,9 @@ export default function CelebrationGuestPage() {
 
   const removeDetails = async () => {
     const ok = window.confirm(
-      'Remove your phone number and notes from every event? The host keeps your name so you can still get in at the gate, '
-      + 'but you will not get messages about these events.',
+      'Remove your phone number, meal choices, allergies, notes and photos from every event? Your contact details and '
+      + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
+      + 'The host keeps your name so you can still get in at the gate. You will not get messages about these events.',
     );
     if (!ok) return;
     setRemoving(true);
@@ -216,7 +217,7 @@ export default function CelebrationGuestPage() {
             <p className="mt-1 text-sm text-on-surface-variant">Order the fabric for the day.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {data.aso_ebis.map((aso) => (
-                <Link key={aso.id} href={`/a/${aso.id}`} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
+                <Link key={aso.id} href={`/a/${aso.id}?guest=${guestId}`} className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
                   {aso.title}
                   <span className="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                 </Link>
@@ -242,26 +243,21 @@ export default function CelebrationGuestPage() {
 
         <section className="mt-10 rounded-3xl border border-white/40 bg-white/70 p-5 text-sm shadow-sm sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-widest text-brand">Your details</p>
-          {removed ? (
-            <p className="mt-2 text-on-surface-variant">You removed your details. The host only has your name for the gate.</p>
-          ) : (
-            <>
-              <p className="mt-2 text-on-surface-variant">
-                The host added your name and may have added your phone number so we can send your invitation. You can remove
-                your number and notes from every event at any time. Read our{' '}
-                <Link href="/privacy" className="font-semibold text-brand">privacy policy</Link>.
-              </p>
-              <button
-                type="button"
-                onClick={removeDetails}
-                disabled={removing}
-                className="mt-3 rounded-full border border-outline-variant/40 px-4 py-2 text-sm font-semibold hover:border-brand/40 disabled:opacity-60"
-              >
-                {removing ? 'Removing…' : 'Remove my details'}
-              </button>
-              {removeError && <p className="mt-2 text-red-600" role="alert">{removeError}</p>}
-            </>
-          )}
+          <p className="mt-2 text-on-surface-variant">
+            {removed
+              ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page. '
+              : 'The host added your name and may have added your phone number so we can send your invitation. You can remove your details from every event at any time. '}
+            Read our <Link href="/privacy" className="font-semibold text-brand">privacy policy</Link>.
+          </p>
+          <button
+            type="button"
+            onClick={removeDetails}
+            disabled={removing}
+            className="mt-3 rounded-full border border-outline-variant/40 px-4 py-2 text-sm font-semibold hover:border-brand/40 disabled:opacity-60"
+          >
+            {removing ? 'Removing…' : removed ? 'Remove again' : 'Remove my details'}
+          </button>
+          {removeError && <p className="mt-2 text-red-600" role="alert">{removeError}</p>}
         </section>
 
         <p className="mt-10 text-center text-xs text-on-surface-variant">

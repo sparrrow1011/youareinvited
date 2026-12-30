@@ -1,0 +1,839 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { invitationService, eventService, resolveMediaUrl, type EventPhoto, type Invitation } from '@/lib/api';
+import { signupHref } from '@/lib/signupSource';
+import { colourSwatches } from '@/themes/shared';
+import LegalFooterLinks from '@/components/LegalFooterLinks';
+import './guest.css';
+
+// Loaded only when needed so the guest page stays small on slow phones and data.
+const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
+  loading: () => <div style={{ height: '60vh' }} />,
+});
+const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
+
+const LOOKS = new Set(['wedding', 'trad', 'birthday', 'owambe', 'naming', 'thanksgiving', 'remembrance']);
+
+type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts';
+
+type RsvpForm = {
+  attending: boolean;
+  guest_count: number;
+  meal_preference: string;
+  allergies: string;
+  allergies_consent: boolean;
+  needs_parking: boolean;
+  needs_hotel_info: boolean;
+  note: string;
+};
+
+function themeText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function formFrom(invitation: Invitation): RsvpForm {
+  return {
+    attending: Boolean(invitation.rsvp_responded_at && invitation.rsvp_attending),
+    guest_count: invitation.rsvp_guest_count || 1,
+    meal_preference: invitation.meal_preference || '',
+    allergies: invitation.allergies || '',
+    allergies_consent: Boolean(invitation.allergies_consent_at),
+    needs_parking: invitation.needs_parking || false,
+    needs_hotel_info: invitation.needs_hotel_info || false,
+    note: invitation.rsvp_note || '',
+  };
+}
+
+type WalletChoice = { apple: boolean; google: boolean };
+
+/** Which wallet buttons to offer on this device: Apple on iPhone/iPad/Mac,
+ *  Google on Android, both elsewhere. Only wallets the server has switched on. */
+function walletsForDevice(available: WalletChoice | undefined): WalletChoice {
+  const none = { apple: false, google: false };
+  if (!available || typeof navigator === 'undefined') return none;
+  const ua = navigator.userAgent;
+  const isAndroid = /Android/i.test(ua);
+  const isApple = /iPhone|iPad|iPod|Macintosh/i.test(ua) && !isAndroid;
+  return {
+    apple: available.apple && !isAndroid,
+    google: available.google && !isApple,
+  };
+}
+
+function Icon({ name }: { name: string }) {
+  return <span className="ms" aria-hidden="true">{name}</span>;
+}
+
+type GuestPageProps = {
+  invitation: Invitation;
+  onChange?: (updated: Invitation) => void;
+  /** Shown inside the host's preview: nothing is saved, tracked or uploaded. */
+  preview?: boolean;
+};
+
+/** The page a guest opens from their link: one layout, dressed by the event's theme. */
+export default function GuestPage({ invitation, onChange, preview = false }: GuestPageProps) {
+  const [rsvpForm, setRsvpForm] = useState<RsvpForm>(() => formFrom(invitation));
+  // Worked out after mounting so the server and browser render the same HTML.
+  const [wallets, setWallets] = useState<WalletChoice>({ apple: false, google: false });
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState('');
+  const [savingRsvp, setSavingRsvp] = useState(false);
+  const [rsvpError, setRsvpError] = useState('');
+  const [rsvpSaved, setRsvpSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [fullQr, setFullQr] = useState(false);
+  const [copied, setCopied] = useState<'' | 'address' | 'hashtag'>('');
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const [active, setActive] = useState<SectionKey>('top');
+
+  const [photos, setPhotos] = useState<EventPhoto[]>([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sections = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    setWallets(preview ? { apple: false, google: false } : walletsForDevice(invitation.wallet));
+  }, [preview, invitation.wallet]);
+
+  const addToGoogleWallet = async () => {
+    setWalletBusy(true);
+    setWalletError('');
+    try {
+      window.location.href = await invitationService.googleWalletUrl(invitation.id);
+    } catch {
+      setWalletError('Could not open Google Wallet. Try again, or save the QR instead.');
+    } finally {
+      setWalletBusy(false);
+    }
+  };
+
+  // Reset the form when a different guest (or a preview state) is shown, and after
+  // "Remove my details", so the form doesn't send the old answers back.
+  useEffect(() => {
+    setRsvpForm(formFrom(invitation));
+    setEditing(false);
+  }, [invitation.id, invitation.rsvp_responded_at, invitation.rsvp_attending, invitation.rsvp_guest_count,
+    invitation.details_removed_at]);
+
+  const galleryOn = Boolean(invitation.checked_in && invitation.event_features?.gallery);
+
+  useEffect(() => {
+    if (preview || !galleryOn) return;
+    setPhotosLoading(true);
+    eventService.listPhotos(invitation.event, invitation.id)
+      .then(setPhotos)
+      .catch(() => {})
+      .finally(() => setPhotosLoading(false));
+  }, [preview, galleryOn, invitation.event, invitation.id]);
+
+  // Highlight the bottom bar item for the section on screen.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const root = preview ? rootRef.current : null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        const key = visible?.target.getAttribute('data-sec') as SectionKey | null;
+        if (key) setActive(key);
+      },
+      { root, rootMargin: '-35% 0px -50% 0px', threshold: [0, 0.25, 0.5] },
+    );
+    Object.values(sections.current).forEach((el) => el && observer.observe(el));
+    return () => observer.disconnect();
+  }, [preview, invitation.id]);
+
+  const set = (key: SectionKey) => (el: HTMLElement | null) => { sections.current[key] = el; };
+  const goTo = (key: SectionKey) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    sections.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // ── RSVP ────────────────────────────────────────────────────────────────
+  const partySize = invitation.party_size || 1;
+  const replied = Boolean(invitation.rsvp_responded_at);
+  const attending = replied && invitation.rsvp_attending;
+
+  const saveRsvp = async (nextForm: RsvpForm = rsvpForm): Promise<boolean> => {
+    if (preview) return false;
+    setRsvpSaved(false);
+    if (nextForm.allergies.trim() && !nextForm.allergies_consent) {
+      setMoreOpen(true);
+      setRsvpError('Tick the box to share your allergies with the host, or clear them.');
+      return false;
+    }
+    setSavingRsvp(true);
+    setRsvpError('');
+    try {
+      const updated = await invitationService.rsvp(invitation.id, nextForm);
+      onChange?.(updated);
+      setRsvpSaved(true);
+      setEditing(false);
+      return true;
+    } catch {
+      setRsvpError('Could not save your reply. Please try again.');
+      return false;
+    } finally {
+      setSavingRsvp(false);
+    }
+  };
+
+  const reply = async (yes: boolean) => {
+    if (preview) return;
+    if (replied) {
+      const ok = window.confirm(yes ? 'Change your reply to coming?' : "Change your reply to can't make it?");
+      if (!ok) return;
+    }
+    const nextForm = { ...rsvpForm, attending: yes };
+    setRsvpForm(nextForm);
+    // Go back to the saved answer if the new one wasn't saved.
+    if (!(await saveRsvp(nextForm))) setRsvpForm((f) => ({ ...f, attending: rsvpForm.attending }));
+  };
+
+  const changeCount = (delta: number) => {
+    setRsvpForm((f) => ({ ...f, guest_count: Math.min(Math.max(f.guest_count + delta, 1), partySize) }));
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || preview) return;
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setUploadError('');
+    setUploadingPhoto(true);
+    try {
+      const newPhoto = await eventService.uploadPhoto(invitation.event, invitation.id, file);
+      setPhotos((prev) => [newPhoto, ...prev]);
+    } catch {
+      setUploadError('Could not upload photo. Please try again.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const removeDetails = async () => {
+    if (preview) return;
+    const ok = window.confirm(
+      'Remove your phone number, meal choice, allergies, notes and any photos you added? Your contact details and '
+      + 'messages on gifts and aso-ebi orders go too, so the host may not be able to reach you about an order. '
+      + 'The host keeps your name so you can still get in at the gate. You will not get messages about this event.',
+    );
+    if (!ok) return;
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      onChange?.(await invitationService.removeMyDetails(invitation.id));
+      if (photos.length) {
+        eventService.listPhotos(invitation.event, invitation.id).then(setPhotos).catch(() => setPhotos([]));
+      }
+    } catch {
+      setRemoveError('Could not remove your details. Please try again.');
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const copy = async (what: 'address' | 'hashtag', value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(what);
+      window.setTimeout(() => setCopied(''), 2000);
+    } catch {
+      // Clipboard can be blocked; the text is still on screen.
+    }
+  };
+
+  // ── Event facts ─────────────────────────────────────────────────────────
+  const look = invitation.event_theme && LOOKS.has(invitation.event_theme) ? invitation.event_theme : 'bidden';
+  const themeData = invitation.event_theme_data || {};
+  const eventDateTime = new Date(`${invitation.event_date}T${invitation.event_start_time || '00:00:00'}`);
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const startOfEvent = new Date(eventDateTime); startOfEvent.setHours(0, 0, 0, 0);
+  const daysTo = Math.round((startOfEvent.getTime() - startOfToday.getTime()) / msPerDay);
+  const dateLabel = eventDateTime.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const shortDate = eventDateTime.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const timeLabel = invitation.event_start_time
+    ? eventDateTime.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : themeText(themeData.time);
+  // The event's own venue wins; otherwise use the venue written into the theme.
+  const venue = invitation.event_venue_name || (invitation.event_venue_address ? '' : themeText(themeData.location));
+  const address = invitation.event_venue_address || '';
+  const place = [venue, address].filter(Boolean).join(', ');
+  const countdown = daysTo > 1 ? `${daysTo} days to go` : daysTo === 1 ? 'Tomorrow' : daysTo === 0 ? 'Today' : '';
+  const remembrance = invitation.event_occasion === 'remembrance';
+  const giftPage = invitation.gift_page;
+  const giftLinks = invitation.event_gift_links || [];
+  const hasGifts = Boolean(giftPage) || giftLinks.length > 0;
+  const schedule = invitation.event_schedule_items || [];
+  const palette = colourSwatches(themeText(themeData.colours));
+  const qrUrl = invitation.qr_code ? resolveMediaUrl(invitation.qr_code) : '';
+  const hostLabel = invitation.show_event_branding && invitation.brand_name ? invitation.brand_name : '';
+  const hostLogo = invitation.show_event_branding && invitation.brand_logo_url ? resolveMediaUrl(invitation.brand_logo_url) : '';
+  const firstName = (invitation.name || '').trim().split(/\s+/)[0] || 'friend';
+  const initials = (invitation.name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+  const hashtag = invitation.event_hashtag || '';
+  const mapsUrl = invitation.event_google_maps_url
+    || (place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : '');
+
+  // ── Hero: the theme's invitation, the card image, or a plain bidden card ──
+  let hero: ReactNode;
+  if (invitation.event_theme) {
+    hero = (
+      <div className="gp-hero-theme">
+        <ThemeRenderer
+          themeId={invitation.event_theme}
+          props={{
+            eventName: invitation.event_name,
+            inviteeName: invitation.name,
+            seatNumber: invitation.seat_number,
+            tag: invitation.tag,
+            eventDate: invitation.event_date,
+            themeHeroImage: resolveMediaUrl(invitation.event_theme_hero_image),
+            themeSecondaryImage: resolveMediaUrl(invitation.event_theme_secondary_image),
+            ...themeData,
+            // The template's own venue and time win; otherwise use what the event already says.
+            location: themeText(themeData.location) || place,
+            time: themeText(themeData.time) || timeLabel,
+          }}
+        />
+      </div>
+    );
+  } else if (invitation.event_has_template && invitation.e_invite_image) {
+    // The host's own uploaded design. The plain auto-made card repeats the pass, so it is not shown.
+    hero = (
+      <div className="gp-hero-img">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={resolveMediaUrl(invitation.e_invite_image)} alt={`Invitation to ${invitation.event_name}`} />
+      </div>
+    );
+  } else {
+    hero = (
+      <div className="gp-card" role="img" aria-label={`Invitation to ${invitation.event_name}`}>
+        <div className="gp-card-moon" />
+        <div className="gp-card-arch" />
+        <div className="gp-card-ct">
+          <p>You are invited</p>
+          <h1>{invitation.event_name}</h1>
+          <small>{shortDate}</small>
+        </div>
+      </div>
+    );
+  }
+
+  const showForm = !replied || editing;
+  const navItems: { key: SectionKey; icon: string; label: string }[] = [
+    { key: 'top', icon: 'mail', label: 'Invite' },
+    { key: 'reply', icon: 'event_available', label: 'Reply' },
+    ...(qrUrl ? [{ key: 'pass' as const, icon: 'qr_code_2', label: 'Pass' }] : []),
+    { key: 'day', icon: 'location_on', label: 'Venue' },
+    ...(hasGifts ? [{ key: 'gifts' as const, icon: remembrance ? 'volunteer_activism' : 'redeem', label: remembrance ? 'Support' : 'Gifts' }] : []),
+  ];
+
+  const markLetter = hostLogo
+    ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={hostLogo} alt="" />
+    : (hostLabel || invitation.event_name || 'b').trim()[0]?.toUpperCase();
+  const note = themeText(themeData.note);
+  const scripture = themeText(themeData.scripture);
+  const scriptureRef = themeText(themeData.scriptureRef);
+  const music = themeText(themeData.music);
+  const reception = themeText(themeData.reception);
+  // Remembrance writes its order of events as "what | when | where" lines.
+  const programme = themeText(themeData.programme)
+    .split('\n')
+    .map((line) => line.split('|').map((part) => part.trim()))
+    .filter((parts) => parts[0])
+    .map(([title, when = '', where = '']) => ({ title, when, where }));
+  const secondImage = invitation.event_theme_secondary_image ? resolveMediaUrl(invitation.event_theme_secondary_image) : '';
+
+  return (
+    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && fullQr ? ' is-locked' : ''}`} data-look={look}>
+      <div className="gp-col">
+        {/* Wide screens: a website bar. Phones use the bottom bar instead. */}
+        <nav className="gp-nav" aria-label="Invitation">
+          <a className="gp-nav-brand" href="#top" onClick={goTo('top')}>
+            <i>{markLetter}</i>
+            <span>{hostLabel || invitation.event_name}</span>
+          </a>
+          <div className="gp-nav-links">
+            {navItems.filter((item) => item.key !== 'top').map((item) => (
+              <a key={item.key} href={`#${item.key}`} className={active === item.key ? 'on' : ''} onClick={goTo(item.key)}>{item.label}</a>
+            ))}
+          </div>
+          {hashtag && <span className="gp-hash">{hashtag}</span>}
+          <a className="gp-nav-cta" href="#reply" onClick={goTo('reply')}>{replied ? 'Your reply' : 'Reply'}</a>
+        </nav>
+
+        <header className="gp-top">
+          <div className="gp-host">
+            <i>{markLetter}</i>
+            <span>
+              {hostLabel ? 'Hosted by' : 'You are invited'}
+              <b>{hostLabel || invitation.event_name}</b>
+            </span>
+          </div>
+          {hashtag && <span className="gp-hash">{hashtag}</span>}
+        </header>
+
+        <section className="gp-stage" ref={set('top')} data-sec="top">
+          <div className="gp-stage-in">
+            <div className="gp-hero">{hero}</div>
+            <div className="gp-intro">
+              <p className="gp-dear">Dear {firstName}</p>
+              <h1 className="gp-name">{invitation.event_name}</h1>
+              <p className="gp-when">
+                {dateLabel}{timeLabel ? ` · ${timeLabel}` : ''}{venue ? <><br />{venue}</> : null}
+              </p>
+              <div className="gp-intro-acts">
+                {countdown && <span className="gp-count"><Icon name="hourglass_top" />{countdown}</span>}
+                <a className="gp-intro-cta" href="#reply" onClick={goTo('reply')}>
+                  {replied ? 'See your reply' : 'Reply now'}<Icon name="arrow_downward" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="gp-main">
+        <div className="gp-left">
+        {/* ── Reply ── */}
+        <section className="gp-sec" ref={set('reply')} data-sec="reply">
+          <div className="gp-box">
+            {showForm && !replied ? (
+              <>
+                <p className="gp-k">Your reply</p>
+                <h2 className="gp-h">Will you come?</h2>
+                <p className="gp-p">
+                  {partySize > 1 ? `Your invitation admits ${partySize} people.` : 'Let the host know so they can plan for you.'}
+                </p>
+                <div className="gp-yn">
+                  <button type="button" className="yes" onClick={() => reply(true)} disabled={savingRsvp || preview}>
+                    {savingRsvp && rsvpForm.attending ? 'Saving…' : "Yes, I'll come"}
+                  </button>
+                  <button type="button" onClick={() => reply(false)} disabled={savingRsvp || preview}>
+                    {"Can't make it"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={`gp-done${attending ? '' : ' is-no'}`}>
+                  <i><Icon name={attending ? 'check' : 'close'} /></i>
+                  <div>
+                    <b>{attending ? "You're coming" : "You can't make it"}</b>
+                    <small>
+                      {attending
+                        ? `${invitation.rsvp_guest_count || 1} of ${partySize} ${partySize === 1 ? 'place' : 'places'}`
+                        : 'The host has your reply. Thank you for letting them know.'}
+                    </small>
+                  </div>
+                  <button type="button" className="gp-change" onClick={() => setEditing((v) => !v)} disabled={preview}>
+                    {editing ? 'Close' : 'Change'}
+                  </button>
+                </div>
+
+                {editing && (
+                  <div className="gp-yn">
+                    <button type="button" className={attending ? 'yes' : ''} onClick={() => reply(true)} disabled={savingRsvp || attending}>
+                      {"Yes, I'll come"}
+                    </button>
+                    <button type="button" className={!attending ? 'yes' : ''} onClick={() => reply(false)} disabled={savingRsvp || !attending}>
+                      {"Can't make it"}
+                    </button>
+                  </div>
+                )}
+
+                {attending && (
+                  <>
+                    {partySize > 1 && (
+                      <div className="gp-step">
+                        <div>
+                          <b>How many of you?</b>
+                          <small>Up to {partySize}</small>
+                        </div>
+                        <div className="gp-qty">
+                          <button type="button" aria-label="One fewer" onClick={() => changeCount(-1)} disabled={preview || rsvpForm.guest_count <= 1}><Icon name="remove" /></button>
+                          <span aria-live="polite">{rsvpForm.guest_count}</span>
+                          <button type="button" aria-label="One more" onClick={() => changeCount(1)} disabled={preview || rsvpForm.guest_count >= partySize}><Icon name="add" /></button>
+                        </div>
+                      </div>
+                    )}
+
+                    <button type="button" className="gp-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+                      Food, allergies and a note for the host
+                      <Icon name="expand_more" />
+                    </button>
+                    {moreOpen && (
+                      <div className="gp-form">
+                        <label>
+                          Meal choice
+                          <input type="text" value={rsvpForm.meal_preference} placeholder="e.g. Chicken, vegetarian" disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({ ...f, meal_preference: e.target.value }))} />
+                        </label>
+                        <label>
+                          Allergies
+                          <input type="text" value={rsvpForm.allergies} placeholder="Anything the kitchen should know" maxLength={500} disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({
+                              ...f,
+                              allergies: e.target.value,
+                              allergies_consent: e.target.value.trim() ? f.allergies_consent : false,
+                            }))} />
+                        </label>
+                        {rsvpForm.allergies.trim() && (
+                          <label className="gp-check">
+                            <input type="checkbox" checked={rsvpForm.allergies_consent} disabled={preview}
+                              onChange={(e) => setRsvpForm((f) => ({ ...f, allergies_consent: e.target.checked }))} />
+                            <span>
+                              I agree to share my allergies with the host and their team so they can plan my food. This is
+                              health information, and I can clear it here at any time.
+                            </span>
+                          </label>
+                        )}
+                        <label>
+                          Note for the host
+                          <textarea value={rsvpForm.note} placeholder="Optional" disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({ ...f, note: e.target.value }))} />
+                        </label>
+                        <label className="gp-check">
+                          <input type="checkbox" checked={rsvpForm.needs_parking} disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({ ...f, needs_parking: e.target.checked }))} />
+                          I need parking information
+                        </label>
+                        <label className="gp-check">
+                          <input type="checkbox" checked={rsvpForm.needs_hotel_info} disabled={preview}
+                            onChange={(e) => setRsvpForm((f) => ({ ...f, needs_hotel_info: e.target.checked }))} />
+                          I need hotel information
+                        </label>
+                      </div>
+                    )}
+                    {(moreOpen || rsvpForm.guest_count !== (invitation.rsvp_guest_count || 1)) && (
+                      <div className="gp-form">
+                        <button type="button" className="gp-save" onClick={() => saveRsvp()} disabled={savingRsvp || preview}>
+                          {savingRsvp ? 'Saving…' : 'Save'}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {rsvpSaved && !rsvpError && <p className="gp-p" role="status">Saved. The host can see your reply.</p>}
+            {rsvpError && <p className="gp-err" role="alert">{rsvpError}</p>}
+          </div>
+        </section>
+
+        {/* ── Entry pass ── */}
+        {qrUrl && (
+          <section className="gp-sec" ref={set('pass')} data-sec="pass">
+            <div className={`gp-pass${invitation.checked_in ? ' is-in' : ''}`}>
+              <span className="gp-orn gp-orn-stripe" />
+              <span className="gp-orn gp-orn-dots" />
+              <div className="gp-pass-hd">
+                <div>
+                  <p className="gp-k">Entry pass</p>
+                  <h2>{invitation.name}</h2>
+                </div>
+                <div className="gp-pass-admit">
+                  Admits
+                  <b>{partySize}</b>
+                </div>
+              </div>
+              <div className="gp-pass-cut" />
+              <div className="gp-pass-qr">
+                <div className="gp-qr">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={qrUrl} alt="Your entry QR code" />
+                </div>
+                <div className="gp-pass-meta">
+                  {invitation.table_number && <div>Table<b>{invitation.table_number}</b></div>}
+                  {invitation.seat_number && <div>Seat<b>{invitation.seat_number}</b></div>}
+                  {invitation.group_label && <div>Group<b>{invitation.group_label}</b></div>}
+                  {invitation.tag && <div>Guest<b>{invitation.tag}</b></div>}
+                  {!invitation.table_number && !invitation.seat_number && !invitation.group_label && !invitation.tag && (
+                    <div>Date<b>{shortDate}</b></div>
+                  )}
+                </div>
+                <span className="gp-orn gp-orn-mono">{initials}</span>
+                <span className="gp-orn gp-orn-star"><Icon name="star" /></span>
+              </div>
+              {invitation.checked_in ? (
+                <span className="gp-pass-in">
+                  <Icon name="check_circle" />
+                  Checked in{invitation.checked_in_at ? ` at ${new Date(invitation.checked_in_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}
+                  {invitation.arrived_count ? ` · ${invitation.arrived_count} arrived` : ''}
+                </span>
+              ) : (
+                <p className="gp-pass-ft">
+                  <Icon name="info" />
+                  Show this at the gate. Take a screenshot or keep this page open in case the signal is weak.
+                </p>
+              )}
+            </div>
+            {!invitation.checked_in && (
+              <div className="gp-pass-save">
+                <a href={qrUrl} target="_blank" rel="noreferrer" download><Icon name="download" />Save QR</a>
+                <button type="button" onClick={() => { if (preview && rootRef.current) rootRef.current.scrollTop = 0; setFullQr(true); }}><Icon name="fullscreen" />Full screen</button>
+              </div>
+            )}
+            {!invitation.checked_in && (wallets.apple || wallets.google) && (
+              <div className={`gp-pass-save gp-pass-wallet${wallets.apple && wallets.google ? '' : ' is-one'}`}>
+                {wallets.apple && (
+                  <a href={invitationService.appleWalletUrl(invitation.id)}><Icon name="wallet" />Add to Apple Wallet</a>
+                )}
+                {wallets.google && (
+                  <button type="button" onClick={addToGoogleWallet} disabled={walletBusy}>
+                    <Icon name="wallet" />{walletBusy ? 'Opening…' : 'Add to Google Wallet'}
+                  </button>
+                )}
+              </div>
+            )}
+            {walletError && <p className="gp-err" role="alert">{walletError}</p>}
+          </section>
+        )}
+
+        </div>
+        <div className="gp-right">
+        {/* ── A note from the host (Joy's "our story") ── */}
+        {(note || scripture || secondImage) && (
+          <section className="gp-sec">
+            <div className="gp-box gp-note">
+              <p className="gp-k">{remembrance ? 'From the family' : 'A note from the host'}</p>
+              {note && <p className="gp-note-text">{note}</p>}
+              {scripture && (
+                <blockquote className="gp-quote">
+                  “{scripture}”
+                  {scriptureRef && <cite>{scriptureRef}</cite>}
+                </blockquote>
+              )}
+              {secondImage && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={secondImage} alt="" className="gp-note-img" />
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ── The day ── */}
+        <section className="gp-sec" ref={set('day')} data-sec="day">
+          <div className="gp-box">
+            <p className="gp-k">The day</p>
+            <h2 className="gp-h">{remembrance ? 'Where and when' : 'Where to be'}</h2>
+            <div className="gp-row">
+              <Icon name="calendar_month" />
+              <div>
+                <b>{dateLabel}</b>
+                {timeLabel && <span>{invitation.event_start_time ? `Starts ${timeLabel}` : timeLabel}</span>}
+              </div>
+            </div>
+            {place && (
+              <div className="gp-row">
+                <Icon name="location_on" />
+                <div>
+                  <b>{venue || address}</b>
+                  {venue && address && <span>{address}</span>}
+                  <div className="gp-map">
+                    {mapsUrl && <a className="dark" href={mapsUrl} target="_blank" rel="noreferrer"><Icon name="map" />Directions</a>}
+                    <button type="button" onClick={() => copy('address', place)}>
+                      <Icon name={copied === 'address' ? 'check' : 'content_copy'} />{copied === 'address' ? 'Copied' : 'Copy address'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {invitation.event_parking_info && (
+              <div className="gp-row"><Icon name="local_parking" /><div><b>Parking</b><span>{invitation.event_parking_info}</span></div></div>
+            )}
+            {invitation.event_hotel_info && (
+              <div className="gp-row"><Icon name="hotel" /><div><b>Where to stay</b><span>{invitation.event_hotel_info}</span></div></div>
+            )}
+            {invitation.event_travel_note && (
+              <div className="gp-row"><Icon name="directions_car" /><div><b>Getting there</b><span>{invitation.event_travel_note}</span></div></div>
+            )}
+            {reception && (
+              <div className="gp-row"><Icon name="restaurant" /><div><b>Reception</b><span>{reception}</span></div></div>
+            )}
+            {music && (
+              <div className="gp-row"><Icon name="music_note" /><div><b>Music</b><span>{music}</span></div></div>
+            )}
+            {(palette.length > 0 || themeText(themeData.dressCode)) && (
+              <div className="gp-row">
+                <Icon name="checkroom" />
+                <div>
+                  <b>{palette.length > 0 ? `Colours of the day${themeText(themeData.colours) ? `: ${themeText(themeData.colours)}` : ''}` : 'What to wear'}</b>
+                  {themeText(themeData.dressCode) && <span>{themeText(themeData.dressCode)}</span>}
+                  {palette.length > 0 && (
+                    <div className="gp-sw">{palette.map((hex) => <i key={hex} style={{ background: hex }} />)}</div>
+                  )}
+                </div>
+              </div>
+            )}
+            {schedule.length === 0 && programme.length > 0 && (
+              <>
+                <div className="gp-row" style={{ paddingBottom: 0 }}>
+                  <Icon name="schedule" />
+                  <div><b>Order of events</b></div>
+                </div>
+                <ol className="gp-tl is-loose">
+                  {programme.map((item, index) => (
+                    <li key={`${item.title}-${index}`}>
+                      <time>{item.when}</time>
+                      <div>
+                        <b>{item.title}</b>
+                        {item.where && <span>{item.where}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            {schedule.length > 0 && (
+              <>
+                <div className="gp-row" style={{ paddingBottom: 0 }}>
+                  <Icon name="schedule" />
+                  <div><b>Order of the day</b></div>
+                </div>
+                <ol className="gp-tl">
+                  {schedule.map((item) => (
+                    <li key={`${item.time}-${item.title}`}>
+                      <time>{item.time.slice(0, 5)}</time>
+                      <div>
+                        <b>{item.title}</b>
+                        {item.description && <span>{item.description}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* ── Gifts ── */}
+        {hasGifts && (
+          <section className="gp-sec" ref={set('gifts')} data-sec="gifts">
+            <div className="gp-box">
+              <p className="gp-k">{remembrance ? 'Support the family' : 'Gifts'}</p>
+              <h2 className="gp-h">
+                {giftPage && giftLinks.length === 0 ? giftPage.title : remembrance ? 'Ways to support the family' : 'If you would like to give'}
+              </h2>
+              {giftPage && (
+                <a className="gp-gift" href={`/g/${giftPage.id}?invitation=${invitation.id}`}>
+                  <Icon name={remembrance ? 'volunteer_activism' : 'redeem'} />
+                  <div>
+                    <b>{remembrance ? 'Support the family' : 'Send a gift'}</b>
+                    <small>{remembrance ? 'A contribution, with a message for the family' : 'Cash or towards the wishlist, with a message'}</small>
+                  </div>
+                  <span className="go"><Icon name="arrow_forward" /></span>
+                </a>
+              )}
+              {giftLinks.map((link) => (
+                <a key={link.id ?? `${link.title}-${link.url}`} className="gp-gift" href={link.url} target="_blank" rel="noreferrer">
+                  <Icon name="link" />
+                  <div>
+                    <b>{link.title}</b>
+                    {link.description && <small>{link.description}</small>}
+                  </div>
+                  <span className="go"><Icon name="open_in_new" /></span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── Photos (after check-in, when the host turned the gallery on) ── */}
+        {galleryOn && (
+          <section className="gp-sec">
+            <div className="gp-box">
+              <p className="gp-k">Photos</p>
+              <h2 className="gp-h">
+                {photos.length > 0 ? `${photos.length} photo${photos.length === 1 ? '' : 's'} so far` : 'Share the day'}
+              </h2>
+              <div className="gp-photos">
+                {photosLoading ? <div className="gp-spin" /> : <PhotoGallery photos={photos} showUploaderName />}
+              </div>
+              <label className="gp-up" style={{ cursor: uploadingPhoto || preview ? 'default' : 'pointer', opacity: uploadingPhoto ? 0.6 : 1 }}>
+                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                  onChange={handlePhotoUpload} disabled={uploadingPhoto || preview} />
+                <Icon name="add_a_photo" />
+                {uploadingPhoto ? 'Uploading…' : 'Add a photo'}
+              </label>
+              {uploadError && <p className="gp-err" role="alert">{uploadError}</p>}
+            </div>
+          </section>
+        )}
+
+        </div>
+        </div>
+
+        <div className="gp-after">
+        {/* ── Hashtag ── */}
+        {hashtag && (
+          <section className="gp-sec">
+            <div className="gp-box" style={{ textAlign: 'center' }}>
+              <p className="gp-k">Share your photos with</p>
+              <p className="gp-tag">{hashtag}</p>
+              <button type="button" className="gp-ghost" onClick={() => copy('hashtag', hashtag)}>
+                <Icon name={copied === 'hashtag' ? 'check' : 'content_copy'} />{copied === 'hashtag' ? 'Copied' : 'Copy hashtag'}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ── Your details (NDPA) ── */}
+        <section className="gp-sec">
+          <div className="gp-box">
+            <p className="gp-k">Your details</p>
+            <p className="gp-p">
+              {invitation.details_removed_at
+                ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
+                  + 'as a note or a photo, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
+                : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
+                  + 'allergies and notes are shared only with the host and their team for this event.'}
+            </p>
+            <button type="button" className="gp-ghost" onClick={removeDetails} disabled={removing || preview}>
+              <Icon name="person_remove" />
+              {removing ? 'Removing…' : invitation.details_removed_at ? 'Remove again' : 'Remove my details'}
+            </button>
+            <p className="gp-small">See our <Link href="/privacy">Privacy Policy</Link>.</p>
+            {removeError && <p className="gp-err" role="alert">{removeError}</p>}
+          </div>
+        </section>
+        </div>
+
+        <footer className="gp-foot">
+          <b>bidden</b>
+          <Link href={signupHref('guest_page', invitation.event)}>
+            Planning an event? Create your own
+          </Link>
+          {!preview && <LegalFooterLinks className="mt-3 text-[11px] font-medium" />}
+        </footer>
+      </div>
+
+      <nav className="gp-dock" aria-label="Sections">
+        {navItems.map((item) => (
+          <a key={item.key} href={`#${item.key}`} className={active === item.key ? 'on' : ''} onClick={goTo(item.key)}>
+            <Icon name={item.icon} />{item.label}
+          </a>
+        ))}
+      </nav>
+
+      {fullQr && qrUrl && (
+        <div className="gp-full" role="dialog" aria-modal="true" aria-label="Entry QR code">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={qrUrl} alt="Your entry QR code" />
+          <b>{invitation.name}</b>
+          <small>Admits {partySize}{invitation.table_number ? ` · Table ${invitation.table_number}` : ''}</small>
+          <button type="button" onClick={() => setFullQr(false)} autoFocus>Done</button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
 import { GUIDE_CARDS } from '@/app/support/content';
-import { createPageMetadata } from '@/lib/seo';
+import { absoluteUrl, createPageMetadata } from '@/lib/seo';
 
 export const metadata = createPageMetadata({
   title: 'Template Design Guide',
@@ -54,7 +54,7 @@ export default function TemplateDesignGuidePage() {
               <small>Seat</small>Table 12
             </span>
             <span className="fx-zone fx-zone-qr">
-              <QRCodeSVG value="https://youare-invited.com/template-design-guide" size={54} bgColor="transparent" fgColor="#2b1c24" level="L" />
+              <QRCodeSVG value={absoluteUrl('/template-design-guide')} size={54} bgColor="transparent" fgColor="#2b1c24" level="L" />
             </span>
           </figure>
         }

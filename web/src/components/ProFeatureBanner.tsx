@@ -1,3 +1,5 @@
+import { supportEmail } from '@/lib/site';
+
 interface ProFeatureBannerProps {
   featureName: string;
   /** Opens the event upgrade dialog. Without it, the banner points to support. */
@@ -31,7 +33,7 @@ export default function ProFeatureBanner({ featureName, onUpgrade }: ProFeatureB
           ) : (
             <>
               This feature is not enabled for this event.{' '}
-              <a href="mailto:support@youare-invited.com" className="text-brand underline hover:no-underline">
+              <a href={`mailto:${supportEmail}`} className="text-brand underline hover:no-underline">
                 Contact us
               </a>{' '}
               to activate it.

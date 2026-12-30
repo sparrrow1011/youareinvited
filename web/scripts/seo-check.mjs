@@ -9,7 +9,7 @@ const read = (path) => {
 };
 
 const checks = [
-  ['src/lib/seo.ts', 'NEXT_PUBLIC_SITE_URL'],
+  ['src/lib/site.ts', 'NEXT_PUBLIC_SITE_URL'],
   ['src/app/layout.tsx', 'metadataBase: siteUrl'],
   ['src/app/layout.tsx', 'application/ld+json'],
   ['src/app/sitemap.ts', 'MetadataRoute.Sitemap'],

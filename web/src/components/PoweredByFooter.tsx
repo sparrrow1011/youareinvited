@@ -1,4 +1,5 @@
 import LegalFooterLinks from '@/components/LegalFooterLinks';
+import { siteUrl } from '@/lib/site';
 
 type PoweredByFooterProps = {
   hostLabel?: string;
@@ -16,7 +17,7 @@ export default function PoweredByFooter({ hostLabel, className = '' }: PoweredBy
       <p className="text-xs text-on-surface-variant">
         Powered by{' '}
         <a
-          href="https://www.youare-invited.com/"
+          href={siteUrl.toString()}
           target="_blank"
           rel="noreferrer"
           className="font-semibold text-brand hover:underline"

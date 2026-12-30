@@ -1,0 +1,33 @@
+/* bidden guest photo page (opened from the venue QR). Builds on solo.css. */
+
+.ba-app .ba-gph-btn { gap: 10px; }
+.ba-app .ba-gph-btn .material-symbols-outlined { font-size: 20px; }
+.ba-app .ba-gph-scan { position: relative; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: #000; }
+.ba-app .ba-gph-scan video { width: 100%; height: 100%; object-fit: cover; }
+.ba-app .ba-gph-scan-x { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgb(0 0 0 / 0.6); color: #fff; cursor: pointer; }
+.ba-app .ba-gph-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-gph-or::before, .ba-app .ba-gph-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.ba-app .ba-gph-paste { display: flex; gap: 8px; }
+.ba-app .ba-gph-paste .ba-in { flex: 1; min-width: 0; }
+.ba-app .ba-gph-paste .ba-ghost { height: 46px; }
+.ba-app .ba-gph-paste .ba-ghost:disabled { opacity: 0.4; cursor: default; }
+
+.ba-app .ba-gph-main { width: 100%; max-width: 760px; margin: 0 auto; padding-top: 36px; }
+.ba-app .ba-gph-hd { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.ba-app .ba-gph-tabs { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--card-line); }
+.ba-app .ba-gph-tab { height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: none; cursor: pointer; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-gph-tab[aria-selected='true'] { background: var(--ink); color: var(--cream); }
+.ba-app .ba-gph-card { padding: 24px; }
+.ba-app .ba-gph-drop { width: 100%; min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 20px; background: var(--ground); box-shadow: inset 0 0 0 1.5px rgb(74 47 58 / 0.14); cursor: pointer; transition: box-shadow 0.2s, background-color 0.2s; }
+.ba-app .ba-gph-drop:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ba-app .ba-gph-drop:disabled { cursor: default; }
+.ba-app .ba-gph-drop .ba-solo-icon { margin-bottom: 8px; }
+.ba-app .ba-gph-drop-h { font: 400 1.5rem/1.15 var(--serif); color: var(--ink); }
+.ba-app .ba-gph-drop-sub { font-size: 0.8125rem; color: var(--plum); }
+.ba-app .ba-gph-view { border: 0; background: none; padding: 0; cursor: pointer; }
+
+@media (max-width: 520px) {
+  .ba-app .ba-gph-card { padding: 16px; }
+  .ba-app .ba-gph-tabs { width: 100%; }
+  .ba-app .ba-gph-tab { flex: 1; }
+}

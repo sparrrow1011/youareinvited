@@ -69,6 +69,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-}
       USE_S3_STORAGE: ${USE_S3_STORAGE:-False}
+      GUEST_DATA_RETENTION_MONTHS: ${GUEST_DATA_RETENTION_MONTHS:-0}
       SUPER_ADMIN_ORIGIN: ${SUPER_ADMIN_ORIGIN:-}
       SUPER_ADMIN_SECRET: ${SUPER_ADMIN_SECRET:-}
     # Bind to localhost only — nginx handles public traffic
@@ -118,7 +119,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: sh -c "while true; do python manage.py send_due_reminders; sleep 300; done"
+    # Every 5 minutes: due reminders, then clear expired sign-in tokens (one quick delete).
+    command: sh -c "while true; do python manage.py send_due_reminders; python manage.py flushexpiredtokens; sleep 300; done"
     restart: unless-stopped
 
   # Frontend runs on Vercel — not deployed to this Droplet.

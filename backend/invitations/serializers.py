@@ -65,6 +65,7 @@ class InvitationSerializer(serializers.ModelSerializer):
     brand_name = serializers.SerializerMethodField()
     brand_logo_url = serializers.SerializerMethodField()
     show_event_branding = serializers.SerializerMethodField()
+    wallet = serializers.SerializerMethodField()
 
     class Meta:
         model = Invitation
@@ -111,6 +112,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'arrived_count',
             'meal_preference',
             'allergies',
+            'allergies_consent_at',
             'needs_parking',
             'needs_hotel_info',
             'rsvp_note',
@@ -124,6 +126,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'brand_logo_url',
             'show_event_branding',
             'details_removed_at',
+            'wallet',
         ]
         read_only_fields = [
             'id', 'event', 'qr_code', 'e_invite_image', 'details_removed_at',
@@ -131,6 +134,8 @@ class InvitationSerializer(serializers.ModelSerializer):
             'checked_in_at', 'created_at', 'updated_at',
             'whatsapp_sent_at', 'rsvp_responded_at',
             'checked_in', 'arrived_count',
+            # Health data: only the guest can give it, with their consent (see RSVPSerializer).
+            'allergies', 'allergies_consent_at',
         ]
         extra_kwargs = {'party_size': {'min_value': 1, 'max_value': MAX_PARTY_SIZE}}
 
@@ -216,6 +221,12 @@ class InvitationSerializer(serializers.ModelSerializer):
         profile = getattr(obj.event.owner, 'profile', None) if obj.event_id else None
         return _public_brand_payload(profile)['show_event_branding']
 
+    def get_wallet(self, obj):
+        """Which wallet buttons the guest page can show."""
+        from . import wallet
+
+        return wallet.availability()
+
 
 class InvitationCreateSerializer(serializers.ModelSerializer):
     class Meta:
@@ -249,13 +260,23 @@ class CheckInSerializer(serializers.Serializer):
 
 
 class RSVPSerializer(serializers.Serializer):
+    """Details left out (a quick yes or no from the celebration page) keep what the
+    guest saved before; sending them blank clears them."""
     attending = serializers.BooleanField()
     guest_count = serializers.IntegerField(min_value=1, max_value=MAX_PARTY_SIZE, required=False, default=1)
-    meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False, default='')
-    allergies = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
-    needs_parking = serializers.BooleanField(required=False, default=False)
-    needs_hotel_info = serializers.BooleanField(required=False, default=False)
-    note = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
+    meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False)
+    allergies = serializers.CharField(max_length=500, allow_blank=True, required=False)
+    allergies_consent = serializers.BooleanField(required=False, default=False)
+    needs_parking = serializers.BooleanField(required=False)
+    needs_hotel_info = serializers.BooleanField(required=False)
+    note = serializers.CharField(max_length=500, allow_blank=True, required=False)
+
+    def validate(self, attrs):
+        if attrs.get('allergies') and not attrs['allergies_consent']:
+            raise serializers.ValidationError({
+                'allergies_consent': 'Tick the box to share your allergies with the host, or clear them.',
+            })
+        return attrs
 
 
 from .models import Event

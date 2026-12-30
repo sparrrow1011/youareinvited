@@ -5,7 +5,7 @@ const PUBLIC_PATHS = new Set([
   '/', '/login', '/logout', '/signup', '/verify-email', '/privacy', '/terms', '/cookies', '/features', '/how-it-works', '/guest-experience', '/faq', '/csv-import-guide', '/template-design-guide', '/templates', '/support', '/support/status', '/experience', '/occasions',
 ]);
 
-const HOME_PAGE_FILE = '/loopwell.html';
+const HOME_PAGE_ROUTE = '/home-page';
 
 // /join/ shows what a team invite is for before sign-in; accepting needs an account.
 // /invitation/ is the old guest link; it redirects to /invite/.
@@ -18,9 +18,9 @@ const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
   /^\/api\/celebration-guests\/[^/]+\/(?:remove-my-details\/)?$/,
   /^\/api\/aso-ebi-shop\/[^/]+\/(?:orders\/)?$/,
-  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/aso-ebi-orders\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
   /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
-  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|pay\/|verify\/)?$/,
+  /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|pay\/|verify\/)?$/,
 ];
 
 const isPublicAsset = (pathname: string): boolean => {
@@ -41,7 +41,12 @@ const addSecurityHeaders = (res: NextResponse): NextResponse => {
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const jwt = req.cookies.get('access_token')?.value;
-  const hasExpiredJwt = !!jwt && isExpiredJwt(jwt);
+  const refreshJwt = req.cookies.get('refresh_token')?.value;
+  // The 1-hour access token may have run out while the 14-day refresh token is
+  // still good: the page loads and api.ts renews the access token quietly.
+  const canRenew = !!refreshJwt && !isExpiredJwt(refreshJwt);
+  const signedIn = (!!jwt && !isExpiredJwt(jwt)) || canRenew;
+  const hasExpiredJwt = !signedIn && (!!jwt || !!refreshJwt);
 
   const buildExpiredSessionRedirect = (): NextResponse => {
     const loginUrl = new URL('/login', req.url);
@@ -49,16 +54,17 @@ export function middleware(req: NextRequest) {
     loginUrl.searchParams.set('next', `${pathname}${search}`);
     const res = NextResponse.redirect(loginUrl);
     res.cookies.delete('access_token');
+    res.cookies.delete('refresh_token');
     return addSecurityHeaders(res);
   };
 
   // Homepage: signed-in users go to their dashboard; everyone else gets the
-  // bidden landing page (static file in public/, see public/loopwell.html).
+  // bidden landing page (public/loopwell.html, served by app/home-page).
   if (pathname === '/') {
-    if (jwt && !hasExpiredJwt) {
+    if (signedIn) {
       return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
     }
-    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_FILE}${search}`, req.url));
+    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_ROUTE}${search}`, req.url));
     res.headers.set('Vary', 'Cookie');
     return addSecurityHeaders(res);
   }
@@ -92,7 +98,7 @@ export function middleware(req: NextRequest) {
       return buildExpiredSessionRedirect();
     }
 
-    if (!jwt) {
+    if (!signedIn) {
       const loginUrl = new URL('/login', req.url);
       loginUrl.searchParams.set('next', `${pathname}${search}`);
       return NextResponse.redirect(loginUrl);

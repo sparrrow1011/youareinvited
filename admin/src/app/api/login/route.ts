@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { backendUrl, setSessionCookies } from '@/lib/session';
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
@@ -8,16 +9,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
   }
 
-  const backendUrl =
-    process.env.BACKEND_URL ||
-    process.env.NEXT_PUBLIC_BACKEND_URL ||
-    (process.env.NODE_ENV === 'development'
-      ? 'http://127.0.0.1:8000'
-      : 'https://backend.v0.youare-invited.com');
-
-  let data: { access?: string; is_staff?: boolean; detail?: string };
+  let data: { access?: string; refresh?: string; is_staff?: boolean; detail?: string };
   try {
-    const djangoRes = await fetch(`${backendUrl}/api/auth/login/`, {
+    const djangoRes = await fetch(`${backendUrl()}/api/auth/login/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -41,12 +35,6 @@ export async function POST(req: NextRequest) {
   }
 
   const res = NextResponse.json({ ok: true });
-  res.cookies.set('admin_access_token', data.access!, {
-    httpOnly: false, // Axios reads it client-side for Authorization header
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 3600, // 1 hour — matches Django JWT ACCESS_TOKEN_LIFETIME
-    path: '/',
-  });
+  setSessionCookies(res, { access: data.access!, refresh: data.refresh });
   return res;
 }

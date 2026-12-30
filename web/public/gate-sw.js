@@ -20,9 +20,6 @@ self.addEventListener('activate', (event) => {
 const isStaticAsset = (url) =>
   url.origin === self.location.origin && url.pathname.startsWith('/_next/static/');
 
-const isFont = (url) =>
-  url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-
 // Pages: network first (so ushers get updates), the saved copy when offline.
 async function page(request) {
   const cache = await caches.open(CACHE);
@@ -70,7 +67,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(page(request));
     return;
   }
-  if (isStaticAsset(url) || isFont(url)) {
+  if (isStaticAsset(url)) {
     event.respondWith(asset(request));
   }
 });

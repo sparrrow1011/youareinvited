@@ -88,6 +88,8 @@ class UserProfile(models.Model):
     )
     planner_until = models.DateTimeField(null=True, blank=True)
     planner_reminded_at = models.DateTimeField(null=True, blank=True)
+    # Bumped by "sign out everywhere" and password changes; tokens carry it as `sv`.
+    session_version = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -307,6 +309,8 @@ class Invitation(models.Model):
     arrived_count = models.PositiveSmallIntegerField(default=0)
     meal_preference = models.CharField(max_length=120, blank=True, default='')
     allergies = models.CharField(max_length=500, blank=True, default='')
+    # Allergies are health data, so the guest agrees to share them (NDPA).
+    allergies_consent_at = models.DateTimeField(null=True, blank=True)
     needs_parking = models.BooleanField(default=False)
     needs_hotel_info = models.BooleanField(default=False)
     rsvp_note = models.CharField(max_length=500, blank=True, default='')
@@ -387,21 +391,32 @@ class Invitation(models.Model):
         self,
         attending: bool,
         guest_count: int = 1,
-        meal_preference: str = '',
-        allergies: str = '',
-        needs_parking: bool = False,
-        needs_hotel_info: bool = False,
-        note: str = '',
+        meal_preference: str | None = None,
+        allergies: str | None = None,
+        needs_parking: bool | None = None,
+        needs_hotel_info: bool | None = None,
+        note: str | None = None,
     ):
+        """Save a reply. A detail left as None keeps what is saved.
+        The caller checks the guest agreed to share any allergies."""
+        details = {
+            'meal_preference': meal_preference,
+            'allergies': allergies,
+            'needs_parking': needs_parking,
+            'needs_hotel_info': needs_hotel_info,
+            'rsvp_note': note,
+        }
+        details = {field: value for field, value in details.items() if value is not None}
+        if allergies is not None:
+            same = allergies == self.allergies
+            details['allergies_consent_at'] = (
+                ((self.allergies_consent_at if same else None) or timezone.now()) if allergies else None
+            )
         type(self).objects.filter(pk=self.pk).update(
             rsvp_attending=attending,
             rsvp_responded_at=timezone.now(),
             rsvp_guest_count=guest_count,
-            meal_preference=meal_preference,
-            allergies=allergies,
-            needs_parking=needs_parking,
-            needs_hotel_info=needs_hotel_info,
-            rsvp_note=note,
+            **details,
         )
         self.refresh_from_db(fields=[
             'rsvp_attending',
@@ -409,6 +424,7 @@ class Invitation(models.Model):
             'rsvp_guest_count',
             'meal_preference',
             'allergies',
+            'allergies_consent_at',
             'needs_parking',
             'needs_hotel_info',
             'rsvp_note',
@@ -1084,6 +1100,10 @@ class AsoEbiOrder(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     aso_ebi = models.ForeignKey(AsoEbi, on_delete=models.PROTECT, related_name='orders')
+    # Who ordered, when they came from their own celebration page.
+    celebration_guest = models.ForeignKey(
+        CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='aso_ebi_orders',
+    )
     buyer_name = models.CharField(max_length=120)
     buyer_phone = models.CharField(max_length=20, blank=True, default='')
     buyer_email = models.EmailField(blank=True, default='')
@@ -1402,3 +1422,49 @@ class Refund(models.Model):
 
     def __str__(self):
         return f"Refund ₦{self.amount_kobo / 100:,.0f} on {self.payment.reference} ({self.status})"
+
+
+# ── Wallet passes (workplan A2) ───────────────────────────────
+
+
+class WalletPass(models.Model):
+    """A guest's entry pass that was added to Apple Wallet or requested for
+    Google Wallet. `fingerprint` is what the pass last showed; when an edit
+    changes it, the pass is pushed again (see invitations/wallet.py)."""
+
+    invitation = models.OneToOneField(Invitation, on_delete=models.CASCADE, related_name='wallet_pass')
+    fingerprint = models.CharField(max_length=64, blank=True, default='')
+    google_requested = models.BooleanField(default=False)
+    # A change not yet delivered to Apple devices / Google. Kept until the push
+    # or PATCH succeeds, so a failed delivery is retried.
+    apple_pending = models.BooleanField(default=False)
+    google_pending = models.BooleanField(default=False)
+    # When the pass content last changed; Apple devices ask "what changed since".
+    changed_at = models.DateTimeField(default=timezone.now, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Wallet pass for {self.invitation_id}"
+
+
+class AppleWalletDevice(models.Model):
+    """A phone or watch that holds at least one bidden pass in Apple Wallet."""
+
+    device_library_id = models.CharField(max_length=128, unique=True)
+    push_token = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.device_library_id
+
+
+class AppleWalletRegistration(models.Model):
+    device = models.ForeignKey(AppleWalletDevice, on_delete=models.CASCADE, related_name='registrations')
+    wallet_pass = models.ForeignKey(WalletPass, on_delete=models.CASCADE, related_name='apple_registrations')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['device', 'wallet_pass'], name='unique_apple_wallet_registration'),
+        ]

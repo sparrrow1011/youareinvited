@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
+import { supportEmail } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -86,7 +87,7 @@ const PRIVACY_SECTIONS = [
       'Guests can remove their details from their invitation page, or contact the event organizer, who controls the guest list they upload.',
     ],
     bullets: [
-      'Manage optional cookie preferences from the Cookie Settings page.',
+      'See what bidden stores in your browser on the Cookies page.',
       'Request support, data export, or account deletion from the Settings or Support areas.',
       'Use updated sharing or security settings to limit how invitation links are distributed.',
     ],
@@ -94,7 +95,7 @@ const PRIVACY_SECTIONS = [
   {
     title: 'Contact',
     paragraphs: [
-      'If you have privacy questions, contact bidden at support@youare-invited.com. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.',
+      `If you have privacy questions, contact bidden at ${supportEmail}. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.`,
     ],
   },
 ] as const;

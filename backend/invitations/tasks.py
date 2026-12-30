@@ -186,6 +186,25 @@ def build_card_pdf(*, event_id: str, print_id: str) -> dict:
 
 
 @task()
+def delete_files(*, files: list) -> dict:
+    """Remove [storage, name] files whose rows are gone (see stored_files.py)."""
+    from django.core.files.storage import storages
+
+    from .stored_files import still_used
+
+    deleted = 0
+    for storage, name in files:
+        if still_used(name):
+            continue
+        try:
+            storages[storage].delete(name)
+            deleted += 1
+        except Exception:
+            logger.exception('Could not delete a file from %s storage.', storage)
+    return {'deleted': deleted}
+
+
+@task()
 def refresh_event_cards(*, event_id: str) -> dict:
     """
     Redraw the cards an event already has, e.g. without the watermark after
@@ -314,3 +333,26 @@ def send_reminder(*, reminder_id: int) -> dict:
     from .reminders import run_reminder
 
     return run_reminder(reminder_id)
+
+
+WALLET_RETRY_MINUTES = [1, 5, 15, 60, 180]
+
+
+@task()
+def refresh_wallet_passes(event_id=None, invitation_ids=None, attempt=0):
+    """Push changed wallet passes to Apple and Google (see invitations/wallet.py).
+    If a delivery failed, try again later with growing gaps."""
+    from . import wallet
+
+    changed = wallet.refresh(event_id=event_id, invitation_ids=invitation_ids)
+    if changed:
+        logger.info('Wallet passes refreshed: %s changed.', changed)
+    if (
+        attempt < len(WALLET_RETRY_MINUTES)
+        and uses_job_queue()
+        and wallet.still_pending(event_id=event_id, invitation_ids=invitation_ids)
+    ):
+        refresh_wallet_passes.using(
+            run_after=timezone.now() + timedelta(minutes=WALLET_RETRY_MINUTES[attempt]),
+        ).enqueue(event_id=event_id, invitation_ids=invitation_ids, attempt=attempt + 1)
+    return changed

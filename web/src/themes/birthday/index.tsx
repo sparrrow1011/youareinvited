@@ -345,7 +345,7 @@ export default function BirthdayTheme({
         </div>
       </section>
 
-      <section style={styles.content}>
+      <section data-theme-details="" style={styles.content}>
         <div style={styles.leadCard}>
           <div style={styles.script}>celebrate with us</div>
           <div style={styles.leadText}>Join us for a day to remember</div>
@@ -375,7 +375,7 @@ export default function BirthdayTheme({
         )}
 
         {inviteeName && (
-          <div style={styles.guestPass}>
+          <div data-theme-pass="" style={styles.guestPass}>
             <div style={styles.script}>reserved for</div>
             <div style={styles.guestName}>{inviteeName}</div>
             {(seatNumber || tag) && (
@@ -387,7 +387,7 @@ export default function BirthdayTheme({
           </div>
         )}
 
-        <div style={styles.qrFrame}>
+        <div data-theme-pass="" style={styles.qrFrame}>
           <div style={styles.qrLabel}>Private Access QR</div>
           {qrContent ? (
             <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>{qrContent as ReactNode}</div>

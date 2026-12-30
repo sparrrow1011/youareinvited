@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHead, PageShell } from '@/components/bidden/Editorial';
+import { supportEmail } from '@/lib/site';
 
 type LegalSection = {
   title: string;
@@ -19,7 +20,7 @@ type LegalPageShellProps = {
 const LEGAL_LINKS = [
   { href: '/privacy', label: 'Privacy policy' },
   { href: '/terms', label: 'Terms of service' },
-  { href: '/cookies', label: 'Cookie settings' },
+  { href: '/cookies', label: 'Cookies' },
 ];
 
 const slug = (s: string) =>
@@ -78,7 +79,7 @@ export default function LegalPageShell({
             <div className="fx-legal-ft">
               <p>
                 Questions about these policies? Write to{' '}
-                <a href="mailto:support@youare-invited.com">support@youare-invited.com</a>.
+                <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
               </p>
               <nav className="fx-jump" aria-label="Legal pages" style={{ borderTop: 0, paddingTop: 0, marginTop: '1.2rem' }}>
                 {LEGAL_LINKS.map((link) => (
