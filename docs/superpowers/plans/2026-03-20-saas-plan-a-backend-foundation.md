@@ -414,7 +414,7 @@ def create_default_event_and_backfill(apps, schema_editor):
 
     import os
     email = os.environ.get('SEED_ADMIN_EMAIL', 'admin@youareinvited.com')
-    password = os.environ.get('SEED_ADMIN_PASSWORD', 'changeme123')
+    password = os.environ.get('SEED_ADMIN_PASSWORD') or None
 
     # Get or create superuser
     user, created = User.objects.get_or_create(
@@ -467,7 +467,7 @@ class Migration(migrations.Migration):
 
 ```bash
 cd backend
-SEED_ADMIN_EMAIL=admin@youareinvited.com SEED_ADMIN_PASSWORD=changeme123 python manage.py migrate
+SEED_ADMIN_EMAIL=admin@youareinvited.com SEED_ADMIN_PASSWORD=<choose-one> python manage.py migrate
 ```
 Expected: migration applies without error.
 

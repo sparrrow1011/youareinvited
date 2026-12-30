@@ -1328,7 +1328,7 @@ With `npm run dev` running at `localhost:3001`:
 |-------|----------|
 | `/` (login) | White card, coral button, no dark background |
 | Login with wrong password | Inline error message |
-| Login with `admin@youareinvited.com` / `Admin1234!` | Redirects to `/dashboard` |
+| Login with `admin@youareinvited.com` / your admin password | Redirects to `/dashboard` |
 | `/dashboard` | Sidebar visible, KPI cards load, charts render |
 | `/users` | User table loads, search filters, Edit dialog works, Save shows toast |
 | `/users/[id]` | Profile card, events table, edit works, delete dialog requires email match |

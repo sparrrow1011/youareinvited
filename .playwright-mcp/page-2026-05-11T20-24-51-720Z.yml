@@ -12,7 +12,7 @@
           - text: admin@youareinvited.com
       - generic [ref=e12]:
         - text: Password
-        - textbox "Password" [ref=e13]: Admin1234!
+        - textbox "Password" [ref=e13]
       - button "Sign In" [ref=e14] [cursor=pointer]
   - region "Notifications alt+T"
   - alert [ref=e15]
