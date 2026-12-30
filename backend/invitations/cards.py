@@ -73,6 +73,10 @@ STYLES: dict[str, Style] = {
         display='Manrope.ttf', display_weight=800, kicker='Come and party!', guest_label='Party guest',
         motif='balloons', extra={'flags': ['#F2542D', '#FFC53D', '#3FA7D6', '#59A96A']},
     ),
+    'graduation': Style(
+        bg='#F6F2E9', ink='#1B2233', accent='#1B2A4A', muted='#5E6576', line='#C8A04A',
+        kicker='Please join us to celebrate', guest_label='Admit', motif='mortarboard',
+    ),
     'introduction': Style(
         bg='#F5EBDD', ink='#3B2416', accent='#A4492A', muted='#7A5C44', line='#C08A2E',
         kicker='An introduction', guest_label='You are welcome', motif='calabash',
@@ -134,6 +138,10 @@ COLOURWAYS: dict[str, dict[str, dict]] = {
             'bg': '#F1F8FB', 'ink': '#13304F', 'accent': '#1F6FC0', 'muted': '#4D6680', 'line': '#2E86DE',
             'extra': {'flags': ['#FF7F5C', '#FFD166', '#2E86DE', '#2EC4B6']},
         },
+    },
+    'graduation': {
+        'maroon': {'accent': '#5A1A24', 'ink': '#2A1519', 'muted': '#6E5A5C'},
+        'green': {'bg': '#F2F4F1', 'accent': '#1D4A3A', 'ink': '#17251F', 'muted': '#56645D', 'line': '#9AA6AD'},
     },
     'introduction': {
         'green': {'accent': '#2F5D3A', 'ink': '#1F2A1E', 'muted': '#56664F', 'extra': {'gold': '#C08A2E', 'kola': '#6B4A1E'}},
@@ -348,6 +356,18 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
             draw.line([w - inset, inset + radius, w - inset, h - inset], fill=colour, width=width)
             draw.line([inset, h - inset, w - inset, h - inset], fill=colour, width=width)
         return 300, h - 150
+    if motif == 'mortarboard':
+        # A school-colour band with a cap and tassel, and a gold rule under it.
+        band = 230
+        draw.rectangle([0, 0, w, band], fill=style.accent)
+        draw.rectangle([0, band, w, band + 8], fill=style.line)
+        cx, cy = w // 2, 112
+        draw.polygon([(cx, cy - 46), (cx + 110, cy), (cx, cy + 46), (cx - 110, cy)], fill=style.bg)
+        draw.polygon([(cx - 62, cy + 22), (cx + 62, cy + 22), (cx + 62, cy + 62), (cx - 62, cy + 62)], fill=style.bg)
+        draw.line([(cx, cy), (cx + 86, cy + 14), (cx + 86, cy + 78)], fill=style.line, width=5)
+        draw.ellipse([cx + 78, cy + 74, cx + 94, cy + 90], fill=style.line)
+        draw.rectangle([56, h - 64, w - 56, h - 60], fill=style.line)
+        return band + 70, h - 130
     if motif == 'balloons':
         # Bunting across the top and a few balloons down each side.
         flags = style.extra['flags']
@@ -507,6 +527,13 @@ def _content(canvas: Canvas, invitation, qr) -> None:
     if event.theme == 'remembrance' and theme_data.get('years'):
         canvas.y += k(8)
         canvas.block(theme_data['years'], 'Newsreader-Italic.ttf', 400, k(54), k(34), style.muted, max_lines=1)
+    if event.theme == 'graduation':
+        year = str(theme_data.get('classOf') or '').strip()
+        degree = str(theme_data.get('degree') or '').strip()
+        line = '  ·  '.join(p for p in (f'Class of {year}' if year else '', degree) if p)
+        if line:
+            canvas.y += k(10)
+            canvas.block(line, 'Newsreader-Italic.ttf', 400, k(46), k(30), style.accent, max_lines=2, width_ratio=0.8)
     if event.theme == 'kids':
         turning = ''.join(ch for ch in str(theme_data.get('age') or '') if ch.isdigit())[:2]
         if turning:

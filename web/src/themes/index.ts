@@ -1,5 +1,6 @@
 import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
+import GraduationTheme from './graduation';
 import IntroductionTheme from './introduction';
 import JubileeTheme from './jubilee';
 import KidsTheme from './kids';
@@ -158,6 +159,24 @@ export const THEMES: ThemeMeta[] = [
     ],
   },
   {
+    id: 'graduation',
+    name: 'Graduation',
+    description: 'The class year in big type under a school-colour band, with the degree on a diploma ribbon',
+    accentColor: '#1B2A4A',
+    component: GraduationTheme,
+    occasions: ['graduation'],
+    extraFields: [
+      { key: 'graduate', label: "Graduate's name", placeholder: 'Toluwani Adebayo' },
+      { key: 'degree', label: 'Degree', placeholder: 'B.Sc. Computer Science, First Class Honours' },
+      { key: 'school', label: 'School', placeholder: 'University of Lagos' },
+      { key: 'classOf', label: 'Class of', placeholder: '2027', hint: 'Leave empty to use the event year.' },
+      { key: 'location', label: 'Venue', placeholder: 'The Civic Centre, Victoria Island' },
+      { key: 'time', label: 'Time', placeholder: '3:00 pm' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Smart casual in navy and gold' },
+      { key: 'note', label: 'Invitation note', placeholder: 'Four years, many late nights and one big thank you. Come and celebrate with us.' },
+    ],
+  },
+  {
     id: 'thanksgiving',
     name: 'Thanksgiving Service',
     description: 'A church order of service with a scripture, the service and the reception after',
@@ -203,6 +222,7 @@ export const OCCASION_FILTERS: { id: string; label: string }[] = [
   { id: 'birthday', label: 'Birthdays' },
   { id: 'owambe', label: 'Owambe' },
   { id: 'naming', label: 'Naming ceremonies' },
+  { id: 'graduation', label: 'Graduations' },
   { id: 'thanksgiving', label: 'Thanksgiving' },
   { id: 'remembrance', label: 'Remembrance' },
 ];

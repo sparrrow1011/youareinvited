@@ -120,3 +120,11 @@ def test_introduction_occasion_starts_with_the_introduction_theme(host):
     event = Event.objects.get(pk=response.data['id'])
     assert (event.occasion, event.theme) == ('introduction', 'introduction')
     assert 'families' in event.whatsapp_message_template
+
+
+def test_graduation_occasion_starts_with_the_graduation_theme(host):
+    response = create(host, name="Tolu's Graduation", occasion='graduation')
+    assert response.status_code == 201
+    event = Event.objects.get(pk=response.data['id'])
+    assert (event.occasion, event.theme) == ('graduation', 'graduation')
+    assert '🎓' in event.whatsapp_message_template
