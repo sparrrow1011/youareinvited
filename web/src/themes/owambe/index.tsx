@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
 import { Detail, FONTS, GuestPass, frame, parseEventDate, text } from '../shared';
+import { inviteColours } from '../colourways';
 
-const C = {
+const BASE = {
   night: '#24062F',
   plum: '#4A0E4E',
   magenta: '#E0218A',
@@ -14,26 +15,32 @@ const C = {
 };
 
 /** Gold confetti and sequins. */
-const confetti = [
-  `radial-gradient(circle at 12% 18%, ${C.gold} 0 3px, transparent 4px)`,
-  `radial-gradient(circle at 82% 9%, ${C.magenta} 0 4px, transparent 5px)`,
-  `radial-gradient(circle at 68% 31%, ${C.gold} 0 2px, transparent 3px)`,
-  `radial-gradient(circle at 28% 42%, #fff 0 2px, transparent 3px)`,
-  `radial-gradient(circle at 90% 47%, ${C.gold} 0 3px, transparent 4px)`,
-  `radial-gradient(circle at 6% 63%, ${C.magenta} 0 3px, transparent 4px)`,
-  'radial-gradient(circle at 50% 0%, rgba(224,33,138,0.45), transparent 55%)',
-  `linear-gradient(170deg, ${C.plum} 0%, ${C.night} 70%)`,
-].join(', ');
+/** The design's shared styles in the chosen colours. */
+function paint(C: typeof BASE) {
+  const confetti = [
+    `radial-gradient(circle at 12% 18%, ${C.gold} 0 3px, transparent 4px)`,
+    `radial-gradient(circle at 82% 9%, ${C.magenta} 0 4px, transparent 5px)`,
+    `radial-gradient(circle at 68% 31%, ${C.gold} 0 2px, transparent 3px)`,
+    `radial-gradient(circle at 28% 42%, #fff 0 2px, transparent 3px)`,
+    `radial-gradient(circle at 90% 47%, ${C.gold} 0 3px, transparent 4px)`,
+    `radial-gradient(circle at 6% 63%, ${C.magenta} 0 3px, transparent 4px)`,
+    'radial-gradient(circle at 50% 0%, rgba(224,33,138,0.45), transparent 55%)',
+    `linear-gradient(170deg, ${C.plum} 0%, ${C.night} 70%)`,
+  ].join(', ');
 
-const label: CSSProperties = {
-  fontFamily: FONTS.josefin, fontSize: 11, fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: C.magenta,
-};
-const value: CSSProperties = { fontFamily: FONTS.noto, fontSize: 19, lineHeight: 1.3, marginTop: 4, color: C.ink };
+  const label: CSSProperties = {
+    fontFamily: FONTS.josefin, fontSize: 11, fontWeight: 700, letterSpacing: '0.28em', textTransform: 'uppercase', color: C.magenta,
+  };
+  const value: CSSProperties = { fontFamily: FONTS.noto, fontSize: 19, lineHeight: 1.3, marginTop: 4, color: C.ink };
+  return { confetti, label, value };
+}
 
 export default function OwambeTheme({
   eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
-  celebrating, dressCode, music, note,
+  celebrating, dressCode, music, note, colourway,
 }: ThemeProps) {
+  const C = inviteColours(BASE, 'owambe', colourway);
+  const { confetti, label, value } = paint(C);
   const date = parseEventDate(eventDate);
   const name = text(eventName);
 

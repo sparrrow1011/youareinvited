@@ -115,7 +115,7 @@ export default function AsoEbiOrderPage() {
   };
 
   return (
-    <GuestShell look={order.aso_ebi.target.look}>
+    <GuestShell look={order.aso_ebi.target.look} colourway={order.aso_ebi.target.colourway}>
     <main className="min-h-screen bg-lp-background font-body text-on-surface">
       <div className="mx-auto max-w-xl px-4 py-10 sm:py-14">
         <header className="text-center">

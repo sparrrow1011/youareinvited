@@ -162,9 +162,9 @@
 .gp-pass-wallet > * { background: #111; color: #fff; box-shadow: none; }
 .gp-pass-wallet > button:disabled { opacity: .7; }
 .gp-orn { display: none; }
-.gp[data-look=trad] .gp-orn-stripe { display: block; height: 10px; background: repeating-linear-gradient(90deg, #6E1F2B 0 14px, #C9963A 14px 20px, #1f4d3a 20px 30px, #B8432B 30px 40px, #C9963A 40px 44px); box-shadow: 0 1px 0 rgb(0 0 0 / .15); }
+.gp[data-look=trad] .gp-orn-stripe { display: block; height: 10px; background: repeating-linear-gradient(90deg, var(--t-s1, #6E1F2B) 0 14px, var(--t-s2, #C9963A) 14px 20px, var(--t-s3, #1f4d3a) 20px 30px, var(--t-s4, #B8432B) 30px 40px, var(--t-s2, #C9963A) 40px 44px); box-shadow: 0 1px 0 rgb(0 0 0 / .15); }
 .gp[data-look=wedding] .gp-orn-mono, .gp[data-look=birthday] .gp-orn-mono { display: block; position: absolute; right: 18px; bottom: 16px; width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t-pass-accent) 60%, transparent); color: var(--t-pass-accent); font: 400 13px/36px var(--t-display); text-align: center; letter-spacing: .06em; }
-.gp[data-look=owambe] .gp-orn-dots { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 12% 18%, #E0218A 0 3px, transparent 4px), radial-gradient(circle at 88% 30%, #F4C430 0 3px, transparent 4px), radial-gradient(circle at 92% 90%, #E0218A 0 2px, transparent 3px); }
+.gp[data-look=owambe] .gp-orn-dots { display: block; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 12% 18%, var(--t-s1, #E0218A) 0 3px, transparent 4px), radial-gradient(circle at 88% 30%, var(--t-s2, #F4C430) 0 3px, transparent 4px), radial-gradient(circle at 92% 90%, var(--t-s1, #E0218A) 0 2px, transparent 3px); }
 .gp[data-look=naming] .gp-orn-star { display: grid; place-items: center; position: absolute; right: 18px; bottom: 16px; width: 30px; height: 30px; border-radius: 50%; background: #EAF3F8; color: #7F9C86; }
 .gp[data-look=naming] .gp-orn-star .ms { font-size: 16px; }
 

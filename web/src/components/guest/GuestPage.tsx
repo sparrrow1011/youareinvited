@@ -8,6 +8,7 @@ import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
+import { pageColourVars } from '@/themes/colourways';
 import './guest.css';
 
 // Loaded only when needed so the guest page stays small on slow phones and data.
@@ -526,7 +527,8 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   );
 
   return (
-    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && (fullQr || revealing) ? ' is-locked' : ''}`} data-look={look}>
+    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && (fullQr || revealing) ? ' is-locked' : ''}`} data-look={look}
+      style={pageColourVars(look, dress.event_theme_data?.colourway)}>
       {revealing && (
         <GuestReveal
           look={look}

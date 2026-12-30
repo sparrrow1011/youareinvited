@@ -71,13 +71,13 @@
   position: absolute; inset: 0 0 38% 0; transform-origin: 50% 0; transform: scaleY(0);
   background:
     repeating-linear-gradient(0deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 6px),
-    repeating-linear-gradient(90deg, #6E1F2B 0 22px, #C9963A 22px 30px, #1f4d3a 30px 46px, #B8432B 46px 60px, #C9963A 60px 66px);
+    repeating-linear-gradient(90deg, var(--t-s1, #6E1F2B) 0 22px, var(--t-s2, #C9963A) 22px 30px, var(--t-s3, #1f4d3a) 30px 46px, var(--t-s4, #B8432B) 46px 60px, var(--t-s2, #C9963A) 60px 66px);
   animation: gr-unroll 1.05s 0.1s cubic-bezier(0.45, 0, 0.2, 1) forwards;
   box-shadow: 0 10px 30px rgb(58 18 24 / 0.25);
 }
 .gr-cloth-roll {
   position: absolute; left: 0; right: 0; top: 0; height: 22px; transform: translateY(-22px);
-  background: linear-gradient(180deg, #4a1119, #8a2a36 45%, #4a1119);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t-s1, #6E1F2B) 70%, #000), color-mix(in srgb, var(--t-s1, #6E1F2B) 85%, #fff) 45%, color-mix(in srgb, var(--t-s1, #6E1F2B) 70%, #000));
   box-shadow: 0 6px 10px rgb(0 0 0 / 0.3);
   animation: gr-roll 1.05s 0.1s cubic-bezier(0.45, 0, 0.2, 1) forwards;
 }
@@ -98,11 +98,11 @@
   70% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
   100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 14vmin)) rotate(calc(var(--r) + 120deg)) scale(1); }
 }
-.gr[data-reveal=birthday] .c0 { background: #E6BF68; }
-.gr[data-reveal=birthday] .c1 { background: #a5822f; }
-.gr[data-reveal=birthday] .c2 { background: #14110F; }
+.gr[data-reveal=birthday] .c0 { background: var(--t-pass-accent, #E6BF68); }
+.gr[data-reveal=birthday] .c1 { background: var(--t-accent, #a5822f); }
+.gr[data-reveal=birthday] .c2 { background: var(--t-pass, #14110F); }
 .gr[data-reveal=owambe] .c0 { background: #F4C430; }
-.gr[data-reveal=owambe] .c1 { background: #E0218A; }
+.gr[data-reveal=owambe] .c1 { background: var(--t-s1, #E0218A); }
 .gr[data-reveal=owambe] .c2 { background: #FFF6E5; }
 .gr[data-reveal=birthday] .gr-words, .gr[data-reveal=owambe] .gr-words { margin-top: 0; }
 .gr[data-reveal=birthday] .gr-name, .gr[data-reveal=owambe] .gr-name { font-size: clamp(32px, 9vw, 52px); }

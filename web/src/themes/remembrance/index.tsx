@@ -1,8 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { ThemeProps } from '../types';
 import { FONTS, GuestPass, frame, parseEventDate, text } from '../shared';
+import { inviteColours } from '../colourways';
 
-const C = {
+const BASE = {
   stone: '#F2F0EC',
   paper: '#FBFAF8',
   charcoal: '#2E2F33',
@@ -12,9 +13,13 @@ const C = {
   muted: '#76757C',
 };
 
-const label: CSSProperties = {
-  fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.32em', textTransform: 'uppercase', color: C.lilac,
-};
+/** The design's shared styles in the chosen colours. */
+function paint(C: typeof BASE) {
+  const label: CSSProperties = {
+    fontFamily: FONTS.josefin, fontSize: 10, letterSpacing: '0.32em', textTransform: 'uppercase', color: C.lilac,
+  };
+  return { label };
+}
 
 /** "Service of songs | Friday 6pm | Family house" style lines, one per row. */
 function programme(raw: string): { title: string; when: string; where: string }[] {
@@ -27,8 +32,10 @@ function programme(raw: string): { title: string; when: string; where: string }[
 
 export default function RemembranceTheme({
   eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
-  years, programme: programmeText, tribute,
+  years, programme: programmeText, tribute, colourway,
 }: ThemeProps) {
+  const C = inviteColours(BASE, 'remembrance', colourway);
+  const { label } = paint(C);
   const date = parseEventDate(eventDate);
   // Without a written programme, list the one service we know from the event itself.
   const when = [`${date.weekday} ${date.day} ${date.month}`, text(time)].filter(Boolean).join(', ');

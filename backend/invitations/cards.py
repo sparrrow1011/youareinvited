@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import random
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -81,8 +81,51 @@ STYLES: dict[str, Style] = {
 }
 
 
-def style_for(theme: str) -> Style:
-    return STYLES.get(theme or '', STYLES[''])
+# The host's colour option for a theme (B6), keyed like web/src/themes/colourways.ts.
+# The first option on the web ("classic") is the theme as designed, so it has no entry.
+COLOURWAYS: dict[str, dict[str, dict]] = {
+    'wedding': {
+        'sage': {'bg': '#F3F2EA', 'ink': '#1C2620', 'accent': '#5E7A62', 'muted': '#5F6B60', 'line': '#C9D3C1'},
+        'blush': {'bg': '#F8EEEA', 'ink': '#2A1A1C', 'accent': '#A86E64', 'muted': '#7A6260', 'line': '#E2C6BF'},
+    },
+    'birthday': {
+        'emerald': {'bg': '#0D261C', 'muted': '#A9BDB2', 'line': '#2F5A46'},
+        'wine': {'bg': '#240D12', 'muted': '#C9A9AE', 'line': '#5A2A33'},
+    },
+    'trad': {
+        'emerald': {'accent': '#1E6B47', 'ink': '#14261C', 'muted': '#4F6A5B', 'extra': {'green': '#0F3326', 'gold': '#C9963A'}},
+        'royal': {
+            'bg': '#EEF1F6', 'ink': '#141B2D', 'accent': '#1F3F8A', 'muted': '#5A6478', 'line': '#9AA4B2',
+            'extra': {'green': '#13285A', 'gold': '#9AA4B2'},
+        },
+    },
+    'owambe': {
+        'emerald': {'bg': '#062A1E', 'muted': '#BFD8CB', 'line': '#2F6B52', 'extra': {'magenta': '#E8743B'}},
+        'royal': {'bg': '#0A1440', 'muted': '#C3CCEB', 'line': '#3A4C9A', 'extra': {'magenta': '#2EC4D6'}},
+    },
+    'naming': {
+        'pink': {'bg': '#FBEDEF', 'accent': '#C27A8A', 'line': '#EFCFD5', 'extra': {'sage': '#B8956A', 'blush': '#F6D7DC'}},
+        'butter': {'bg': '#FBF4DF', 'accent': '#A8843A', 'line': '#EADCB4', 'extra': {'sage': '#7F9C86', 'blush': '#F3E3C0'}},
+    },
+    'thanksgiving': {
+        'emerald': {'accent': '#14412F', 'ink': '#152A22'},
+        'burgundy': {'accent': '#5A1A2B', 'ink': '#2A1218'},
+    },
+    'remembrance': {
+        'navy': {'accent': '#3E5577', 'line': '#D5DDE8'},
+        'gold': {'bg': '#F3EEE3', 'accent': '#9A7B3F', 'line': '#E8DDC6'},
+    },
+}
+
+
+def style_for(theme: str, colourway: str = '') -> Style:
+    base = STYLES.get(theme or '', STYLES[''])
+    swaps = COLOURWAYS.get(theme or '', {}).get(colourway or '')
+    if not swaps:
+        return base
+    swaps = dict(swaps)
+    extra = {**base.extra, **swaps.pop('extra', {})}
+    return replace(base, extra=extra, **swaps)
 
 
 # ── fonts and text ────────────────────────────────────────────────────────
@@ -226,7 +269,7 @@ def _motif(canvas: Canvas) -> tuple[int, int]:
     draw, style, w, h = canvas.draw, canvas.style, canvas.width, canvas.height
     motif = style.motif
     if motif == 'stripes':
-        colours = [style.accent, style.extra['gold'], style.extra['green'], style.extra['gold'], '#F6EEDF']
+        colours = [style.accent, style.extra['gold'], style.extra['green'], style.extra['gold'], style.bg]
         stripe = 14
         for band_top in (0, h - 70):
             for i in range(0, w, stripe):
@@ -317,7 +360,8 @@ def _brand(invitation):
 def render_card(invitation, *, show_watermark: bool) -> Image.Image:
     """The guest's card at print size (CARD_WIDTH x CARD_HEIGHT), RGB."""
     event = invitation.event
-    style = style_for(event.theme)
+    theme_data = event.theme_data if isinstance(event.theme_data, dict) else {}
+    style = style_for(event.theme, str(theme_data.get('colourway') or ''))
     image = Image.new('RGB', (CARD_WIDTH, CARD_HEIGHT), style.bg)
     canvas = Canvas(image, style)
     top, bottom = _motif(canvas)

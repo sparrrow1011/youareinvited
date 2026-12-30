@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { THEMES } from '@/themes';
 import ThemeCardPreview from '@/components/ThemeCardPreview';
+import ScaledThemePreview from '@/components/ScaledThemePreview';
+import { colourwayFor, colourwaysFor } from '@/themes/colourways';
 
 interface Props {
   selectedTheme: string;
@@ -86,6 +88,16 @@ export default function ThemePicker({
     setDraftThemeData((current) => ({ ...current, [key]: value }));
   };
 
+  const colourOptions = colourwaysFor(draftTheme);
+  const colourOn = colourwayFor(draftTheme, draftThemeData.colourway);
+  // The first option is the theme as designed, so it is stored as "no choice".
+  const pickColour = (id: string, isDefault: boolean) => setDraftThemeData((current) => {
+    const next = { ...current };
+    if (isDefault) delete next.colourway;
+    else next.colourway = id;
+    return next;
+  });
+
   const handleApply = () => {
     onSave(draftTheme, draftThemeData);
   };
@@ -137,6 +149,9 @@ export default function ThemePicker({
                   ]),
                 )
               : {};
+            if (theme.id && draftTheme === theme.id && draftThemeData.colourway) {
+              previewThemeData.colourway = String(draftThemeData.colourway);
+            }
 
             return (
               <div key={theme.id || 'none'} className={`ba-tp-theme${isSelected ? ' is-on' : ''}`}>
@@ -193,6 +208,38 @@ export default function ThemePicker({
               ? hasTemplate ? 'Pairs with your uploaded card.' : 'Works with the plain invitation layout.'
               : 'No theme: guests see the plain invitation page.'}
           </p>
+
+          {colourOptions.length > 0 && (
+            <div className="ba-tp-colours">
+              <p className="ba-tp-lbl" id="tp-colours">Colours</p>
+              <div className="ba-tp-cw" role="radiogroup" aria-labelledby="tp-colours">
+                {colourOptions.map((option, index) => {
+                  const on = colourOn?.id === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => pickColour(option.id, index === 0)}
+                      className={`ba-tp-cw-btn${on ? ' is-on' : ''}`}
+                    >
+                      <span
+                        className="ba-tp-cw-dot"
+                        style={{ background: `linear-gradient(135deg, ${option.swatch[0]} 50%, ${option.swatch[1]} 50%)` }}
+                        aria-hidden="true"
+                      />
+                      {option.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="ba-tp-cw-look">
+                <ScaledThemePreview themeId={draftTheme} eventName={previewEventName} themeData={draftThemeData} />
+              </div>
+              <p className="ba-tp-cw-note">Changes the invitation, the whole guest page and the printed card.</p>
+            </div>
+          )}
 
           {activeMeta && activeMeta.extraFields.length > 0 && (
             <div className="ba-tp-fields">
