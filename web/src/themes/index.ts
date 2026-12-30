@@ -1,5 +1,6 @@
 import type { ThemeMeta } from './types';
 import BirthdayTheme from './birthday';
+import GalaTheme from './gala';
 import GraduationTheme from './graduation';
 import IntroductionTheme from './introduction';
 import JubileeTheme from './jubilee';
@@ -174,6 +175,22 @@ export const THEMES: ThemeMeta[] = [
       { key: 'time', label: 'Time', placeholder: '3:00 pm' },
       { key: 'dressCode', label: 'Dress code', placeholder: 'Smart casual in navy and gold' },
       { key: 'note', label: 'Invitation note', placeholder: 'Four years, many late nights and one big thank you. Come and celebrate with us.' },
+    ],
+  },
+  {
+    id: 'gala',
+    name: 'Gala',
+    description: 'Black tie and art deco gold: for dinners, award nights, launches and fundraisers',
+    accentColor: '#D4B676',
+    component: GalaTheme,
+    occasions: ['other', 'owambe', 'birthday'],
+    extraFields: [
+      { key: 'presentedBy', label: 'Hosted by', placeholder: 'The Lagos Business Circle', hint: 'Shown as "… requests the pleasure of your company at".' },
+      { key: 'location', label: 'Venue', placeholder: 'The Grand Ballroom, Eko Hotel, Victoria Island' },
+      { key: 'time', label: 'Time', placeholder: '7:00 pm for 7:30 pm' },
+      { key: 'dressCode', label: 'Dress code', placeholder: 'Black tie' },
+      { key: 'programme', label: 'The evening', placeholder: 'Cocktails | 7:00 pm\nDinner | 8:00 pm\nAwards | 9:30 pm', multiline: true, hint: 'One item per line: what | when.' },
+      { key: 'note', label: 'Invitation note', placeholder: 'All proceeds support girls in STEM across Lagos State.' },
     ],
   },
   {

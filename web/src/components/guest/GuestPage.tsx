@@ -470,7 +470,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const reception = [themeText(themeData.reception), themeText(themeData.receptionTime)].filter(Boolean).join(' · ');
   const minister = themeText(themeData.minister);
   const pickup = themeText(themeData.pickup);
-  // Remembrance writes its order of events as "what | when | where" lines.
+  // Remembrance and Gala write their order of events as "what | when | where" lines.
   const programme = themeText(themeData.programme)
     .split('\n')
     .map((line) => line.split('|').map((part) => part.trim()))
