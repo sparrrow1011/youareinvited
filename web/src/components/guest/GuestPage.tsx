@@ -7,6 +7,7 @@ import { invitationService, eventService, resolveMediaUrl, type EventPhoto, type
 import { rememberSignupSource } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
+import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import './guest.css';
 
 // Loaded only when needed so the guest page stays small on slow phones and data.
@@ -70,11 +71,22 @@ type GuestPageProps = {
   onChange?: (updated: Invitation) => void;
   /** Shown inside the host's preview: nothing is saved, tracked or uploaded. */
   preview?: boolean;
+  /** Host preview only: change this number to play the opening reveal again. */
+  replayReveal?: number;
 };
 
 /** The page a guest opens from their link: one layout, dressed by the event's theme. */
-export default function GuestPage({ invitation, onChange, preview = false }: GuestPageProps) {
+export default function GuestPage({ invitation, onChange, preview = false, replayReveal = 0 }: GuestPageProps) {
   const [rsvpForm, setRsvpForm] = useState<RsvpForm>(() => formFrom(invitation));
+  // Opening reveal (B2). This page only renders in the browser (the invitation
+  // is fetched there), so reading the device's settings up front is safe.
+  const [revealing, setRevealing] = useState(() => !preview && shouldReveal({
+    invitationId: invitation.id,
+    themeData: invitation.event_theme_data,
+    checkedIn: invitation.checked_in,
+  }));
+  const [held, setHeld] = useState(revealing);
+  const [settling, setSettling] = useState(false);
   // Worked out after mounting so the server and browser render the same HTML.
   const [wallets, setWallets] = useState<WalletChoice>({ apple: false, google: false });
   const [walletBusy, setWalletBusy] = useState(false);
@@ -98,6 +110,20 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
 
   const rootRef = useRef<HTMLDivElement>(null);
   const sections = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
+
+  useEffect(() => {
+    if (revealing && !preview) rememberReveal(invitation.id);
+    // Only on first render: once it has started, it counts as seen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!preview || replayReveal <= 0) return;
+    if (rootRef.current) rootRef.current.scrollTop = 0;
+    setSettling(false);
+    setHeld(true);
+    setRevealing(true);
+  }, [preview, replayReveal]);
 
   useEffect(() => {
     setWallets(preview ? { apple: false, google: false } : walletsForDevice(invitation.wallet));
@@ -339,8 +365,17 @@ export default function GuestPage({ invitation, onChange, preview = false }: Gue
   const secondImage = invitation.event_theme_secondary_image ? resolveMediaUrl(invitation.event_theme_secondary_image) : '';
 
   return (
-    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && fullQr ? ' is-locked' : ''}`} data-look={look}>
-      <div className="gp-col">
+    <div ref={rootRef} className={`gp${preview ? ' is-preview' : ''}${preview && (fullQr || revealing) ? ' is-locked' : ''}`} data-look={look}>
+      {revealing && (
+        <GuestReveal
+          look={look}
+          eventName={invitation.event_name}
+          guestName={invitation.name}
+          onLeave={() => { setSettling(true); setHeld(false); }}
+          onDone={() => setRevealing(false)}
+        />
+      )}
+      <div className={`gp-col${held ? ' is-held' : ''}${settling ? ' is-settling' : ''}`}>
         {/* Wide screens: a website bar. Phones use the bottom bar instead. */}
         <nav className="gp-nav" aria-label="Invitation">
           <a className="gp-nav-brand" href="#top" onClick={goTo('top')}>

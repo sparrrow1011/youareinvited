@@ -276,6 +276,29 @@ export default function ThemePicker({
             </div>
           )}
 
+          <label className="ba-switch-row ba-tp-reveal">
+            <span className="min-w-0">
+              <span className="ba-tp-lbl !mb-0">Opening moment</span>
+              <span className="mt-1 block text-xs text-[var(--plum)]">
+                {draftTheme === 'remembrance'
+                  ? 'A candle lights for a moment when a guest first opens their link.'
+                  : 'A short reveal in your theme plays the first time a guest opens their link.'}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="ba-toggle"
+              checked={draftThemeData.reveal !== false}
+              onChange={(event) => setDraftThemeData((current) => {
+                const next = { ...current };
+                if (event.target.checked) delete next.reveal;
+                else next.reveal = false;
+                return next;
+              })}
+            />
+          </label>
+
           <div className="ba-tp-actions">
             <button
               type="button"

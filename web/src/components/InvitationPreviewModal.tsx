@@ -48,6 +48,7 @@ export default function InvitationPreviewModal({ invitationId, invitationName, o
   const [error, setError] = useState('');
   const [view, setView] = useState<View>('now');
   const [copied, setCopied] = useState(false);
+  const [replay, setReplay] = useState(0);
 
   useEffect(() => {
     if (!invitationId) return;
@@ -148,13 +149,21 @@ export default function InvitationPreviewModal({ invitationId, invitationName, o
             <div className="ba-pv-phone">
               <div className="ba-pv-screen">
                 {shown ? (
-                  <GuestPage key={`${shown.id}-${view}`} invitation={shown} preview />
+                  <GuestPage key={`${shown.id}-${view}`} invitation={shown} preview replayReveal={replay} />
                 ) : (
                   <div className="ba-pv-loading" role="status">{error || 'Loading…'}</div>
                 )}
               </div>
             </div>
             <p className="ba-pv-note">This is what {invitationName || 'your guest'} sees. Nothing you tap here is saved.</p>
+            {shown && (shown.event_theme_data?.reveal === false ? (
+              <p className="ba-pv-note">The opening is switched off in Design.</p>
+            ) : (
+              <button type="button" className="ba-pv-replay" onClick={() => setReplay((n) => n + 1)}>
+                <span className="material-symbols-outlined" aria-hidden="true">play_circle</span>
+                Play opening
+              </button>
+            ))}
           </div>
 
           <aside className="ba-pv-side">
