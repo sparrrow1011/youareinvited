@@ -19,6 +19,7 @@ import {
 import AsoEbiList from '@/components/AsoEbiList';
 import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
+import { greetingName } from '@/lib/greeting';
 
 // Theme names for the guest page theme choice (kept here so the theme code isn't loaded).
 const THEME_NAMES: Record<string, string> = {
@@ -45,7 +46,7 @@ const guestLink = (guestId: string): string =>
 const whatsappHref = (guest: CelebrationGuest, celebration: Celebration): string => {
   const eventNames = celebration.events.filter((e) => guest.events[e.id]).map((e) => e.name);
   const text =
-    `Hi ${guest.name.split(' ')[0]}, you're invited to ${celebration.name}` +
+    `Hi ${greetingName(guest.name) || 'there'}, you're invited to ${celebration.name}` +
     (eventNames.length ? ` (${eventNames.join(', ')})` : '') +
     `. Your invitation, RSVP and entry QR code: ${guestLink(guest.id)}`;
   const digits = guest.phone_number.replace(/\D/g, '');

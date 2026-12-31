@@ -15,6 +15,7 @@ import {
   type WishlistItem,
 } from '@/lib/api';
 import GiftWallCard from '@/components/GiftWallCard';
+import { greetingName } from '@/lib/greeting';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -62,7 +63,7 @@ const METHOD_LABEL: Record<string, string> = { transfer: 'Transfer', cash: 'Cash
 const thankYouLink = (gift: Gift, target: string): string | null => {
   const digits = gift.giver_phone.replace(/\D/g, '');
   if (!digits) return null;
-  const firstName = gift.giver_name.split(' ')[0];
+  const firstName = greetingName(gift.giver_name) || 'there';
   const towards = gift.item ? ` towards the ${gift.item.name}` : '';
   const text = `Hi ${firstName}, thank you so much for your gift${towards} for ${target}. It means a lot to us!`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
