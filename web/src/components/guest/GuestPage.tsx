@@ -9,6 +9,7 @@ import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import HostYourOwn from './HostYourOwn';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
+import { greetingName } from '@/lib/greeting';
 import { LOOKS, pageColourVars } from '@/themes/colourways';
 import './guest.css';
 
@@ -380,7 +381,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const qrUrl = invitation.qr_code ? resolveMediaUrl(invitation.qr_code) : '';
   const hostLabel = invitation.show_event_branding && invitation.brand_name ? invitation.brand_name : '';
   const hostLogo = invitation.show_event_branding && invitation.brand_logo_url ? resolveMediaUrl(invitation.brand_logo_url) : '';
-  const firstName = (invitation.name || '').trim().split(/\s+/)[0] || 'friend';
+  const firstName = greetingName(invitation.name) || 'friend';
   const initials = (invitation.name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   const hashtag = invitation.event_hashtag || dress.event_hashtag || '';
   const mapsUrl = invitation.event_google_maps_url

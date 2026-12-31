@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import './reveal.css';
+import { greetingName } from '@/lib/greeting';
 
 /** How long the reveal runs before it fades away (ms). The fade itself is in reveal.css. */
 const HOLD_MS = 2000;
@@ -107,7 +108,7 @@ export default function GuestReveal({ look, eventName, guestName, detail = '', o
     };
   }, [leave]);
 
-  const first = guestName.trim().split(/\s+/)[0] || '';
+  const first = greetingName(guestName);
   const remembrance = look === 'remembrance';
   const skip = () => leave('skip');
 
