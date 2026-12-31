@@ -9,6 +9,7 @@ from django.utils import timezone
 from django_tasks import TaskResultStatus
 from django_tasks.backends.database.models import DBTaskResult
 
+from invitations import messaging
 from invitations import tasks as jobs
 from invitations import views
 from invitations.models import Event, Invitation
@@ -188,36 +189,34 @@ def test_second_import_does_not_queue_another_job_while_one_is_waiting(
 # ── Bulk WhatsApp (paid, via the Twilio provider) ─────────────
 
 
-class FakeSender:
-    """Stands in for TwilioWhatsAppSender; records every message."""
+class FakeTwilio:
+    """Stands in for the Twilio template sender; records every message."""
 
     sent: list
-    fail_for: set = set()
+    fail_for: set
 
-    def __init__(self):
-        pass
-
-    def send_whatsapp_message(self, phone, message):
-        if phone in self.fail_for:
-            return False, {'error': 'undeliverable'}
-        FakeSender.sent.append((phone, message))
-        return True, {'sid': f'SM{len(FakeSender.sent)}'}
+    @classmethod
+    def send(cls, to, *, name, event, link, template_sid=None):
+        if to in cls.fail_for:
+            return messaging.SendResult(False, 'twilio', error='undeliverable')
+        cls.sent.append((to, name, link))
+        return messaging.SendResult(True, 'twilio', message_id=f'SM{len(cls.sent)}')
 
 
-TWILIO_ENV = ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER')
+def configure_twilio(settings):
+    settings.WHATSAPP_PROVIDER = 'twilio'
+    settings.BACKEND_URL = 'https://api.example.test'
+    settings.TWILIO_ACCOUNT_SID = settings.TWILIO_AUTH_TOKEN = settings.TWILIO_WHATSAPP_NUMBER = 'test'
+    settings.TWILIO_WHATSAPP_TEMPLATE_SID = 'HXinvite'
 
 
 @pytest.fixture
 def fake_twilio(monkeypatch, settings):
-    from invitations import twilio_service
-
-    FakeSender.sent = []
-    FakeSender.fail_for = set()
-    settings.WHATSAPP_PROVIDER = 'twilio'
-    for key in TWILIO_ENV:
-        monkeypatch.setenv(key, 'test')
-    monkeypatch.setattr(twilio_service, 'TwilioWhatsAppSender', FakeSender)
-    return FakeSender
+    FakeTwilio.sent = []
+    FakeTwilio.fail_for = set()
+    configure_twilio(settings)
+    monkeypatch.setattr(messaging, 'twilio_send_whatsapp_template', FakeTwilio.send)
+    return FakeTwilio
 
 
 @pytest.fixture
@@ -269,12 +268,11 @@ def test_pro_bulk_send_queues_a_job_and_sends_nothing_in_the_request(
 
 @pytest.mark.django_db
 def test_pro_bulk_send_still_rejects_missing_twilio_config(
-    auth_client, pro_user, event, guests, monkeypatch, settings, job_queue,
+    auth_client, pro_user, event, guests, settings, job_queue,
 ):
-    settings.WHATSAPP_PROVIDER = 'twilio'
+    configure_twilio(settings)
+    settings.TWILIO_WHATSAPP_TEMPLATE_SID = ''
     settings.TERMII_API_KEY = ''
-    for key in TWILIO_ENV:
-        monkeypatch.delenv(key, raising=False)
 
     response = send(auth_client, event, guests)
 
@@ -295,8 +293,8 @@ def test_send_job_messages_each_guest_and_records_it(event, guests, fake_twilio)
     )
 
     assert result == {'sent': 2, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0}
-    assert [phone for phone, _ in fake_twilio.sent] == ['+2348060000001', '+2348060000002']
-    assert fake_twilio.sent[0][1] == f'Hi Ada, open {ada.get_invitation_url()}'
+    assert [phone for phone, _, _ in fake_twilio.sent] == ['+2348060000001', '+2348060000002']
+    assert fake_twilio.sent[0][1:] == ('Ada', ada.get_invitation_url())
     ada.refresh_from_db(); kemi.refresh_from_db()
     assert ada.whatsapp_sent_at is not None
     assert kemi.whatsapp_sent_at is None

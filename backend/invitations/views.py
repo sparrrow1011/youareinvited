@@ -871,7 +871,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         Send invitation links to selected guests.
 
         - Paid events: sent automatically in a background job, by WhatsApp
-          (Termii or Meta template, or Twilio), SMS (Termii), or WhatsApp then SMS.
+          (approved template through Termii, Meta or Twilio), SMS (Termii), or WhatsApp then SMS.
         - Free events: wa.me links the host sends by hand.
 
         POST /api/invitations/bulk_send_whatsapp/

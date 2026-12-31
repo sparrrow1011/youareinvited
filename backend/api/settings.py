@@ -433,6 +433,14 @@ META_APP_SECRET = config('META_APP_SECRET', default='').strip()
 # Any random string; the same one goes in the App Dashboard next to the webhook URL.
 META_WEBHOOK_VERIFY_TOKEN = config('META_WEBHOOK_VERIFY_TOKEN', default='').strip()
 META_GRAPH_API_VERSION = (config('META_GRAPH_API_VERSION', default='').strip() or 'v27.0')
+# WhatsApp through Twilio (WHATSAPP_PROVIDER=twilio). Also needs BACKEND_URL, for delivery reports.
+TWILIO_ACCOUNT_SID = config('TWILIO_ACCOUNT_SID', default='').strip()
+TWILIO_AUTH_TOKEN = config('TWILIO_AUTH_TOKEN', default='').strip()  # also signs delivery reports
+TWILIO_WHATSAPP_NUMBER = config('TWILIO_WHATSAPP_NUMBER', default='').strip()  # +18165550100
+# Approved Content templates (HX...) with {{1}} guest name, {{2}} event name, {{3}} link.
+TWILIO_WHATSAPP_TEMPLATE_SID = config('TWILIO_WHATSAPP_TEMPLATE_SID', default='').strip()
+# Without it, reminders go by SMS.
+TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID = config('TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID', default='').strip()
 # Which provider sends automatic WhatsApp messages: 'termii', 'meta' or 'twilio'.
 WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()
 
