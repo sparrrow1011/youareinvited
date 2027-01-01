@@ -62,6 +62,9 @@ def _remaining_tier(event: Event, *, excluding: Payment):
 
 
 def _undo_purchase(payment: Payment) -> bool:
+    if payment.kind == Payment.Kind.GUEST_PACK:
+        from .guest_packs import take_back
+        return take_back(payment)
     if payment.kind == Payment.Kind.PLANNER_PASS:
         if not payment.planner_plan_id:
             return False

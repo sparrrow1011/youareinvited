@@ -134,7 +134,9 @@ function RefundDialog({
                 A full refund also takes back what was bought:{' '}
                 {payment.kind === 'planner_pass'
                   ? 'the planner plan loses the days this payment added.'
-                  : 'the event goes back to the plan it had before.'}
+                  : payment.kind === 'guest_pack'
+                    ? 'the extra guests are taken off the limit (a planner\'s only within the month they were for).'
+                    : 'the event goes back to the plan it had before.'}
               </p>
             )}
           </div>
@@ -242,6 +244,7 @@ export default function PaymentsPage() {
           <option value="">Everything</option>
           <option value="event_plan">Event plans</option>
           <option value="planner_pass">Planner plans</option>
+          <option value="guest_pack">Extra guests</option>
         </select>
         <Button type="submit" variant="outline">Search</Button>
       </form>

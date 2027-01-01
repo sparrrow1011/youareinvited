@@ -119,11 +119,12 @@ def signed_webhook(client, payload):
 
 @pytest.mark.django_db
 def test_seeded_tiers_match_launch_pricing():
-    tiers = {t.code: (t.price_kobo, t.guest_limit) for t in PlanTier.objects.all()}
+    tiers = {t.code: (t.price_kobo, t.guest_limit, t.extra_pack_price_kobo) for t in PlanTier.objects.all()}
     assert tiers == {
-        'celebration': (15_000_00, 200),
-        'grand': (35_000_00, 500),
-        'owambe': (60_000_00, None),
+        'celebration': (15_000_00, 200, None),
+        'grand': (35_000_00, 500, None),
+        # Owambe includes 1,500 guests, then 100 more for ₦4,000 (migration 0057).
+        'owambe': (60_000_00, 1500, 4_000_00),
     }
 
 
@@ -172,7 +173,7 @@ def test_event_api_reports_plan(auth_client, event):
     assert response.data['plan'] == {
         'source': 'free', 'is_paid': False, 'tier': None, 'tier_name': 'Free',
         'guest_limit': 50, 'guest_count': 3, 'watermark': True, 'auto_send': False, 'gallery': False,
-        'multiple_gates': False,
+        'multiple_gates': False, 'extra_guests': 0, 'pack_size': 100, 'pack_price_kobo': None,
     }
 
 

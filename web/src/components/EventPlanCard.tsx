@@ -29,7 +29,9 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
         <p className="mt-1 text-sm text-on-surface-variant">
           {limited
             ? `${plan.guest_count.toLocaleString()} of ${plan.guest_limit?.toLocaleString()} guests`
-            : `${plan.guest_count.toLocaleString()} guests · no limit`}
+            : plan.source === 'planner'
+              ? `${plan.guest_count.toLocaleString()} guests · counts toward the planner's guests this month`
+              : `${plan.guest_count.toLocaleString()} guests · no limit`}
           {plan.watermark ? ' · Cards carry a watermark' : ''}
         </p>
         {limited && (
