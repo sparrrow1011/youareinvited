@@ -11,14 +11,12 @@ def test_userprofile_created_on_user_creation():
         password='pass123'
     )
     assert hasattr(user, 'profile')
-    assert user.profile.plan == 'free'
     assert user.profile.show_branding_on_event_surfaces is False
     assert user.profile.watermark_override is False
 
 
 @pytest.mark.django_db
-def test_userprofile_defaults_to_free_plan(user):
-    assert user.profile.plan == 'free'
+def test_userprofile_defaults(user):
     assert user.profile.show_branding_on_event_surfaces is False
     assert user.profile.watermark_override is False
 
@@ -138,31 +136,13 @@ def test_invitation_requires_event():
 
 
 @pytest.mark.django_db
-def test_watermark_shown_for_free_user(user):
-    from invitations.models import Event
+def test_watermark_shown_unless_staff_remove_it(user):
+    from invitations.plans import shows_watermark
     event = Event.objects.create(owner=user, name='Test', date='2026-06-01')
-    owner = event.owner
-    show = not owner.profile.watermark_override and owner.profile.plan == 'free'
-    assert show is True
-
-
-@pytest.mark.django_db
-def test_watermark_hidden_for_pro_user(user):
-    user.profile.plan = 'pro'
-    user.profile.save()
-    from invitations.models import Event
-    event = Event.objects.create(owner=user, name='Test', date='2026-06-01')
-    owner = event.owner
-    show = not owner.profile.watermark_override and owner.profile.plan == 'free'
-    assert show is False
-
-
-@pytest.mark.django_db
-def test_watermark_override_ignores_plan(user):
+    assert shows_watermark(event) is True
     user.profile.watermark_override = True
     user.profile.save()
-    show = not user.profile.watermark_override and user.profile.plan == 'free'
-    assert show is False
+    assert shows_watermark(Event.objects.get(pk=event.pk)) is False
 
 
 @pytest.mark.django_db

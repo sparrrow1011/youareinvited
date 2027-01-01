@@ -12,7 +12,7 @@ from django_tasks.backends.database.models import DBTaskResult
 from invitations import paystack
 from invitations import tasks as jobs
 from invitations.models import FREE_GUEST_LIMIT, Event, Invitation, Payment, PlanTier
-from invitations.plans import SOURCE_ACCOUNT_PRO, SOURCE_FREE, SOURCE_PAID, event_plan
+from invitations.plans import SOURCE_FREE, SOURCE_PAID, event_plan
 
 from .conftest import DATABASE_TASKS
 
@@ -160,16 +160,6 @@ def test_paid_event_plan_follows_its_tier(event, send_500):
     plan = event_plan(event)
     assert plan.source == SOURCE_PAID
     assert plan.guest_limit == 500
-    assert not plan.watermark and plan.auto_send and plan.gallery
-
-
-@pytest.mark.django_db
-def test_account_pro_unlocks_every_event(user, event):
-    user.profile.plan = 'pro'
-    user.profile.save()
-    plan = event_plan(event)
-    assert plan.source == SOURCE_ACCOUNT_PRO
-    assert plan.guest_limit is None
     assert not plan.watermark and plan.auto_send and plan.gallery
 
 
@@ -351,15 +341,6 @@ def test_checkout_rejects_unknown_or_inactive_tier(auth_client, event, send_1000
     send_1000.save()
     assert checkout(auth_client, event, 'send-1000').status_code == 400
     assert checkout(auth_client, event, 'platinum').status_code == 400
-
-
-@pytest.mark.django_db
-def test_account_pro_has_nothing_to_buy(auth_client, user, event, fake_paystack):
-    user.profile.plan = 'pro'
-    user.profile.save()
-    response = checkout(auth_client, event, 'send-500')
-    assert response.status_code == 400
-    assert response.data['code'] == 'already_unlocked'
 
 
 @pytest.mark.django_db

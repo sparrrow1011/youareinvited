@@ -8,13 +8,6 @@ import { AdminUser, UserEvent, usersApi, eventsApi } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
@@ -44,7 +37,6 @@ export default function UserDetailPage() {
   const [error, setError] = useState('');
 
   // Edit state
-  const [plan, setPlan] = useState<'free' | 'pro'>('free');
   const [watermark, setWatermark] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -96,7 +88,6 @@ export default function UserDetailPage() {
           return;
         }
         setUser(found);
-        setPlan(found.plan);
         setWatermark(found.watermark_override);
         setEvents(evs);
       })
@@ -113,9 +104,8 @@ export default function UserDetailPage() {
     setSaving(true);
     setSaveError('');
     try {
-      const updated = await usersApi.update(user.id, { plan, watermark_override: watermark });
+      const updated = await usersApi.update(user.id, { watermark_override: watermark });
       setUser(updated);
-      setPlan(updated.plan);
       setWatermark(updated.watermark_override);
       toast.success('User updated successfully.');
     } catch {
@@ -176,18 +166,10 @@ export default function UserDetailPage() {
           <CardTitle className="text-lg">Profile</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <p className="text-xs text-gray-500 mb-1">Email</p>
               <p className="text-sm font-medium text-gray-900 truncate">{user.email}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500 mb-1">Plan</p>
-              {user.plan === 'pro' ? (
-                <Badge className="bg-[#e94560] text-white hover:bg-[#e94560]">Pro</Badge>
-              ) : (
-                <Badge variant="secondary">Free</Badge>
-              )}
             </div>
             <div>
               <p className="text-xs text-gray-500 mb-1">Events</p>
@@ -209,18 +191,6 @@ export default function UserDetailPage() {
           <div className="border-t border-gray-100 pt-4 space-y-4">
             <h3 className="text-sm font-semibold text-gray-700">Edit</h3>
             <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:gap-6">
-              <div className="space-y-2 sm:w-36">
-                <label className="text-sm font-medium text-gray-700">Plan</label>
-                <Select value={plan} onValueChange={(v) => setPlan(v as 'free' | 'pro')}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="free">Free</SelectItem>
-                    <SelectItem value="pro">Pro</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="flex items-center gap-3">
                 <Switch checked={watermark} onCheckedChange={setWatermark} />
                 <span className="text-sm text-gray-700">Watermark override</span>

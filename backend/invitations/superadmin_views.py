@@ -19,7 +19,6 @@ def _user_dict(user):
     return {
         'id': user.id,
         'email': user.email,
-        'plan': profile.plan if profile else 'free',
         'watermark_override': profile.watermark_override if profile else False,
         'event_count': getattr(user, 'event_count', 0),
         'invitation_count': getattr(user, 'invitation_count', 0),
@@ -119,7 +118,7 @@ def superadmin_users(request):
 @permission_classes([IsAdminUser])
 def superadmin_user_detail(request, user_id):
     """
-    PATCH /api/superadmin/users/{id}/ — update plan and/or watermark_override
+    PATCH /api/superadmin/users/{id}/ — update watermark_override
     DELETE /api/superadmin/users/{id}/ — delete user and all associated data
     """
     try:
@@ -133,13 +132,6 @@ def superadmin_user_detail(request, user_id):
 
     # PATCH
     profile = user.profile
-    if 'plan' in request.data:
-        if request.data['plan'] not in ('free', 'pro'):
-            return Response(
-                {'plan': 'Must be "free" or "pro".'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        profile.plan = request.data['plan']
     if 'watermark_override' in request.data:
         profile.watermark_override = bool(request.data['watermark_override'])
     profile.save()

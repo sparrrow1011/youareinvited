@@ -81,7 +81,6 @@ export interface SignupSources {
 export interface AdminUser {
   id: number;
   email: string;
-  plan: 'free' | 'pro';
   watermark_override: boolean;
   event_count: number;
   invitation_count: number;
@@ -107,7 +106,7 @@ export const statsApi = {
 
 export const usersApi = {
   getAll: () => api.get<AdminUser[]>('/superadmin/users/').then((r) => r.data),
-  update: (id: number, data: Partial<Pick<AdminUser, 'plan' | 'watermark_override'>>) =>
+  update: (id: number, data: Partial<Pick<AdminUser, 'watermark_override'>>) =>
     api.patch<AdminUser>(`/superadmin/users/${id}/`, data).then((r) => r.data),
   delete: (id: number) => api.delete(`/superadmin/users/${id}/`),
   getEvents: (id: number) =>

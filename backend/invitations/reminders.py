@@ -222,7 +222,7 @@ def reminders_payload(event: Event) -> dict:
         'available': plan.auto_reminders,
         'channels': channels,
         'audience_count': audience(event).count(),
-        # Reminders left on the plan; None = no limit.
+        # Reminders left on the plan.
         'reminders_left': allowance.remaining(event, is_reminder=True),
         'max_reminders': MAX_REMINDERS_PER_EVENT,
         'reminders': ReminderSerializer(

@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 from rest_framework import status
 from django.utils import timezone
-from .models import Event, Invitation
+from .models import Event, Invitation, PlanTier
 
 
 class InvitationBulkSendWhatsAppTests(TestCase):
@@ -232,13 +232,7 @@ class BulkSendWhatsAppPlanRoutingTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.free_user = User.objects.create_user(username='freeuser', password='testpass')
-        self.pro_user = User.objects.create_user(username='prouser', password='testpass')
-
-        # Set up plans
-        self.free_user.profile.plan = 'free'
-        self.free_user.profile.save()
-        self.pro_user.profile.plan = 'pro'
-        self.pro_user.profile.save()
+        self.paid_user = User.objects.create_user(username='paiduser', password='testpass')
 
         # Create events and invitations for each user
         self.free_event = Event.objects.create(
@@ -246,10 +240,11 @@ class BulkSendWhatsAppPlanRoutingTests(TestCase):
             name='Free Event',
             date='2026-06-01'
         )
-        self.pro_event = Event.objects.create(
-            owner=self.pro_user,
-            name='Pro Event',
-            date='2026-06-01'
+        self.paid_event = Event.objects.create(
+            owner=self.paid_user,
+            name='Paid Event',
+            date='2026-06-01',
+            plan_tier=PlanTier.objects.get(code='send-100'),
         )
 
         self.free_invitation = Invitation.objects.create(
@@ -259,9 +254,9 @@ class BulkSendWhatsAppPlanRoutingTests(TestCase):
             tag='Guest',
             phone_number='+1234567890'
         )
-        self.pro_invitation = Invitation.objects.create(
-            event=self.pro_event,
-            name='Pro Guest',
+        self.paid_invitation = Invitation.objects.create(
+            event=self.paid_event,
+            name='Paid Guest',
             seat_number='A1',
             tag='Guest',
             phone_number='+1234567891'
@@ -281,33 +276,33 @@ class BulkSendWhatsAppPlanRoutingTests(TestCase):
         self.assertIn('wa.me', response.data['link_preview'])
         self.assertEqual(response.data['invitation_count'], 1)
 
-    def test_pro_user_attempts_twilio_send(self):
-        """Pro users should attempt Twilio send (will fail without credentials, but should route correctly)."""
-        self.client.force_authenticate(user=self.pro_user)
+    def test_paid_user_attempts_twilio_send(self):
+        """Hosts of paid events should attempt Twilio send (will fail without credentials, but should route correctly)."""
+        self.client.force_authenticate(user=self.paid_user)
 
         # This will likely fail because Twilio credentials aren't set, but we're testing the routing logic
         response = self.client.post('/api/invitations/bulk_send_whatsapp/', {
-            'event': str(self.pro_event.id),
-            'invitation_ids': [str(self.pro_invitation.id)]
+            'event': str(self.paid_event.id),
+            'invitation_ids': [str(self.paid_invitation.id)]
         }, format='json')
 
-        # Pro users should successfully route to Twilio path
+        # Hosts of paid events should successfully route to Twilio path
         # (Even if send fails due to missing credentials, the routing should succeed)
         self.assertIn(response.status_code, [status.HTTP_200_OK, status.HTTP_400_BAD_REQUEST])
         if response.status_code == status.HTTP_200_OK:
             self.assertEqual(response.data['sent_via'], 'twilio')
             self.assertEqual(response.data['invitation_count'], 1)
 
-    def test_pro_user_without_phone_skips_invitation(self):
-        """Pro users without phone numbers should skip invitations."""
-        self.pro_invitation.phone_number = None
-        self.pro_invitation.save()
+    def test_paid_user_without_phone_skips_invitation(self):
+        """Hosts of paid events without phone numbers should skip invitations."""
+        self.paid_invitation.phone_number = None
+        self.paid_invitation.save()
 
-        self.client.force_authenticate(user=self.pro_user)
+        self.client.force_authenticate(user=self.paid_user)
 
         response = self.client.post('/api/invitations/bulk_send_whatsapp/', {
-            'event': str(self.pro_event.id),
-            'invitation_ids': [str(self.pro_invitation.id)]
+            'event': str(self.paid_event.id),
+            'invitation_ids': [str(self.paid_invitation.id)]
         }, format='json')
 
         # Should either:

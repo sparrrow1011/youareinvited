@@ -68,7 +68,6 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
   const avatarInitial = user?.avatar_initial || displayName.charAt(0).toUpperCase() || 'O';
   const brandName = user?.brand_name?.trim() || '';
   const brandLogoUrl = resolveMediaUrl(user?.brand_logo_url);
-  const planLabel = user?.plan === 'pro' ? 'Pro organiser' : 'Free organiser';
 
   return (
     <header className="ba-top">
@@ -139,7 +138,7 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
             <div className="ba-menu" role="menu">
               <div className="ba-menu-id">
                 <p className="text-[var(--ink)]">{brandName || displayName}</p>
-                <p className="ba-kicker !m-0 !text-[0.625rem]">{brandName ? `${displayName} · ${planLabel}` : planLabel}</p>
+                <p className="ba-kicker !m-0 !text-[0.625rem]">{brandName ? `${displayName} · Organiser` : 'Organiser'}</p>
               </div>
               <Link href="/dashboard" role="menuitem" className="ba-menu-item ba-only-sm">
                 <span className="material-symbols-outlined" aria-hidden="true">home</span>Home

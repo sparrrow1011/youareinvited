@@ -20,7 +20,6 @@ def test_register_creates_user_and_profile(api_client):
     assert 'refresh' in response.data
     user = User.objects.get(email='new@example.com')
     assert hasattr(user, 'profile')
-    assert user.profile.plan == 'free'
 
 
 @pytest.mark.django_db
@@ -85,7 +84,6 @@ def test_logout_blacklists_refresh_token(api_client, user):
 def test_me_returns_authenticated_user(auth_client, user):
     user.first_name = 'Ada'
     user.last_name = 'Lovelace'
-    user.profile.plan = 'pro'
     user.profile.brand_name = 'Starlight Studio'
     user.profile.show_branding_on_event_surfaces = True
     user.save()
@@ -98,7 +96,6 @@ def test_me_returns_authenticated_user(auth_client, user):
     assert response.data['username'] == 'testuser@example.com'
     assert response.data['display_name'] == 'Ada Lovelace'
     assert response.data['avatar_initial'] == 'T'
-    assert response.data['plan'] == 'pro'
     assert response.data['brand_name'] == 'Starlight Studio'
     assert response.data['show_event_branding'] is True
 
