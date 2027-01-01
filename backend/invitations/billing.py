@@ -28,10 +28,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import access
-from . import asoebi, gifts, paystack, referrals
+from . import asoebi, gifts, messaging, paystack, referrals
 from . import tasks as jobs
 from .models import Event, Payment, PlanTier, FREE_GUEST_LIMIT
-from .plans import SOURCE_ACCOUNT_PRO, SOURCE_PLANNER, event_plan, plan_summary, upgrade_price_kobo
+from .plans import event_tiers, plan_summary, set_tiers, upgrade_price_kobo, upgrade_problem
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 class PlanTierSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlanTier
-        fields = ['code', 'name', 'price_kobo', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'gallery']
+        fields = ['code', 'name', 'price_kobo', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'auto_reminders', 'gallery']
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -128,9 +128,7 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
             elif payment.event_id:
                 event = Event.objects.select_for_update(of=('self',)).select_related('plan_tier').get(pk=payment.event_id)
                 # Never downgrade: if another payment already moved the event higher, keep it.
-                if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
-                    event.plan_tier = payment.tier
-                    event.save(update_fields=['plan_tier'])
+                set_tiers(event, [*event_tiers(event), payment.tier])
                 # Paid events get their default RSVP reminders straight away.
                 from .reminders import ensure_default_reminders
                 ensure_default_reminders(event)
@@ -144,13 +142,23 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
 # ── Endpoints ─────────────────────────────────────────────────
 
 
+def checkout_problem(event: Event, tier: PlanTier) -> tuple[str, str] | None:
+    """Why this event can't buy `tier` now, as (code, message), or None."""
+    problem = upgrade_problem(event, tier)
+    if problem is None and tier.auto_send and not messaging.whatsapp_configured():
+        # Never take money for messages we can't send yet.
+        return 'not_ready', 'Sending for you is not available yet.'
+    return problem
+
+
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def list_plans(request):
     """
     GET /api/plans/[?event=<uuid>]
     Paid tiers. With ?event, each tier includes `upgrade_price_kobo` (what
-    this event would pay) and the response includes the event's plan.
+    this event would pay), `problem` (why it can't buy it, or null) and the
+    response includes the event's plan.
     """
     tiers = PlanTier.objects.filter(is_active=True)
     data = {
@@ -168,6 +176,8 @@ def list_plans(request):
         for tier_data, tier in zip(data['tiers'], tiers):
             price = upgrade_price_kobo(event, tier)
             tier_data['upgrade_price_kobo'] = price
+            problem = checkout_problem(event, tier)
+            tier_data['problem'] = {'code': problem[0], 'detail': problem[1]} if problem else None
             tier_data['credit_kobo'] = referrals.usable_kobo(request.user, price, event=event, tier=tier)
     return Response(data)
 
@@ -187,24 +197,14 @@ def start_checkout(request, event: Event) -> Response:
     if not paystack.is_configured():
         return Response({'detail': 'Payments are not available right now.'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-    source = event_plan(event).source
-    if source in (SOURCE_ACCOUNT_PRO, SOURCE_PLANNER):
-        detail = (
-            'Your account already includes every paid feature.' if source == SOURCE_ACCOUNT_PRO
-            else 'A planner plan already covers this event.'
-        )
-        return Response({'detail': detail, 'code': 'already_unlocked'}, status=status.HTTP_400_BAD_REQUEST)
-
     tier = PlanTier.objects.filter(code=request.data.get('tier'), is_active=True).first()
     if tier is None:
         return Response({'detail': 'Choose a valid plan.'}, status=status.HTTP_400_BAD_REQUEST)
 
+    problem = checkout_problem(event, tier)
+    if problem:
+        return Response({'detail': problem[1], 'code': problem[0]}, status=status.HTTP_400_BAD_REQUEST)
     amount = upgrade_price_kobo(event, tier)
-    if amount <= 0:
-        return Response(
-            {'detail': 'This event is already on this plan or a bigger one.', 'code': 'already_on_tier'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
 
     if not request.user.email:
         return Response({'detail': 'Add an email address to your account before paying.'}, status=status.HTTP_400_BAD_REQUEST)

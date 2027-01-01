@@ -28,7 +28,7 @@ const CHANNEL_LABELS: Record<SendChannel, string> = {
 const errorMessage = (error: unknown, fallback: string): string => {
   if (isAxiosError(error)) {
     const data = error.response?.data as Record<string, unknown> | undefined;
-    if (data) {
+    if (data && typeof data === 'object') {  // a server error can be a page of HTML
       if (typeof data.detail === 'string') return data.detail;
       const first = Object.values(data).flat()[0];
       if (typeof first === 'string') return first;
@@ -174,8 +174,8 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
             Let bidden <em>chase replies</em> for you
           </h2>
           <p className="ba-rm-locked-sub">
-            On a paid plan, guests who haven&apos;t answered get a WhatsApp or SMS reminder 7 days and 2 days before
-            the event. You choose when they go out, and you see how many guests RSVP after each one.
+            On every paid plan, guests who haven&apos;t answered get one WhatsApp or SMS reminder, 3 days before the
+            event or the next morning still ahead. You can change the day and time, and you see how many guests RSVP after it.
           </p>
           <button type="button" onClick={onUpgrade} className="ba-rm-locked-btn">
             <span className="material-symbols-outlined" aria-hidden="true">workspace_premium</span>
@@ -183,8 +183,7 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
           </button>
         </div>
         <ol className="ba-rm-locked-line" aria-hidden="true">
-          <li><b>7</b><span>days before</span><i>“Have you opened your invite?”</i></li>
-          <li><b>2</b><span>days before</span><i>“Can you make it? Tap to reply.”</i></li>
+          <li><b>3</b><span>days before</span><i>“Can you make it? Tap to reply.”</i></li>
           <li className="is-day"><b>✓</b><span>the day</span><i>Replies are in.</i></li>
         </ol>
       </section>
@@ -199,7 +198,8 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
     .filter((r) => r.enabled)
     .sort((a, b) => a.send_at.localeCompare(b.send_at))[0];
   const noChannel = !data.channels.whatsapp && !data.channels.sms;
-  const canAdd = data.reminders.length < data.max_reminders;
+  const canAdd = scheduled.length < data.max_reminders;
+  const reached = data.reminders_left === null ? data.audience_count : Math.min(data.audience_count, data.reminders_left);
 
   return (
     <div className="ba-rm">
@@ -211,7 +211,7 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
           </h2>
           <p className="ba-sh-sub">
             Sent to guests who haven&apos;t RSVP&apos;d. Guests who never opened the invite are asked to open it; the
-            rest are asked to RSVP.
+            rest are asked to RSVP. Each guest gets one reminder.
           </p>
         </header>
 
@@ -223,16 +223,19 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
               <p className="ba-rm-next-sub">
                 {next.status === 'sending'
                   ? 'Sending now…'
-                  : data.audience_count > 0
-                    ? `Would go to ${guests(data.audience_count)} who haven't RSVP'd yet.`
-                    : "Everyone with a phone number has RSVP'd, so nobody needs a reminder right now."}
+                  : data.audience_count === 0
+                    ? "Everyone with a phone number has RSVP'd or been reminded, so nobody needs a reminder right now."
+                    : reached === 0
+                      ? "This plan's reminders are used up, so this one won't go out."
+                      : `Would go to ${guests(reached)} who ${reached === 1 ? "hasn't" : "haven't"} RSVP'd yet.${
+                        reached < data.audience_count ? ` Your plan covers ${reached} of the ${data.audience_count} waiting.` : ''}`}
               </p>
             </>
           ) : (
             <p className="ba-rm-next-sub">
               {scheduled.length > 0
-                ? 'All reminders are switched off, so guests won’t be reminded.'
-                : 'No reminders are scheduled. Add one below.'}
+                ? 'The reminder is switched off, so guests won’t be reminded.'
+                : 'No reminder is scheduled. Add one below.'}
             </p>
           )}
         </div>
@@ -345,9 +348,7 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
               <span className="material-symbols-outlined" aria-hidden="true">add</span>
               Add a reminder
             </button>
-          ) : (
-            <p className="ba-sh-note">An event can have up to {data.max_reminders} reminders.</p>
-          )}
+          ) : null}
         </div>
       </section>
 

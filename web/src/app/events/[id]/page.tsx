@@ -38,7 +38,7 @@ const EVENT_TABS = [
   { id: 'design', label: 'Design', step: 'design', description: 'Template uploads, zones, and guest-facing styling.' },
   { id: 'guest_app', label: 'Guest page', step: 'details', description: 'Venue, schedule and travel details on each guest\'s page.' },
   { id: 'guests', label: 'Guests', step: 'send', description: 'Guest list, imports, sending and invitation previews.' },
-  { id: 'reminders', label: 'Reminders', step: 'reminders', description: "Automatic WhatsApp and SMS reminders to guests who haven't replied." },
+  { id: 'reminders', label: 'Reminders', step: 'reminders', description: "One automatic WhatsApp or SMS reminder to guests who haven't replied." },
   { id: 'sharing', label: 'Gate & sharing', step: 'gate', description: 'Gate PIN, gates and arrivals, and the WhatsApp message.' },
   { id: 'photos', label: 'Photos', step: null, description: 'Guest photo gallery, venue QR, and album download.' },
   { id: 'aso_ebi', label: 'Aso-ebi', step: null, description: 'Fabric orders, payments and the collection list.' },
@@ -200,7 +200,18 @@ export default function EventPage() {
   const templatePreviewCleanupRef = useRef<string | null>(null);
   const [venueQrBlobUrl, setVenueQrBlobUrl] = useState<string | null>(null);
 
-  const [selectedInvitationIds, setSelectedInvitationIds] = useState<Set<string>>(new Set());
+  // Ticked guests, kept while the host moves between pages of the list.
+  const [selectedGuests, setSelectedGuests] = useState<Map<string, Invitation>>(new Map());
+  const selectedInvitationIds = useMemo(() => new Set(selectedGuests.keys()), [selectedGuests]);
+  const selectedInvitations = useMemo(() => Array.from(selectedGuests.values()), [selectedGuests]);
+  const [selectingEveryone, setSelectingEveryone] = useState(false);
+  const listVersion = useRef(0);  // goes up when the list or its messages change
+  /** Ticked guests are copies: take on any change to them (a corrected number, say). */
+  const refreshSelection = (loaded: Invitation[]) => setSelectedGuests((prev) => {
+    const updated = new Map(prev);
+    loaded.forEach((guest) => { if (updated.has(guest.id)) updated.set(guest.id, guest); });
+    return updated;
+  });
   const [showBulkWhatsAppModal, setShowBulkWhatsAppModal] = useState(false);
   const [bulkSendLoading, setBulkSendLoading] = useState(false);
   const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
@@ -232,15 +243,13 @@ export default function EventPage() {
         openStatus,
       });
       setInvitations(result.results);
+      refreshSelection(result.results);
       setInvitationCount(result.count);
       setInvitationPage(result.page);
       setInvitationTotalPages(Math.max(result.total_pages, 1));
       if (result.stats) {
         setStats(result.stats);
       }
-      setSelectedInvitationIds((prev) => new Set(
-        Array.from(prev).filter((invId) => result.results.some((inv) => inv.id === invId))
-      ));
     } catch {
       setError('Failed to load guests.');
     } finally {
@@ -305,12 +314,10 @@ export default function EventPage() {
           : [{ title: '', url: '', description: '', is_active: true, sort_order: 0 }],
       });
       setInvitations(invs.results);
+      refreshSelection(invs.results);
       setInvitationCount(invs.count);
       setInvitationPage(invs.page);
       setInvitationTotalPages(Math.max(invs.total_pages, 1));
-      setSelectedInvitationIds((prev) => new Set(
-        Array.from(prev).filter((invId) => invs.results.some((inv) => inv.id === invId))
-      ));
       if (invs.stats) {
         setStats(invs.stats);
       }
@@ -402,6 +409,12 @@ export default function EventPage() {
     if (!event) return;
     loadInvitations(invitationPage, debouncedInvitationSearch, rsvpFilter, checkInStatusFilter, openStatusFilter);
   }, [invitationPage, debouncedInvitationSearch, rsvpFilter, checkInStatusFilter, openStatusFilter]);
+
+  // A new search or filter is a new list: start the selection again.
+  useEffect(() => {
+    listVersion.current += 1;
+    setSelectedGuests(new Map());
+  }, [debouncedInvitationSearch, rsvpFilter, checkInStatusFilter, openStatusFilter]);
 
   useEffect(() => {
     if (activeTab !== 'photos' || !event || !event.features?.gallery) return;
@@ -495,7 +508,9 @@ export default function EventPage() {
     setGuestFormError(null);
     try {
       if (editingId) {
-        await invitationService.update(editingId, formData);
+        const saved = await invitationService.update(editingId, formData);
+        listVersion.current += 1;
+        refreshSelection([saved]);
       } else {
         await invitationService.create({ ...formData, event: id } as any);
       }
@@ -521,6 +536,12 @@ export default function EventPage() {
   const handleDelete = async (invId: string) => {
     if (!confirm('Delete this invitation?')) return;
     await invitationService.delete(invId);
+    listVersion.current += 1;
+    setSelectedGuests((prev) => {
+      const updated = new Map(prev);
+      updated.delete(invId);
+      return updated;
+    });
     await loadData();
   };
 
@@ -532,7 +553,7 @@ export default function EventPage() {
     setBulkDeleteLoading(true);
     try {
       await invitationService.bulkDelete(event.id, Array.from(selectedInvitationIds));
-      setSelectedInvitationIds(new Set());
+      setSelectedGuests(new Map());
       await loadData();
     } catch {
       setError('Failed to delete selected guests.');
@@ -547,22 +568,48 @@ export default function EventPage() {
   };
 
   const handleSelectInvitation = (invId: string) => {
-    setSelectedInvitationIds((prev) => {
-      const updated = new Set(prev);
-      if (updated.has(invId)) {
-        updated.delete(invId);
-      } else {
-        updated.add(invId);
-      }
+    const guest = invitations.find((inv) => inv.id === invId);
+    setSelectedGuests((prev) => {
+      const updated = new Map(prev);
+      if (!updated.delete(invId) && guest) updated.set(invId, guest);
       return updated;
     });
   };
 
   const handleSelectAll = () => {
-    if (selectedInvitationIds.size === invitations.length) {
-      setSelectedInvitationIds(new Set());
-    } else {
-      setSelectedInvitationIds(new Set(invitations.map((inv) => inv.id)));
+    setSelectedGuests((prev) => {
+      const updated = new Map(prev);
+      const everyone = invitations.every((inv) => updated.has(inv.id));
+      invitations.forEach((inv) => (everyone ? updated.delete(inv.id) : updated.set(inv.id, inv)));
+      return updated;
+    });
+  };
+
+  const handleSelectEveryone = async () => {
+    setSelectingEveryone(true);
+    const version = listVersion.current;
+    try {
+      const everyone = new Map<string, Invitation>();
+      let page = 1;
+      let pages = 1;
+      do {
+        const result = await invitationService.getForEvent(id, {
+          page,
+          pageSize: 100,
+          search: debouncedInvitationSearch,
+          rsvp: rsvpFilter,
+          checkInStatus: checkInStatusFilter,
+          openStatus: openStatusFilter,
+        });
+        result.results.forEach((inv) => everyone.set(inv.id, inv));
+        pages = result.total_pages;
+        page += 1;
+      } while (page <= pages);
+      if (version === listVersion.current) setSelectedGuests(everyone);
+    } catch {
+      setError('Could not select every guest. Try again.');
+    } finally {
+      setSelectingEveryone(false);
     }
   };
 
@@ -573,29 +620,21 @@ export default function EventPage() {
 
     setBulkSendLoading(true);
     try {
-      const result = await invitationService.bulkSendWhatsApp(
+      return await invitationService.bulkSendWhatsApp(
         event.id,
         Array.from(selectedInvitationIds),
         channel,
       );
-      // Close modal after 2 seconds and reload data
-      setTimeout(() => {
-        setShowBulkWhatsAppModal(false);
-        setSelectedInvitationIds(new Set());
-        loadData();
-      }, 2000);
-      return {
-        invitation_count: result.invitation_count,
-        failed_count: result.failed_count,
-        link_preview: result.link_preview,
-        queued: result.queued,
-        channel: result.channel,
-      };
-    } catch (err) {
-      throw err;
     } finally {
       setBulkSendLoading(false);
     }
+  };
+
+  const closeBulkWhatsApp = (sent: boolean) => {
+    setShowBulkWhatsAppModal(false);
+    if (!sent) return;
+    setSelectedGuests(new Map());
+    loadData();
   };
 
   // NDPA: before the first guest goes in, the host confirms they have permission.
@@ -782,6 +821,8 @@ export default function EventPage() {
       setEvent(response.data);
       setWaTemplate(response.data.whatsapp_message_template ?? '');
       setWaTemplateSaved(true);
+      listVersion.current += 1;
+      setSelectedGuests(new Map());  // their messages were written with the old text
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { whatsapp_message_template?: string[]; detail?: string } } };
       const msg =
@@ -925,10 +966,6 @@ export default function EventPage() {
   };
 
   const activeEventTab = EVENT_TABS.find((tab) => tab.id === activeTab) ?? EVENT_TABS[0];
-  const selectedInvitations = useMemo(
-    () => invitations.filter((invitation) => selectedInvitationIds.has(invitation.id)),
-    [invitations, selectedInvitationIds],
-  );
 
   if (loading) {
     return (
@@ -1122,6 +1159,8 @@ export default function EventPage() {
               onPageChange={setInvitationPage}
               onSelect={handleSelectInvitation}
               onSelectAll={handleSelectAll}
+              onSelectEveryone={handleSelectEveryone}
+              selectingEveryone={selectingEveryone}
               onAddGuest={openAddForm}
               onPreview={openInvitationPreview}
               onEdit={openEditForm}
@@ -1541,9 +1580,12 @@ export default function EventPage() {
       <BulkWhatsAppModal
         isOpen={showBulkWhatsAppModal}
         selectedInvitations={selectedInvitations}
+        eventId={id}
         automatic={Boolean(event?.plan?.auto_send)}
+        invitesLeft={event?.plan?.invites_left ?? null}
         onConfirm={handleBulkSendWhatsApp}
-        onCancel={() => setShowBulkWhatsAppModal(false)}
+        onClose={closeBulkWhatsApp}
+        onUpgrade={() => openUpgrade('With “We send it for you”, bidden messages every guest in one go.')}
       />
 
       {event && (

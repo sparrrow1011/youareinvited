@@ -13,14 +13,16 @@ DEFAULT_WHATSAPP_TEMPLATE = "{{name}} invited you! 🎉\nView your invitation: {
 _PLACEHOLDER = re.compile(r'\{\{\s*(\w+)\s*\}\}|\{(\w+)\}')
 
 
-def render(template: str, invitation, *, brand_name: str = '', default: str = DEFAULT_WHATSAPP_TEMPLATE) -> str:
+def render(template: str, invitation, *, brand_name: str = '', default: str = DEFAULT_WHATSAPP_TEMPLATE,
+           max_name: int | None = None) -> str:
     """Replace {{name}}, {{event}}, {{link}}, {{seat_number}}, {{tag}} and
-    {{brand_name}} (or the single-brace forms). Unknown placeholders stay as typed."""
+    {{brand_name}} (or the single-brace forms). Unknown placeholders stay as typed.
+    `max_name` cuts longer guest and event names."""
     message = (template or '').strip() or default
     event = getattr(invitation, 'event', None)
     values = {
-        'name': invitation.name or '',
-        'event': getattr(event, 'name', '') or '',
+        'name': (invitation.name or '')[:max_name],
+        'event': (getattr(event, 'name', '') or '')[:max_name],
         'link': invitation.get_invitation_url(),
         'seat_number': invitation.seat_number or '',
         'tag': invitation.tag or '',

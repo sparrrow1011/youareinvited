@@ -1,8 +1,9 @@
 """Automatic RSVP reminders.
 
-Every paid event starts with two reminders (7 and 2 days before, 10am Lagos
-time) that the host can switch off, move, delete or add to (up to 4). Each one
-goes to guests who haven't RSVP'd and have a phone number.
+Every paid event starts with one reminder (3 days before, 10am Lagos time, or
+later if the event is sooner than that) that the host can switch off, move or delete. It goes to guests who haven't RSVP'd
+and have a phone number. Each guest gets one reminder at most (allowance.py), so
+a second one, set after the first went out, only reaches guests added since.
 
 `python manage.py send_due_reminders` (run every few minutes by the scheduler
 service) queues reminders that are due; the send_reminder job sends them.
@@ -17,7 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
-from . import messaging
+from . import allowance, messaging
 from .models import (
     DEFAULT_REMINDERS,
     MAX_REMINDERS_PER_EVENT,
@@ -36,7 +37,7 @@ MISSED_AFTER = timedelta(hours=6)
 
 def ensure_default_reminders(event: Event) -> None:
     """Create the default reminders the first time a paid event is looked at."""
-    if event.reminders_set_up or not event_plan(event).auto_send:
+    if event.reminders_set_up or not event_plan(event).auto_reminders:
         return
     now = timezone.now()
     with transaction.atomic():
@@ -47,16 +48,23 @@ def ensure_default_reminders(event: Event) -> None:
             reminder = Reminder(event=locked, days_before=days_before, send_time=time.fromisoformat(at))
             if reminder.send_at > now:
                 reminder.save()
+                break  # one reminder: the earliest that is still ahead
         Event.objects.filter(pk=event.pk).update(reminders_set_up=True)
     event.reminders_set_up = True
 
 
 def audience(event: Event):
-    """Guests a reminder would go to now: no RSVP yet, and a phone number."""
+    """Guests a reminder would go to now: no RSVP yet, a phone number, not reminded before."""
     return (
         Invitation.objects.filter(event=event, rsvp_responded_at__isnull=True)
         .exclude(Q(phone_number__isnull=True) | Q(phone_number=''))
+        .exclude(pk__in=allowance.reminded(event))
     )
+
+
+def waiting(event: Event):
+    """Reminders that haven't gone out yet."""
+    return event.reminders.filter(status__in=(Reminder.Status.SCHEDULED, Reminder.Status.SENDING))
 
 
 def _skip(reminder: Reminder, reason: str) -> None:
@@ -79,6 +87,11 @@ def dispatch_due_reminders(now: datetime | None = None) -> dict:
         event__date__lte=today + timedelta(days=MAX_DAYS_BEFORE + 1),
     ).select_related('event')
 
+    # A job that stopped part-way would hold the event's one reminder slot for good.
+    for reminder in Reminder.objects.filter(status=Reminder.Status.SENDING):
+        if now - reminder.updated_at > MISSED_AFTER:  # set when it was queued, below
+            _skip(reminder, 'Stopped part-way. Add another to reach the guests still waiting.')
+
     queued = missed = 0
     for reminder in candidates:
         send_at = reminder.send_at
@@ -89,7 +102,7 @@ def dispatch_due_reminders(now: datetime | None = None) -> dict:
             missed += 1
             continue
         claimed = Reminder.objects.filter(pk=reminder.pk, status=Reminder.Status.SCHEDULED).update(
-            status=Reminder.Status.SENDING,
+            status=Reminder.Status.SENDING, updated_at=now,
         )
         if claimed:
             transaction.on_commit(lambda pk=reminder.pk: tasks.send_reminder.enqueue(reminder_id=pk))
@@ -106,7 +119,7 @@ def run_reminder(reminder_id: int) -> dict:
         return {'sent': 0, 'reason': 'not pending'}
     event = reminder.event
 
-    if not event_plan(event).auto_send:
+    if not event_plan(event).auto_reminders:
         _skip(reminder, 'The event is no longer on a paid plan.')
         return {'sent': 0, 'reason': 'not paid'}
     profile = getattr(event.owner, 'profile', None)
@@ -118,26 +131,28 @@ def run_reminder(reminder_id: int) -> dict:
         _skip(reminder, 'WhatsApp and SMS sending are not set up.')
         return {'sent': 0, 'reason': 'no channel'}
 
-    already = set(
+    # If this job is run again, guests who already have it are not in the audience.
+    already = (
         MessageLog.objects.filter(reminder=reminder).exclude(status=MessageLog.Status.FAILED)
-        .values_list('invitation_id', flat=True)
+        .values('invitation_id').distinct().count()
     )
     recipients = sent = failed = 0
     for invitation in audience(event).select_related('event').order_by('created_at').iterator():
-        if invitation.pk in already:
-            continue  # a retry of this job: they already have it
+        if not allowance.reserve(event, is_reminder=True):
+            break  # the plan's reminders are used up
         recipients += 1
         logs = messaging.send_reminder(invitation, reminder, channel)
         if any(log.status != MessageLog.Status.FAILED for log in logs):
             sent += 1
         else:
+            allowance.release(event.pk, is_reminder=True)
             failed += 1
 
     Reminder.objects.filter(pk=reminder.pk).update(
         status=Reminder.Status.SENT,
         sent_at=timezone.now(),
-        recipient_count=len(already) + recipients,
-        sent_count=len(already) + sent,
+        recipient_count=already + recipients,
+        sent_count=already + sent,
         failed_count=failed,
     )
     return {'sent': sent, 'failed': failed, 'channel': channel}
@@ -194,8 +209,8 @@ class ReminderSerializer(serializers.ModelSerializer):
                 clash = clash.exclude(pk=instance.pk)
             if clash.exists():
                 raise serializers.ValidationError('There is already a reminder at that time.')
-        if instance is None and event.reminders.count() >= MAX_REMINDERS_PER_EVENT:
-            raise serializers.ValidationError(f'An event can have up to {MAX_REMINDERS_PER_EVENT} reminders.')
+        if instance is None and waiting(event).count() >= MAX_REMINDERS_PER_EVENT:
+            raise serializers.ValidationError('A reminder is already scheduled. Change that one instead.')
         return attrs
 
 
@@ -204,9 +219,11 @@ def reminders_payload(event: Event) -> dict:
     plan = event_plan(event)
     channels = messaging.reminder_channels()
     return {
-        'available': plan.auto_send,
+        'available': plan.auto_reminders,
         'channels': channels,
         'audience_count': audience(event).count(),
+        # Reminders left on the plan; None = no limit.
+        'reminders_left': allowance.remaining(event, is_reminder=True),
         'max_reminders': MAX_REMINDERS_PER_EVENT,
         'reminders': ReminderSerializer(
             event.reminders.all(), many=True, context={'event': event},

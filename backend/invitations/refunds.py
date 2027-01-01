@@ -21,6 +21,7 @@ from django.utils import timezone
 from . import paystack, referrals
 from . import tasks as jobs
 from .models import Event, Payment, Refund
+from .plans import event_tiers, set_tiers
 
 logger = logging.getLogger(__name__)
 
@@ -45,20 +46,18 @@ def refundable_kobo(payment: Payment) -> int:
     return max(payment.amount_kobo - refunded_kobo(payment), 0)
 
 
-def _remaining_tier(event: Event, *, excluding: Payment):
-    """The best tier the event still has paid for once `excluding` is refunded:
-    the highest of its other paid upgrades that were not fully refunded."""
-    best = None
-    others = (
+def _kept_payments(event: Event) -> list[Payment]:
+    """Plan payments for the event that were not fully refunded."""
+    payments = (
         Payment.objects.filter(event=event, kind=Payment.Kind.EVENT_PLAN, status=Payment.Status.SUCCESS)
-        .exclude(pk=excluding.pk).select_related('tier').prefetch_related('refunds')
+        .select_related('tier').prefetch_related('refunds')
     )
-    for other in others:
-        if other.tier is None or refunded_kobo(other) >= other.amount_kobo:
-            continue
-        if best is None or other.tier.price_kobo > best.price_kobo:
-            best = other.tier
-    return best
+    return [p for p in payments if p.tier is not None and refunded_kobo(p) < p.amount_kobo]
+
+
+def kept_kobo(event: Event) -> int:
+    """What the host has paid for this event's plans, with credit and without refunds."""
+    return sum(p.amount_kobo + p.credit_kobo - refunded_kobo(p) for p in _kept_payments(event))
 
 
 def _undo_purchase(payment: Payment) -> bool:
@@ -75,10 +74,11 @@ def _undo_purchase(payment: Payment) -> bool:
         return False
     event = Event.objects.select_for_update().get(pk=payment.event_id)
     # Only if nothing later moved the event to another tier.
-    if event.plan_tier_id != payment.tier_id:
+    held = event_tiers(event)
+    if payment.tier not in held:
         return False
-    event.plan_tier = _remaining_tier(event, excluding=payment)
-    event.save(update_fields=['plan_tier'])
+    others = [p.tier for p in _kept_payments(event) if p.pk != payment.pk]
+    set_tiers(event, [*others, *(t for t in held if t != payment.tier)])
     event_id = str(event.id)
     transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
     return True

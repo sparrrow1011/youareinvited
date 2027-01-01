@@ -282,7 +282,7 @@ def test_pro_bulk_send_still_rejects_missing_twilio_config(
 
 
 @pytest.mark.django_db
-def test_send_job_messages_each_guest_and_records_it(event, guests, fake_twilio):
+def test_send_job_messages_each_guest_and_records_it(pro_user, event, guests, fake_twilio):
     ada, tolu, kemi = guests
 
     result = jobs.send_whatsapp_invitations.call(
@@ -292,7 +292,7 @@ def test_send_job_messages_each_guest_and_records_it(event, guests, fake_twilio)
         batch_started_at=timezone.now().isoformat(),
     )
 
-    assert result == {'sent': 2, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0}
+    assert result == {'sent': 2, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0, 'over_limit': 0}
     assert [phone for phone, _, _ in fake_twilio.sent] == ['+2348060000001', '+2348060000002']
     assert fake_twilio.sent[0][1:] == ('Ada', ada.get_invitation_url())
     ada.refresh_from_db(); kemi.refresh_from_db()
@@ -301,7 +301,7 @@ def test_send_job_messages_each_guest_and_records_it(event, guests, fake_twilio)
 
 
 @pytest.mark.django_db
-def test_send_job_rerun_does_not_message_anyone_twice(event, guests, fake_twilio):
+def test_send_job_rerun_does_not_message_anyone_twice(pro_user, event, guests, fake_twilio):
     ada, tolu, _ = guests
     kwargs = dict(
         event_id=str(event.id),
@@ -313,12 +313,12 @@ def test_send_job_rerun_does_not_message_anyone_twice(event, guests, fake_twilio
     jobs.send_whatsapp_invitations.call(**kwargs)
     rerun = jobs.send_whatsapp_invitations.call(**kwargs)
 
-    assert rerun == {'sent': 0, 'failed': 0, 'skipped': 2, 'sms_fallbacks': 0}
+    assert rerun == {'sent': 0, 'failed': 0, 'skipped': 2, 'sms_fallbacks': 0, 'over_limit': 0}
     assert len(fake_twilio.sent) == 2
 
 
 @pytest.mark.django_db
-def test_send_job_keeps_successful_sends_when_another_fails(event, guests, fake_twilio):
+def test_send_job_keeps_successful_sends_when_another_fails(pro_user, event, guests, fake_twilio):
     ada, tolu, _ = guests
     fake_twilio.fail_for = {'+2348060000002'}
 
@@ -329,14 +329,14 @@ def test_send_job_keeps_successful_sends_when_another_fails(event, guests, fake_
         batch_started_at=timezone.now().isoformat(),
     )
 
-    assert result == {'sent': 1, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0}
+    assert result == {'sent': 1, 'failed': 1, 'skipped': 0, 'sms_fallbacks': 0, 'over_limit': 0}
     ada.refresh_from_db(); tolu.refresh_from_db()
     assert ada.whatsapp_sent_at is not None
     assert tolu.whatsapp_sent_at is None
 
 
 @pytest.mark.django_db
-def test_send_job_a_new_batch_resends_to_previously_messaged_guests(event, guests, fake_twilio):
+def test_send_job_a_new_batch_resends_to_previously_messaged_guests(pro_user, event, guests, fake_twilio):
     ada = guests[0]
     ada.whatsapp_sent_at = timezone.now() - timedelta(days=1)
     ada.save(update_fields=['whatsapp_sent_at'])

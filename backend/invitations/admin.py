@@ -111,14 +111,16 @@ class EventAdmin(admin.ModelAdmin):
         'background_image', 'theme_hero_image', 'theme_secondary_image',
         'qr_zone', 'name_zone', 'tag_zone',
         'security_pin', 'whatsapp_message_template',
-        'theme', 'theme_data', 'guest_app_template', 'features', 'plan_tier',
+        'theme', 'theme_data', 'guest_app_template', 'features', 'plan_tier', 'second_tier',
+        'auto_invites_used', 'auto_reminders_used',
     ]
+    readonly_fields = ['auto_invites_used', 'auto_reminders_used']
     inlines = [EventMemberInline, ReminderInline, EventGiftLinkInline]
 
 
 @admin.register(PlanTier)
 class PlanTierAdmin(admin.ModelAdmin):
-    list_display = ['name', 'code', 'price_naira', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'gallery', 'is_active', 'sort_order']
+    list_display = ['name', 'code', 'price_naira', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'auto_reminders', 'gallery', 'is_active', 'sort_order']
     list_editable = ['guest_limit', 'extra_pack_price_kobo', 'is_active', 'sort_order']
     prepopulated_fields = {'code': ('name',)}
 

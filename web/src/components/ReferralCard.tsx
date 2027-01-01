@@ -26,7 +26,8 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
       </h2>
       <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
         When they pay for their first plan, you get {data.percent}% of it as credit, up to {formatNaira(data.max_kobo)}.
-        Credit takes up to half off your own plans. It can&apos;t be paid out as cash.
+        Credit takes up to half off your own plans. It can&apos;t be paid out as cash. Plans where bidden sends the
+        invitations for you don&apos;t earn or use credit.
       </p>
       {data.on && (
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">

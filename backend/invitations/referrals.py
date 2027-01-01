@@ -5,6 +5,9 @@ plan, the host who shared it earns credit: a share of that payment, up to a cap
 (REFERRAL_CREDIT_PERCENT, REFERRAL_CREDIT_MAX_KOBO). Credit comes off the price
 of the host's own plans, up to half of each one. It is never paid out as cash.
 
+Plans where the app sends the invitations neither earn nor take credit: the
+messages cost nearly as much as the plan does.
+
 A full refund undoes both sides: credit earned from that payment is taken back,
 and credit used on it is returned.
 """
@@ -101,6 +104,9 @@ def usable_kobo(user, price_kobo: int, **purchase) -> int:
     same = _same_checkout(user, price_kobo, **purchase)
     if same:
         return same.credit_kobo
+    tier = purchase.get('tier')
+    if tier is not None and tier.auto_send:
+        return 0
     held = _open_checkouts(user).aggregate(n=Sum('credit_kobo'))['n'] or 0
     # Whole naira, so the price stays tidy.
     most = price_kobo // MAX_SHARE // 100 * 100
@@ -133,6 +139,8 @@ def on_paid(payment: Payment) -> None:
         ReferralCredit.objects.create(
             user_id=payment.user_id, kind=SPENT, amount_kobo=payment.credit_kobo, payment=payment,
         )
+    if payment.tier is not None and payment.tier.auto_send:
+        return
     profile = UserProfile.objects.filter(user_id=payment.user_id).first()
     if profile is None or not profile.referred_by_id or profile.referred_by_id == payment.user_id:
         return

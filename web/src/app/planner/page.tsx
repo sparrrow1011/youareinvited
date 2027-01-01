@@ -121,7 +121,8 @@ function PassCard({
                 {pass.plans[0]?.monthly_guest_limit
                   ? ` ${pass.plans[0].monthly_guest_limit.toLocaleString()} guests a month across them,`
                   : ' no guest limit,'}
-                {' '}automatic WhatsApp sending and reminders. Pay once; nothing renews by itself.
+                {' '}and a WhatsApp reminder for the first 100 guests of each event who haven&apos;t replied. Having
+                bidden send the invitations is bought per event. Pay once; nothing renews by itself.
               </p>
             </>
           )}
