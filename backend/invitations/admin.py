@@ -118,8 +118,8 @@ class EventAdmin(admin.ModelAdmin):
 
 @admin.register(PlanTier)
 class PlanTierAdmin(admin.ModelAdmin):
-    list_display = ['name', 'code', 'price_naira', 'guest_limit', 'removes_watermark', 'auto_send', 'gallery', 'is_active', 'sort_order']
-    list_editable = ['guest_limit', 'is_active', 'sort_order']
+    list_display = ['name', 'code', 'price_naira', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'gallery', 'is_active', 'sort_order']
+    list_editable = ['guest_limit', 'extra_pack_price_kobo', 'is_active', 'sort_order']
     prepopulated_fields = {'code': ('name',)}
 
     @admin.display(description='Price (₦)', ordering='price_kobo')
@@ -186,8 +186,8 @@ class RefundAdmin(admin.ModelAdmin):
 
 @admin.register(PlannerPlan)
 class PlannerPlanAdmin(admin.ModelAdmin):
-    list_display = ['name', 'code', 'price_naira', 'days', 'event_limit', 'is_active', 'sort_order']
-    list_editable = ['days', 'event_limit', 'is_active', 'sort_order']
+    list_display = ['name', 'code', 'price_naira', 'days', 'event_limit', 'monthly_guest_limit', 'extra_pack_price_kobo', 'is_active', 'sort_order']
+    list_editable = ['days', 'event_limit', 'monthly_guest_limit', 'extra_pack_price_kobo', 'is_active', 'sort_order']
     prepopulated_fields = {'code': ('name',)}
 
     @admin.display(description='Price (₦)', ordering='price_kobo')

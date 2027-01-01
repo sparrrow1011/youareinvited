@@ -1076,6 +1076,11 @@ export interface EventPlan {
   gallery: boolean;
   /** Paid events can name several gates. */
   multiple_gates: boolean;
+  /** Guests bought on top of the tier's limit (already included in guest_limit). */
+  extra_guests: number;
+  pack_size: number;
+  /** Price of `pack_size` more guests, when this event's plan sells them. */
+  pack_price_kobo: number | null;
 }
 
 export interface PlanTier {
@@ -1083,6 +1088,8 @@ export interface PlanTier {
   name: string;
   price_kobo: number;
   guest_limit: number | null;
+  /** Price of 100 more guests on top of guest_limit, when sold. */
+  extra_pack_price_kobo: number | null;
   removes_watermark: boolean;
   auto_send: boolean;
   gallery: boolean;
@@ -1102,12 +1109,14 @@ export interface PlansResponse {
 export interface PaymentRecord {
   id: string;
   reference: string;
-  kind: 'event_plan' | 'planner_pass';
+  kind: 'event_plan' | 'planner_pass' | 'guest_pack';
   event: string | null;
   event_name: string;
   tier: string | null;
-  /** What was bought: the event tier's name or the planner plan's. */
+  /** What was bought: the event tier's name, the planner plan's, or "300 extra guests". */
   tier_name: string;
+  /** Extra guests bought (guest packs only). */
+  guests: number;
   /** What was charged, after any credit. */
   amount_kobo: number;
   credit_kobo: number;
@@ -1119,17 +1128,21 @@ export interface PaymentRecord {
   created_at: string;
 }
 
-/** Error body when an event is at its guest limit (HTTP 402). */
+/** Error body when an event is at its guest limit, or a planner at their month's guests (HTTP 402). */
 export interface GuestLimitError {
   detail: string;
-  code: 'guest_limit_reached';
+  code: 'guest_limit_reached' | 'planner_guest_limit_reached';
   guest_limit: number;
   guest_count: number;
   requested: number;
+  /** Price of 100 more guests, when they can be bought. */
+  pack_price_kobo: number | null;
 }
 
-export const isGuestLimitError = (data: unknown): data is GuestLimitError =>
-  typeof data === 'object' && data !== null && (data as { code?: string }).code === 'guest_limit_reached';
+export const isGuestLimitError = (data: unknown): data is GuestLimitError => {
+  const code = typeof data === 'object' && data !== null ? (data as { code?: string }).code : undefined;
+  return code === 'guest_limit_reached' || code === 'planner_guest_limit_reached';
+};
 
 const NAIRA = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });
 
@@ -1149,6 +1162,13 @@ export const billingService = {
     const response = await api.post(`/events/${eventId}/checkout/`, { tier });
     return response.data;
   },
+
+  /** Starts a Paystack checkout for `packs` × 100 more guests on this event. */
+  buyGuests: async (
+    eventId: string,
+    packs: number,
+  ): Promise<{ authorization_url: string; reference: string; amount_kobo: number; guests: number }> =>
+    (await api.post(`/events/${eventId}/guest_pack/`, { packs })).data,
 
   verify: async (reference: string): Promise<{ payment: PaymentRecord; event_plan?: EventPlan }> => {
     const response = await api.post('/payments/verify/', { reference });
@@ -1845,8 +1865,23 @@ export interface PlannerPlan {
   days: number;
   price_kobo: number;
   event_limit: number;
+  /** Guests a month across covered events; null = no limit. */
+  monthly_guest_limit: number | null;
+  extra_pack_price_kobo: number | null;
   /** Referral credit that comes off the price at checkout. */
   credit_kobo?: number;
+}
+
+/** The planner's guests this month across the events their pass covers. */
+export interface PlannerGuests {
+  monthly_limit: number | null;
+  /** Bought for this month. */
+  extra: number;
+  /** monthly_limit + extra; null = no limit. */
+  limit: number | null;
+  used: number;
+  pack_size: number;
+  pack_price_kobo: number | null;
 }
 
 export interface PlannerPass {
@@ -1858,6 +1893,7 @@ export interface PlannerPass {
   days_left: number | null;
   event_limit: number;
   covered_count: number;
+  guests: PlannerGuests;
   plans: PlannerPlan[];
   payments_enabled: boolean;
 }
@@ -1932,6 +1968,9 @@ export const plannerService = {
   /** Starts a Paystack checkout for a pass; send the browser to `authorization_url`. */
   checkout: async (plan: string): Promise<{ authorization_url: string; reference: string }> =>
     (await api.post('/planner/checkout/', { plan })).data,
+  /** Starts a Paystack checkout for `packs` × 100 more guests this month. */
+  buyGuests: async (packs: number): Promise<{ authorization_url: string; reference: string }> =>
+    (await api.post('/planner/guest_pack/', { packs })).data,
   verify: async (reference: string): Promise<{ payment: PaymentRecord; planner?: PlannerPass }> =>
     (await api.post('/payments/verify/', { reference })).data,
   getBoard: async (): Promise<PlannerBoard> => (await api.get('/planner/events/')).data,

@@ -92,6 +92,10 @@ class UserProfile(models.Model):
     )
     planner_until = models.DateTimeField(null=True, blank=True)
     planner_reminded_at = models.DateTimeField(null=True, blank=True)
+    # Guests bought on top of the planner plan's monthly allowance; they count
+    # only in the month they were bought for (planner_extra_month, its first day).
+    planner_extra_guests = models.PositiveIntegerField(default=0)
+    planner_extra_month = models.DateField(null=True, blank=True)
     # Bumped by "sign out everywhere" and password changes; tokens carry it as `sv`.
     session_version = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -142,6 +146,10 @@ class PlanTier(models.Model):
     removes_watermark = models.BooleanField(default=True)
     auto_send = models.BooleanField(default=True, help_text='App sends WhatsApp invitations itself.')
     gallery = models.BooleanField(default=True, help_text='Guest photo gallery.')
+    extra_pack_price_kobo = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Price in kobo of 100 more guests on top of the guest limit. Leave empty to not sell them.',
+    )
     is_active = models.BooleanField(default=True, help_text='Inactive tiers cannot be bought.')
     sort_order = models.PositiveSmallIntegerField(default=0)
 
@@ -249,6 +257,8 @@ class Event(models.Model):
     plan_tier = models.ForeignKey(
         PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='events',
     )
+    # Guests bought on top of the tier's guest limit (see guest_packs.py).
+    extra_guests = models.PositiveIntegerField(default=0)
     # Set once the default reminders were created, so deleting them sticks.
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
@@ -695,6 +705,7 @@ class Payment(models.Model):
     class Kind(models.TextChoices):
         EVENT_PLAN = 'event_plan', 'Event plan'
         PLANNER_PASS = 'planner_pass', 'Planner plan'
+        GUEST_PACK = 'guest_pack', 'Extra guests'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name='payments')
@@ -710,6 +721,8 @@ class Payment(models.Model):
     previous_tier = models.ForeignKey(
         PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
     )
+    # Extra guests bought (kind GUEST_PACK): for `event`, or for the planner's month when no event.
+    guests = models.PositiveIntegerField(default=0)
     amount_kobo = models.PositiveIntegerField(help_text='What was charged, after any referral credit.')
     credit_kobo = models.PositiveIntegerField(default=0, help_text='Referral credit taken off the price.')
     authorization_url = models.URLField(
@@ -736,6 +749,8 @@ class Payment(models.Model):
     def label(self) -> str:
         if self.kind == self.Kind.PLANNER_PASS:
             return self.planner_plan.name if self.planner_plan_id else 'Planner plan'
+        if self.kind == self.Kind.GUEST_PACK:
+            return f'{self.guests:,} extra guests'
         return self.tier.name if self.tier_id else 'Event plan'
 
 
@@ -1384,6 +1399,14 @@ class PlannerPlan(models.Model):
     days = models.PositiveSmallIntegerField(help_text='How long one pass lasts.')
     price_kobo = models.PositiveIntegerField(help_text='Price in kobo (₦1 = 100 kobo).')
     event_limit = models.PositiveSmallIntegerField(default=10, help_text='Upcoming events covered at once.')
+    monthly_guest_limit = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Guests a month that can be added across covered events. Leave empty for no limit.',
+    )
+    extra_pack_price_kobo = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Price in kobo of 100 more guests for the current month. Leave empty to not sell them.',
+    )
     is_active = models.BooleanField(default=True, help_text='Inactive plans cannot be bought.')
     sort_order = models.PositiveSmallIntegerField(default=0)
 

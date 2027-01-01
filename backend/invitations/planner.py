@@ -3,8 +3,10 @@ Planner workspace and planner plan (roadmap 2.6).
 
 A planner buys a pass (monthly or yearly, paid once on Paystack, nothing is
 charged automatically). While it lasts it covers up to `event_limit` upcoming
-events they own or run as planner: every paid feature, no guest limit, no
-watermark. Each pass adds its days to `UserProfile.planner_until`.
+events they own or run as planner: every paid feature and no watermark. Guests
+added to those events share the plan's monthly allowance (`monthly_guest_limit`,
+topped up with packs, see guest_packs.py). Each pass adds its days to
+`UserProfile.planner_until`.
 
 The workspace itself is free: every event the person runs, with the numbers
 that matter, and their own client records.
@@ -34,6 +36,7 @@ from .checklist import checklist, with_counts
 from .models import (
     AsoEbiOrder, Event, Gift, Invitation, Payment, PlannerClient, PlannerEvent, PlannerPlan, UserProfile,
 )
+from .guest_packs import planner_month
 from .plans import plan_summary
 
 logger = logging.getLogger(__name__)
@@ -47,7 +50,7 @@ REMIND_BEFORE = timedelta(days=3)  # email the planner this long before their pa
 class PlannerPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlannerPlan
-        fields = ['code', 'name', 'days', 'price_kobo', 'event_limit']
+        fields = ['code', 'name', 'days', 'price_kobo', 'event_limit', 'monthly_guest_limit', 'extra_pack_price_kobo']
 
 
 def _profile(user) -> UserProfile:
@@ -93,6 +96,7 @@ def pass_summary(user) -> dict:
         'days_left': days_left,
         'event_limit': event_limit(profile),
         'covered_count': covered_count(user),
+        'guests': planner_month(user),
         'plans': plans,
         'has_brand': profile.has_brand_identity(),
         'payments_enabled': paystack.is_configured(),

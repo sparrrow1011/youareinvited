@@ -43,7 +43,43 @@ type EventChange = { client?: string | null; covered?: boolean; show_brand?: boo
 
 // ── Pass ──────────────────────────────────────────────────────
 
-function PassCard({ pass, onPay, paying }: { pass: PlannerPass; onPay: (code: string) => void; paying: string }) {
+function GuestsThisMonth({ pass, onBuyGuests, paying }: { pass: PlannerPass; onBuyGuests: () => void; paying: string }) {
+  const { limit, used, extra, pack_size: packSize, pack_price_kobo: packPrice } = pass.guests;
+  if (limit === null) return null;
+  const share = Math.min(used / Math.max(limit, 1), 1);
+  return (
+    <div className="mt-5">
+      <p className="text-sm text-on-surface-variant">
+        Guests this month: <strong className="text-on-surface">{used.toLocaleString()} of {limit.toLocaleString()}</strong>
+        {extra > 0 && ` (${extra.toLocaleString()} added)`} across your covered events. Starts again on the 1st.
+      </p>
+      <div
+        className="mt-2 h-2 w-full max-w-md bg-surface-container rounded-full overflow-hidden"
+        role="progressbar"
+        aria-label="Guests this month"
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={used}
+      >
+        <div className={`h-full rounded-full ${share >= 0.8 ? 'bg-tertiary' : 'bg-brand'}`} style={{ width: `${share * 100}%` }} />
+      </div>
+      {packPrice !== null && (
+        <button
+          type="button"
+          onClick={onBuyGuests}
+          disabled={!pass.payments_enabled || Boolean(paying)}
+          className="mt-3 rounded-full border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-brand-container/20 disabled:opacity-50"
+        >
+          {paying === 'guests' ? 'Opening Paystack…' : `Add ${packSize.toLocaleString()} guests for ${formatNaira(packPrice)}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PassCard({
+  pass, onPay, onBuyGuests, paying,
+}: { pass: PlannerPass; onPay: (code: string) => void; onBuyGuests: () => void; paying: string }) {
   const periodLabel = (days: number) => (days >= 365 ? 'year' : days >= 28 && days <= 31 ? 'month' : `${days} days`);
 
   return (
@@ -75,13 +111,17 @@ function PassCard({ pass, onPay, paying }: { pass: PlannerPass; onPay: (code: st
                   style={{ width: `${Math.min(pass.covered_count / Math.max(pass.event_limit, 1), 1) * 100}%` }}
                 />
               </div>
+              <GuestsThisMonth pass={pass} onBuyGuests={onBuyGuests} paying={paying} />
             </>
           ) : (
             <>
               <h2 id="planner-plan-title" className="font-headline text-2xl">Run every client&apos;s event on one plan</h2>
               <p className="mt-2 text-sm text-on-surface-variant">
                 Covers up to {pass.event_limit} upcoming events you create or run as planner: no watermark,
-                no guest limit, automatic WhatsApp sending and reminders. Pay once; nothing renews by itself.
+                {pass.plans[0]?.monthly_guest_limit
+                  ? ` ${pass.plans[0].monthly_guest_limit.toLocaleString()} guests a month across them,`
+                  : ' no guest limit,'}
+                {' '}automatic WhatsApp sending and reminders. Pay once; nothing renews by itself.
               </p>
             </>
           )}
@@ -438,7 +478,9 @@ function PlannerWorkspace() {
     const start = reference
       ? plannerService.verify(reference).then((result) => {
         setNotice(result.payment.status === 'success'
-          ? 'Payment received. Your planner plan is active.'
+          ? result.payment.kind === 'guest_pack'
+            ? `Payment received. ${result.payment.guests.toLocaleString()} more guests added for this month.`
+            : 'Payment received. Your planner plan is active.'
           : 'We are still confirming your payment. Refresh in a minute.');
         router.replace('/planner');
       }).catch(() => setError('Could not confirm the payment yet. Refresh in a minute.'))
@@ -457,6 +499,18 @@ function PlannerWorkspace() {
     setError('');
     try {
       const { authorization_url } = await plannerService.checkout(code);
+      window.location.href = authorization_url;
+    } catch (err) {
+      setError(errorText(err, 'Could not start the payment.'));
+      setPaying('');
+    }
+  };
+
+  const buyGuests = async () => {
+    setPaying('guests');
+    setError('');
+    try {
+      const { authorization_url } = await plannerService.buyGuests(1);
       window.location.href = authorization_url;
     } catch (err) {
       setError(errorText(err, 'Could not start the payment.'));
@@ -527,7 +581,7 @@ function PlannerWorkspace() {
             <div className={`${CARD} h-40 animate-pulse`} aria-label="Loading" />
           ) : (
             <>
-              <PassCard pass={pass} onPay={pay} paying={paying} />
+              <PassCard pass={pass} onPay={pay} onBuyGuests={buyGuests} paying={paying} />
 
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {[

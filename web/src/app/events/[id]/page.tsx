@@ -345,7 +345,9 @@ export default function EventPage() {
         if (payment.status === 'success') {
           setPaymentNotice({
             tone: 'success',
-            text: `Payment received. This event is now on the ${payment.tier_name} plan. Invite cards are being updated.`,
+            text: payment.kind === 'guest_pack'
+              ? `Payment received. ${payment.guests.toLocaleString()} more guests can now be added to this event.`
+              : `Payment received. This event is now on the ${payment.tier_name} plan. Invite cards are being updated.`,
           });
           loadData();
         } else if (payment.status === 'pending') {
@@ -378,10 +380,12 @@ export default function EventPage() {
     tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  /** True if the error was an event at its guest limit; opens the upgrade dialog. */
+  /** True if the error was a guest limit. The event's own limit opens the upgrade dialog;
+   * a planner's monthly guests are bought on the Planner page, so that one just says so. */
   const handleGuestLimit = (err: unknown): boolean => {
     if (!isAxiosError(err) || err.response?.status !== 402 || !isGuestLimitError(err.response.data)) return false;
-    openUpgrade(err.response.data.detail);
+    if (err.response.data.code === 'planner_guest_limit_reached') setError(err.response.data.detail);
+    else openUpgrade(err.response.data.detail);
     return true;
   };
 

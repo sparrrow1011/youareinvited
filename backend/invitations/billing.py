@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 class PlanTierSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlanTier
-        fields = ['code', 'name', 'price_kobo', 'guest_limit', 'removes_watermark', 'auto_send', 'gallery']
+        fields = ['code', 'name', 'price_kobo', 'guest_limit', 'extra_pack_price_kobo', 'removes_watermark', 'auto_send', 'gallery']
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -55,7 +55,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = [
-            'id', 'reference', 'kind', 'event', 'event_name', 'tier', 'tier_name',
+            'id', 'reference', 'kind', 'event', 'event_name', 'tier', 'tier_name', 'guests',
             'amount_kobo', 'credit_kobo', 'refunded_kobo', 'currency', 'status', 'channel', 'paid_at', 'created_at',
         ]
 
@@ -117,21 +117,25 @@ def fulfill_payment(reference: str, transaction_data: dict) -> Payment | None:
         payment.failure_reason = ''
         payment.save()
 
-        referrals.on_paid(payment)
-        if payment.kind == Payment.Kind.PLANNER_PASS:
-            from .planner import activate_pass
-            activate_pass(payment)
-        elif payment.event_id:
-            event = Event.objects.select_for_update(of=('self',)).select_related('plan_tier').get(pk=payment.event_id)
-            # Never downgrade: if another payment already moved the event higher, keep it.
-            if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
-                event.plan_tier = payment.tier
-                event.save(update_fields=['plan_tier'])
-            # Paid events get their default RSVP reminders straight away.
-            from .reminders import ensure_default_reminders
-            ensure_default_reminders(event)
-            event_id = str(event.id)
-            transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
+        if payment.kind == Payment.Kind.GUEST_PACK:
+            from .guest_packs import fulfill
+            fulfill(payment)  # packs neither use nor earn referral credit
+        else:
+            referrals.on_paid(payment)
+            if payment.kind == Payment.Kind.PLANNER_PASS:
+                from .planner import activate_pass
+                activate_pass(payment)
+            elif payment.event_id:
+                event = Event.objects.select_for_update(of=('self',)).select_related('plan_tier').get(pk=payment.event_id)
+                # Never downgrade: if another payment already moved the event higher, keep it.
+                if event.plan_tier is None or event.plan_tier.price_kobo < payment.tier.price_kobo:
+                    event.plan_tier = payment.tier
+                    event.save(update_fields=['plan_tier'])
+                # Paid events get their default RSVP reminders straight away.
+                from .reminders import ensure_default_reminders
+                ensure_default_reminders(event)
+                event_id = str(event.id)
+                transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
 
     logger.info('Payment %s fulfilled: %s (%s).', reference, payment.label, payment.event_id or payment.user_id)
     return payment
@@ -258,7 +262,7 @@ def verify_payment(request):
             return Response({'detail': f'Could not confirm payment yet: {exc}'}, status=status.HTTP_502_BAD_GATEWAY)
 
     response = {'payment': PaymentSerializer(payment).data}
-    if payment.kind == Payment.Kind.PLANNER_PASS:
+    if payment.kind == Payment.Kind.PLANNER_PASS or (payment.kind == Payment.Kind.GUEST_PACK and not payment.event_id):
         from .planner import pass_summary
         response['planner'] = pass_summary(request.user)
     elif payment.event_id:

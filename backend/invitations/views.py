@@ -37,6 +37,7 @@ from .serializers import (
 from . import card_prints as printing, invite_message, occasions
 from . import tasks as jobs
 from . import billing
+from . import guest_packs
 from . import messaging
 from . import members
 from . import reminders as reminder_logic
@@ -1540,6 +1541,11 @@ class EventViewSet(viewsets.ModelViewSet):
     def checkout(self, request, pk=None):
         """POST /api/events/{id}/checkout/ {tier} — start a Paystack checkout to upgrade this event."""
         return billing.start_checkout(request, self.get_object())
+
+    @action(detail=True, methods=['post'])
+    def guest_pack(self, request, pk=None):
+        """POST /api/events/{id}/guest_pack/ {packs} — pay for 100 more guests per pack."""
+        return guest_packs.start_event_checkout(request, self.get_object())
 
     @action(detail=True, methods=['post'])
     def set_security_pin(self, request, pk=None):

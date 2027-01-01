@@ -141,7 +141,7 @@ export interface AdminRefund {
 export interface AdminPayment {
   id: string;
   reference: string;
-  kind: 'event_plan' | 'planner_pass';
+  kind: 'event_plan' | 'planner_pass' | 'guest_pack';
   label: string;
   user: { id: number; email: string };
   event: { id: string; name: string } | null;

@@ -9,7 +9,7 @@ from . import gifts
 from . import hostpay
 from . import celebrations
 from . import messaging_views
-from . import planner
+from . import guest_packs, planner
 from . import referrals
 from . import signups
 from . import wallet
@@ -36,6 +36,7 @@ urlpatterns = [
     path('referrals/', referrals.summary),
     path('planner/', planner.summary),
     path('planner/checkout/', planner.checkout),
+    path('planner/guest_pack/', guest_packs.planner_checkout),
     path('planner/events/', planner.events_board),
     path('planner/events/<uuid:event_id>/', planner.event_link),
     path('planner/clients/', planner.clients),

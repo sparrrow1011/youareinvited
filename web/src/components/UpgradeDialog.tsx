@@ -15,8 +15,11 @@ interface UpgradeDialogProps {
 
 const guestLabel = (limit: number | null) => (limit === null ? 'Unlimited guests' : `Up to ${limit.toLocaleString()} guests`);
 
+const MAX_PACKS = 50;
+
 const tierPerks = (tier: PlanTier) => [
   guestLabel(tier.guest_limit),
+  ...(tier.extra_pack_price_kobo ? [`Then ${formatNaira(tier.extra_pack_price_kobo)} per 100 more`] : []),
   ...(tier.removes_watermark ? ['No watermark on invite cards'] : []),
   ...(tier.auto_send ? ['WhatsApp invites sent for you'] : []),
   ...(tier.gallery ? ['Guest photo gallery'] : []),
@@ -33,6 +36,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
   const [loading, setLoading] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [packs, setPacks] = useState(1);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +64,22 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
     }
   };
 
+  const handleBuyGuests = async () => {
+    setPaying('guests');
+    setError('');
+    try {
+      const { authorization_url: url } = await billingService.buyGuests(eventId, packs);
+      window.location.assign(url);
+    } catch (err) {
+      const detail = isAxiosError(err) ? err.response?.data?.detail : undefined;
+      setError(typeof detail === 'string' ? detail : 'Could not start checkout. Please try again.');
+      setPaying(null);
+    }
+  };
+
   const currentPlan = plans?.event_plan;
+  const packPrice = currentPlan?.pack_price_kobo ?? null;
+  const packSize = currentPlan?.pack_size ?? 100;
 
   return (
     <Dialog
@@ -117,6 +136,54 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
         <p className="mt-6 text-sm text-on-surface-variant" role="status">
           Online payment isn&apos;t available right now. Please contact support to upgrade.
         </p>
+      )}
+
+      {plans && plans.payments_enabled && packPrice !== null && (
+        <section
+          aria-labelledby="more-guests-title"
+          className="mt-6 rounded-2xl border border-brand/40 bg-brand-container/10 p-5"
+        >
+          <h3 id="more-guests-title" className="font-headline text-xl">Add more guests</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            {formatNaira(packPrice)} for every {packSize.toLocaleString()} more guests on this event.
+            {currentPlan && currentPlan.extra_guests > 0
+              ? ` You've added ${currentPlan.extra_guests.toLocaleString()} so far.`
+              : ''}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="flex items-center rounded-full border border-outline-variant/40 bg-white/70">
+              <button
+                type="button"
+                onClick={() => setPacks((n) => Math.max(1, n - 1))}
+                disabled={packs <= 1 || paying !== null}
+                aria-label="Fewer guests"
+                className="h-10 w-10 rounded-full text-lg disabled:opacity-40"
+              >
+                −
+              </button>
+              <span className="min-w-24 text-center text-sm font-semibold" aria-live="polite">
+                {(packs * packSize).toLocaleString()} guests
+              </span>
+              <button
+                type="button"
+                onClick={() => setPacks((n) => Math.min(MAX_PACKS, n + 1))}
+                disabled={packs >= MAX_PACKS || paying !== null}
+                aria-label="More guests"
+                className="h-10 w-10 rounded-full text-lg disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleBuyGuests}
+              disabled={paying !== null}
+              className="px-6 py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim disabled:opacity-50 transition-colors"
+            >
+              {paying === 'guests' ? 'Opening Paystack…' : `Pay ${formatNaira(packs * packPrice)}`}
+            </button>
+          </div>
+        </section>
       )}
 
       {plans && plans.payments_enabled && (
