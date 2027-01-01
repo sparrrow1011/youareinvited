@@ -115,7 +115,10 @@ const isAuthFreePath = (url?: string): boolean => {
 const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
 
 const onGuestPage = (): boolean =>
-  typeof window !== 'undefined' && GUEST_PAGE_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix));
+  typeof window !== 'undefined' && (
+    GUEST_PAGE_PREFIXES.some((prefix) => window.location.pathname.startsWith(prefix))
+    || /^\/events\/[^/]+\/photos\/?$/.test(window.location.pathname)  // the venue's photo code
+  );
 
 const redirectToSessionExpiredLogin = (): void => {
   if (typeof window === 'undefined' || hasRedirectedForExpiredSession || onGuestPage()) {
