@@ -147,14 +147,34 @@ def activate_pass(payment: Payment) -> None:
     transaction.on_commit(lambda: auto_cover(user))
 
 
-def take_back_pass(payment: Payment) -> None:
-    """A fully refunded pass: remove the days it added."""
+def take_back_pass(payment: Payment) -> timedelta:
+    """A fully refunded pass: remove the days it added. Returns the time removed,
+    which is less than the whole pass once some of it has been used."""
     profile = UserProfile.objects.select_for_update().get(user_id=payment.user_id)
-    if not profile.planner_until:
-        return
     now = timezone.now()
-    profile.planner_until = max(profile.planner_until - timedelta(days=payment.planner_plan.days), now)
+    if not profile.planner_until or profile.planner_until <= now:
+        return timedelta()
+    before = profile.planner_until
+    profile.planner_until = max(before - timedelta(days=payment.planner_plan.days), now)
     profile.save(update_fields=['planner_until'])
+    return before - profile.planner_until
+
+
+def give_back_pass(payment: Payment, time_taken: timedelta) -> None:
+    """The refund failed: return the time `take_back_pass` removed, counted from now
+    if the pass has ended, so the wait for Paystack costs the planner nothing."""
+    profile = UserProfile.objects.select_for_update().get(user_id=payment.user_id)
+    now = timezone.now()
+    active = profile.planner_active()
+    profile.planner_until = (profile.planner_until if active else now) + time_taken
+    # Keep a pass bought meanwhile, unless this one covers more events.
+    if not active or payment.planner_plan.event_limit > event_limit(profile):
+        profile.planner_plan = payment.planner_plan
+    profile.planner_reminded_at = None
+    profile.save(update_fields=['planner_until', 'planner_plan', 'planner_reminded_at'])
+    user = payment.user
+    _refresh_cards(PlannerEvent.objects.filter(_upcoming(), planner=user, covered=True).values_list('event_id', flat=True))
+    transaction.on_commit(lambda: auto_cover(user))
 
 
 def on_event_joined(event: Event, user) -> None:

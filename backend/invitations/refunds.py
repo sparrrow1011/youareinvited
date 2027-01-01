@@ -1,10 +1,12 @@
 """
-Refunds on plan payments (roadmap 2.7): event upgrades and planner passes.
+Refunds on plan payments (roadmap 2.7): event upgrades, planner passes and guest packs.
 
 Staff start a refund from the admin app; it goes to Paystack straight away.
 A full refund also takes back what was bought (the event drops to the tier it
-had before, or the pass loses its days) and undoes any referral credit. Paystack confirms later by webhook
-(refund.processed / refund.failed).
+had before, the pass loses its days, or the extra guests go) and undoes any
+referral credit. Paystack confirms later by webhook (refund.processed /
+refund.failed). If the refund fails, the buyer still has paid, so all of that is
+put back.
 
 Aso-ebi and gift payments are not refunded here: that money settles straight
 to the host's bank, so it is the host's to return.
@@ -60,7 +62,11 @@ def kept_kobo(event: Event) -> int:
     return sum(p.amount_kobo + p.credit_kobo - refunded_kobo(p) for p in _kept_payments(event))
 
 
-def _undo_purchase(payment: Payment) -> bool:
+def _all_returned(payment: Payment) -> bool:
+    return refunded_kobo(payment) >= payment.amount_kobo
+
+
+def _undo_purchase(refund: Refund, payment: Payment) -> bool:
     if payment.kind == Payment.Kind.GUEST_PACK:
         from .guest_packs import take_back
         return take_back(payment)
@@ -68,7 +74,7 @@ def _undo_purchase(payment: Payment) -> bool:
         if not payment.planner_plan_id:
             return False
         from .planner import take_back_pass
-        take_back_pass(payment)
+        refund.pass_time_taken = take_back_pass(payment)
         return True
     if not payment.event_id:
         return False
@@ -82,6 +88,27 @@ def _undo_purchase(payment: Payment) -> bool:
     event_id = str(event.id)
     transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
     return True
+
+
+def _restore_purchase(refund: Refund, payment: Payment) -> None:
+    """The money never went back: give the buyer what they paid for again."""
+    if payment.kind == Payment.Kind.GUEST_PACK:
+        if refund.undid_purchase:
+            from .guest_packs import give_back
+            give_back(payment)
+    elif payment.kind == Payment.Kind.PLANNER_PASS:
+        if refund.pass_time_taken:
+            from .planner import give_back_pass
+            give_back_pass(payment, refund.pass_time_taken)
+    elif payment.event_id and payment.tier_id:
+        # Checked even when this refund did not lower the event itself: a later
+        # refund may have, because this payment no longer counted then.
+        event = Event.objects.select_for_update().get(pk=payment.event_id)
+        if set_tiers(event, [*event_tiers(event), payment.tier]):
+            event_id = str(event.id)
+            transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
+    refund.undid_purchase = False
+    refund.pass_time_taken = None
 
 
 def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) -> Refund:
@@ -112,8 +139,8 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
             paystack_refund_id=str(data.get('id') or '')[:32],
         )
         _apply_status(refund, data.get('status'))
-        if full:
-            refund.undid_purchase = _undo_purchase(payment)
+        if full and refund.status != Refund.Status.FAILED:
+            refund.undid_purchase = _undo_purchase(refund, payment)
         refund.save()
         _follow_with_credit(payment)
     logger.info('Refund %s of %s kobo on %s by %s.', refund.id, amount, payment.reference, getattr(by, 'id', None))
@@ -122,7 +149,7 @@ def start_refund(payment: Payment, *, amount_kobo: int | None, reason: str, by) 
 
 def _follow_with_credit(payment: Payment) -> None:
     """One refund or several: what counts is whether all the money is going back."""
-    referrals.follow_refunds(payment, all_returned=refunded_kobo(payment) >= payment.amount_kobo)
+    referrals.follow_refunds(payment, all_returned=_all_returned(payment))
 
 
 def _apply_status(refund: Refund, paystack_status: str | None, reason: str = '') -> None:
@@ -150,7 +177,17 @@ def apply_refund_webhook(event_name: str, data: dict) -> Refund | None:
     status_value = data.get('status') or event_name.split('.', 1)[1]
     with transaction.atomic():
         payment = Payment.objects.select_for_update().get(pk=refund.payment_id)
+        refund.refresh_from_db()  # webhooks repeat: read it again now that we hold the lock
+        was_returned = _all_returned(payment)
         _apply_status(refund, status_value, data.get('merchant_note') or data.get('customer_note') or '')
         refund.save()
+        is_returned = _all_returned(payment)
+        if was_returned and not is_returned:
+            _restore_purchase(refund, payment)
+            refund.save()
+        elif is_returned and not was_returned and refund.amount_kobo == payment.amount_kobo:
+            # Reported failed, then went through after all.
+            refund.undid_purchase = _undo_purchase(refund, payment)
+            refund.save()
         _follow_with_credit(payment)
     return refund

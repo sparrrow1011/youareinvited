@@ -192,8 +192,11 @@ def fulfill(payment: Payment) -> None:
         Event.objects.filter(pk=payment.event_id).update(extra_guests=F('extra_guests') + payment.guests)
         return
     UserProfile.objects.get_or_create(user_id=payment.user_id)
+    _add_to_month(payment, month_start(payment.paid_at))
+
+
+def _add_to_month(payment: Payment, month: date) -> None:
     profile = UserProfile.objects.select_for_update().get(user_id=payment.user_id)
-    month = month_start(payment.paid_at)
     if profile.planner_extra_month != month:
         profile.planner_extra_guests = 0
         profile.planner_extra_month = month
@@ -201,8 +204,15 @@ def fulfill(payment: Payment) -> None:
     profile.save(update_fields=['planner_extra_guests', 'planner_extra_month'])
 
 
+def _event_deleted(payment: Payment) -> bool:
+    """An event's pack whose event is gone. Without this it looks like a planner's pack."""
+    return not payment.event_id and bool(payment.event_name)
+
+
 def take_back(payment: Payment) -> bool:
     """A full refund: remove the pack's guests. Returns whether anything changed."""
+    if _event_deleted(payment):
+        return False
     with transaction.atomic():
         if payment.event_id:
             event = Event.objects.select_for_update().filter(pk=payment.event_id).first()
@@ -217,3 +227,14 @@ def take_back(payment: Payment) -> bool:
         profile.planner_extra_guests = max(profile.planner_extra_guests - payment.guests, 0)
         profile.save(update_fields=['planner_extra_guests'])
         return True
+
+
+def give_back(payment: Payment) -> None:
+    """The refund failed: return the guests `take_back` removed. A planner gets them
+    this month, even if the month they were for ended while Paystack decided."""
+    if _event_deleted(payment):
+        return
+    if payment.event_id:
+        Event.objects.filter(pk=payment.event_id).update(extra_guests=F('extra_guests') + payment.guests)
+        return
+    _add_to_month(payment, month_start())

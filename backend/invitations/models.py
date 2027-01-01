@@ -1508,6 +1508,8 @@ class Refund(models.Model):
     failure_reason = models.CharField(max_length=255, blank=True, default='')
     # A full refund takes back what was bought (the event's tier or the pass days).
     undid_purchase = models.BooleanField(default=False)
+    # Pass time removed by this refund, given back if the refund fails.
+    pass_time_taken = models.DurationField(null=True, blank=True)
     requested_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
     processed_at = models.DateTimeField(null=True, blank=True)
