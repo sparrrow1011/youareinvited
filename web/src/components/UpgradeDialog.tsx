@@ -13,18 +13,40 @@ interface UpgradeDialogProps {
   reason?: string;
 }
 
-const guestLabel = (limit: number | null) => (limit === null ? 'Unlimited guests' : `Up to ${limit.toLocaleString()} guests`);
-
 const MAX_PACKS = 50;
 
-const tierPerks = (tier: PlanTier) => [
-  guestLabel(tier.guest_limit),
-  ...(tier.extra_pack_price_kobo ? [`Then ${formatNaira(tier.extra_pack_price_kobo)} per 100 more`] : []),
-  ...(tier.removes_watermark ? ['No watermark on invite cards'] : []),
-  ...(tier.auto_send ? ['WhatsApp invites sent for you'] : []),
-  ...(tier.gallery ? ['Guest photo gallery'] : []),
-  'QR gate check-in',
+const KINDS = [
+  {
+    autoSend: true,
+    title: 'We send it for you',
+    intro: 'bidden messages your guests on WhatsApp. You press send once.',
+    perks: ['One WhatsApp invitation to each guest, sent by bidden'],
+  },
+  {
+    autoSend: false,
+    title: 'You send it yourself',
+    intro: 'You send from your own WhatsApp, one tap per guest. The message and link are written for you.',
+    perks: ['Each guest\'s message, ready to send from your WhatsApp'],
+  },
 ];
+
+const guestLabel = (limit: number | null) => (limit === null ? 'Any number of guests' : `Up to ${limit.toLocaleString()} guests`);
+
+/** What every plan in a group includes, so it is said once. */
+const sharedPerks = (tiers: PlanTier[]) => [
+  ...(tiers.every((t) => t.auto_reminders) ? ['One automatic reminder to each guest who hasn\'t replied'] : []),
+  ...(tiers.every((t) => t.removes_watermark) ? ['No watermark on invite cards'] : []),
+  ...(tiers.every((t) => t.gallery) ? ['Guest photo gallery'] : []),
+  'Several gates for check-in',
+];
+
+const PROBLEM_LABELS = {
+  already_unlocked: 'Included',
+  already_on_tier: 'Included',
+  loses_features: 'Smaller than your plan',
+  too_small: 'Too few guests',
+  not_ready: 'Coming soon',
+};
 
 /**
  * Lets an organizer pick a paid plan for one event and pay on Paystack.
@@ -37,6 +59,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
   const [paying, setPaying] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [packs, setPacks] = useState(1);
+  const [autoSend, setAutoSend] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +68,12 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
     setError('');
     billingService
       .getPlans(eventId)
-      .then((data) => { if (!cancelled) setPlans(data); })
+      .then((data) => {
+        if (cancelled) return;
+        setPlans(data);
+        // Open on a choice they can buy.
+        setAutoSend(data.tiers.some((tier) => tier.auto_send && !tier.problem));
+      })
       .catch(() => { if (!cancelled) setError('Could not load plans. Please try again.'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -80,6 +108,8 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
   const currentPlan = plans?.event_plan;
   const packPrice = currentPlan?.pack_price_kobo ?? null;
   const packSize = currentPlan?.pack_size ?? 100;
+  const kind = KINDS.find((k) => k.autoSend === autoSend) ?? KINDS[0];
+  const tiers = plans?.tiers.filter((tier) => tier.auto_send === autoSend) ?? [];
 
   return (
     <Dialog
@@ -88,7 +118,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
       labelledBy="upgrade-dialog-title"
       busy={paying !== null}
       backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
-      panelClassName="w-full max-w-3xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
+      panelClassName="w-full max-w-xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
     >
       <div className="flex items-start justify-between gap-4 mb-2">
         <div>
@@ -146,6 +176,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
           <h3 id="more-guests-title" className="font-headline text-xl">Add more guests</h3>
           <p className="mt-1 text-sm text-on-surface-variant">
             {formatNaira(packPrice)} for every {packSize.toLocaleString()} more guests on this event.
+            {currentPlan?.auto_send ? ' You message these guests from your own WhatsApp.' : ''}
             {currentPlan && currentPlan.extra_guests > 0
               ? ` You've added ${currentPlan.extra_guests.toLocaleString()} so far.`
               : ''}
@@ -187,51 +218,80 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
       )}
 
       {plans && plans.payments_enabled && (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-3">
-          {plans.tiers.map((tier) => {
-            const price = tier.upgrade_price_kobo ?? tier.price_kobo;
-            const credit = tier.credit_kobo ?? 0;
-            const included = price === 0;
-            const isUpgradeFromPaid = !included && price < tier.price_kobo;
-            return (
-              <li
-                key={tier.code}
-                className={`flex flex-col rounded-2xl border p-5 ${
-                  currentPlan?.tier === tier.code ? 'border-brand bg-brand-container/10' : 'border-outline-variant/30 bg-white/60'
+        <>
+          <fieldset className="mt-6 grid gap-3 sm:grid-cols-2">
+            <legend className="sr-only">Who sends the invitations</legend>
+            {KINDS.map((option) => (
+              <label
+                key={option.title}
+                className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${
+                  option.autoSend === autoSend ? 'border-brand bg-brand-container/10' : 'border-outline-variant/30'
                 }`}
               >
-                <h3 className="font-headline text-xl">{tier.name}</h3>
-                <p className="mt-2 text-2xl font-semibold text-on-surface">
-                  {included ? 'Included' : formatNaira(price)}
-                </p>
-                {isUpgradeFromPaid && (
-                  <p className="text-xs text-on-surface-variant">Difference from your current plan</p>
-                )}
-                {!included && credit > 0 && (
-                  <p className="text-xs text-brand">{formatNaira(credit)} credit comes off this</p>
-                )}
-                <ul className="mt-4 space-y-2 text-sm text-on-surface-variant flex-1">
-                  {tierPerks(tier).map((perk) => (
-                    <li key={perk} className="flex items-start gap-2">
-                      <span className="material-symbols-outlined text-base text-brand" aria-hidden="true">check</span>
-                      {perk}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  onClick={() => handlePay(tier)}
-                  disabled={included || paying !== null}
-                  className="mt-5 w-full py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {included
-                    ? currentPlan?.tier === tier.code ? 'Current plan' : 'Included'
-                    : paying === tier.code ? 'Opening Paystack…' : `Pay ${formatNaira(price - credit)}`}
-                </button>
+                <input
+                  type="radio"
+                  name="plan-kind"
+                  checked={option.autoSend === autoSend}
+                  disabled={paying !== null}
+                  onChange={() => setAutoSend(option.autoSend)}
+                  className="mt-1 accent-brand"
+                />
+                <span>
+                  <span className="block font-semibold text-on-surface">{option.title}</span>
+                  <span className="mt-1 block text-sm text-on-surface-variant">{option.intro}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <ul className="mt-5 space-y-2 text-sm text-on-surface-variant">
+            {[...kind.perks, ...sharedPerks(tiers)].map((perk) => (
+              <li key={perk} className="flex items-start gap-2">
+                <span className="material-symbols-outlined text-base text-brand" aria-hidden="true">check</span>
+                {perk}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+
+          <ul className="mt-5 divide-y divide-outline-variant/20 rounded-2xl border border-outline-variant/30">
+            {tiers.map((tier) => {
+              const price = tier.upgrade_price_kobo ?? tier.price_kobo;
+              const credit = tier.credit_kobo ?? 0;
+              const isCurrent = currentPlan?.tier === tier.code;
+              return (
+                <li key={tier.code} className="flex items-center justify-between gap-4 p-4">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-on-surface">{guestLabel(tier.guest_limit)}</h3>
+                    {!tier.problem && price < tier.price_kobo && (
+                      <p className="text-xs text-on-surface-variant">
+                        {formatNaira(tier.price_kobo)}, less what you already paid
+                      </p>
+                    )}
+                    {!tier.problem && credit > 0 && (
+                      <p className="text-xs text-brand">{formatNaira(credit)} credit comes off this</p>
+                    )}
+                  </div>
+                  {tier.problem ? (
+                    <p className="shrink-0 text-right text-sm text-on-surface-variant">
+                      {isCurrent ? 'Current plan' : PROBLEM_LABELS[tier.problem.code]}
+                      {(tier.problem.code === 'not_ready' || tier.problem.code === 'too_small') && ` · ${formatNaira(price)}`}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handlePay(tier)}
+                      disabled={paying !== null}
+                      aria-label={`Pay ${formatNaira(price - credit)} for ${guestLabel(tier.guest_limit).toLowerCase()}`}
+                      className="min-h-11 shrink-0 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {paying === tier.code ? 'Opening Paystack…' : `Pay ${formatNaira(price - credit)}`}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       <p className="mt-6 text-xs text-on-surface-variant">

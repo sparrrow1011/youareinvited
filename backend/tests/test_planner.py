@@ -12,7 +12,7 @@ from invitations import paystack
 from invitations.billing import fulfill_payment
 from invitations.models import (
     AsoEbi, AsoEbiOrder, Event, EventInvite, EventMember, Gift, GiftPage, Invitation, Payment,
-    PlannerClient, PlannerEvent, PlannerPlan, UserProfile,
+    PlannerClient, PlannerEvent, PlannerPlan, PlanTier, UserProfile,
 )
 from invitations.planner import send_expiry_reminders
 from invitations.plans import SOURCE_FREE, SOURCE_PLANNER, event_plan
@@ -61,6 +61,7 @@ def api(planner):
 
 @pytest.fixture
 def paystack_on(settings, monkeypatch):
+    monkeypatch.setattr('invitations.messaging.whatsapp_configured', lambda: True)
     settings.PAYSTACK_SECRET_KEY = 'sk_test_unit_tests_only'
     settings.FRONTEND_URL = 'https://app.example.test'
     calls = []
@@ -107,7 +108,9 @@ def test_checkout_then_payment_starts_the_pass_and_covers_events(
     assert summary['covered_count'] == 2
     assert event_plan(Event.objects.get(pk=first.pk)).source == SOURCE_PLANNER
     plan = event_plan(Event.objects.get(pk=second.pk))
-    assert plan.guest_limit is None and plan.watermark is False and plan.auto_send is True
+    assert plan.guest_limit is None and plan.watermark is False
+    assert plan.auto_reminders is True and plan.reminder_limit == 100
+    assert plan.auto_send is False  # invitations sent by the app are bought per event
 
 
 def test_a_second_pass_adds_its_days_after_the_first(planner):
@@ -218,14 +221,29 @@ def test_new_events_and_planner_invites_are_covered_automatically(api, planner, 
     assert PlannerEvent.objects.get(event=event, planner=planner).covered is True
 
 
-def test_an_event_covered_by_a_planner_cannot_be_bought(planner, host, settings):
+def test_a_covered_event_can_only_buy_automatic_sending(planner, host, settings):
     settings.PAYSTACK_SECRET_KEY = 'sk_test_unit_tests_only'
     give_pass(planner)
     event = make_event(planner)
     PlannerEvent.objects.create(planner=planner, event=event, covered=True)
-    response = client_for(planner).post(f'/api/events/{event.id}/checkout/', {'tier': 'celebration'}, format='json')
+    response = client_for(planner).post(f'/api/events/{event.id}/checkout/', {'tier': 'self-200'}, format='json')
     assert response.status_code == 400
     assert response.data['code'] == 'already_unlocked'
+
+    event.plan_tier = PlanTier.objects.get(code='send-200')
+    event.save()
+    plan = event_plan(Event.objects.get(pk=event.pk))
+    assert plan.source == SOURCE_PLANNER and plan.guest_limit is None
+    assert plan.auto_send is True and plan.invite_limit == 200 and plan.reminder_limit == 200
+
+
+def test_a_covered_event_can_check_out_automatic_sending(planner, paystack_on):
+    give_pass(planner)
+    event = make_event(planner)
+    PlannerEvent.objects.create(planner=planner, event=event, covered=True)
+    response = client_for(planner).post(f'/api/events/{event.id}/checkout/', {'tier': 'send-200'}, format='json')
+    assert response.status_code == 201
+    assert response.data['amount_kobo'] == 24_000_00
 
 
 # ── the board ─────────────────────────────────────────────────────────────

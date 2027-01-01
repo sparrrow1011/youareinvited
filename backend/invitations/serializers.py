@@ -422,7 +422,11 @@ class EventSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         schedule_items = validated_data.pop('schedule_items', None)
         gift_links = validated_data.pop('gift_links', None)
-        event = super().update(instance, validated_data)
+        # Save only what was sent: a payment or a running send can change the rest meanwhile.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=list(validated_data))
+        event = instance
         if schedule_items is not None:
             self._replace_schedule_items(event, schedule_items)
         if gift_links is not None:

@@ -348,26 +348,28 @@ def test_channels_endpoint(auth_client):
 
 
 @pytest.mark.django_db
-def test_send_job_does_not_repeat_a_batch(termii, event):
+def test_send_job_does_not_repeat_a_batch(termii, paid_event):
+    event = paid_event
     ada = guest(event, 'Ada', '+2348060681740')
     kwargs = dict(
         event_id=str(event.id), invitation_ids=[str(ada.id)], channel='sms',
         message_template='', batch_started_at='2026-01-01T00:00:00+00:00',
     )
     assert jobs.send_invitations.call(**kwargs)['sent'] == 1
-    assert jobs.send_invitations.call(**kwargs) == {'sent': 0, 'failed': 0, 'skipped': 1, 'sms_fallbacks': 0}
+    assert jobs.send_invitations.call(**kwargs) == {'sent': 0, 'failed': 0, 'skipped': 1, 'sms_fallbacks': 0, 'over_limit': 0}
     assert len(termii.calls) == 1
 
 
 @pytest.mark.django_db
-def test_send_job_counts_fallbacks(termii, event):
+def test_send_job_counts_fallbacks(termii, paid_event):
+    event = paid_event
     termii.fail_paths = {'/api/send/template'}
     ada = guest(event, 'Ada', '+2348060681740')
     result = jobs.send_invitations.call(
         event_id=str(event.id), invitation_ids=[str(ada.id)], channel='whatsapp_sms',
         message_template='', batch_started_at='2026-01-01T00:00:00+00:00',
     )
-    assert result == {'sent': 1, 'failed': 0, 'skipped': 0, 'sms_fallbacks': 1}
+    assert result == {'sent': 1, 'failed': 0, 'skipped': 0, 'sms_fallbacks': 1, 'over_limit': 0}
 
 
 # ── delivery reports ─────────────────────────────────────────────────────────

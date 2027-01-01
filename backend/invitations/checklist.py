@@ -99,9 +99,9 @@ def _step_state(step, event, plan):
             return False, 'Add guests first.'
         return sent >= guests, f'{sent} of {guests} sent.'
     if step.key == 'reminders':
-        if not plan.auto_send:
+        if not plan.auto_reminders:
             return False, 'Comes with a paid plan.'
-        return event.cl_reminders > 0, 'Reminders go to guests who haven\'t replied.'
+        return event.cl_reminders > 0, 'One reminder goes to each guest who hasn\'t replied.'
     if step.key == 'team':
         people = event.cl_members
         if people:

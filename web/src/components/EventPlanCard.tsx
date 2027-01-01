@@ -11,7 +11,10 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
   const used = limited ? Math.min(plan.guest_count / Math.max(plan.guest_limit ?? 1, 1), 1) : 0;
   const nearLimit = limited && used >= 0.8;
   const unlocked = plan.source === 'account_pro' || plan.source === 'planner';
-  const canUpgrade = !unlocked && limited;
+  // A planner's pass covers everything except invitations sent by bidden.
+  const canAddSending = plan.source === 'planner' && !plan.auto_send;
+  const canAddMore = plan.source === 'planner' && plan.auto_send && plan.invites_left !== null;
+  const canUpgrade = canAddSending || canAddMore || (!unlocked && limited);
 
   return (
     <section
@@ -22,7 +25,7 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
         <p className="text-on-surface-variant text-xs font-semibold uppercase tracking-widest mb-2">Event plan</p>
         <h2 id="event-plan-title" className="font-headline text-2xl">
           {plan.tier_name}
-          {unlocked && (
+          {unlocked && !canAddSending && (
             <span className="ml-2 align-middle text-xs font-semibold text-brand">All features included</span>
           )}
         </h2>
@@ -33,6 +36,9 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
               ? `${plan.guest_count.toLocaleString()} guests · counts toward the planner's guests this month`
               : `${plan.guest_count.toLocaleString()} guests · no limit`}
           {plan.watermark ? ' · Cards carry a watermark' : ''}
+          {plan.auto_send && plan.invites_left !== null
+            ? ` · ${plan.invites_left.toLocaleString()} invitation${plan.invites_left === 1 ? '' : 's'} left for bidden to send`
+            : ''}
         </p>
         {limited && (
           <div
@@ -56,7 +62,7 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
           onClick={onUpgrade}
           className="shrink-0 px-6 py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim transition-colors"
         >
-          {plan.is_paid ? 'Upgrade plan' : 'Upgrade event'}
+          {canAddSending ? 'Have bidden send invitations' : canAddMore ? 'Get more invitations' : plan.is_paid ? 'Upgrade plan' : 'Upgrade event'}
         </button>
       )}
     </section>

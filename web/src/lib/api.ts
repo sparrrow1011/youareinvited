@@ -661,6 +661,8 @@ export interface Invitation {
   updated_at: string;
   invitation_url: string;
   whatsapp_share_url: string;
+  /** When the invitation last went out on WhatsApp, from the app or by the host. */
+  whatsapp_sent_at?: string | null;
   brand_name: string;
   brand_logo_url: string | null;
   show_event_branding: boolean;
@@ -923,7 +925,7 @@ export const invitationService = {
   },
 
   // Bulk send WhatsApp messages
-  /** Paid events send automatically on `channel`; free events get wa.me links. */
+  /** Plans that send for the host. Others use each guest's whatsapp_share_url and markSent. */
   bulkSendWhatsApp: async (
     eventId: string,
     invitationIds: string[],
@@ -935,6 +937,8 @@ export const invitationService = {
     timestamp: string;
     sent_via: 'termii' | 'meta' | 'twilio' | 'sms' | 'wa_me';
     channel?: SendChannel;
+    /** Guests left out because the app already sent theirs. */
+    already_sent_count?: number;
     /** True when messages are being sent by a background job. */
     queued?: boolean;
   }> => {
@@ -944,6 +948,11 @@ export const invitationService = {
       ...(channel ? { channel } : {}),
     });
     return response.data;
+  },
+
+  /** The host opened WhatsApp to send these guests their invitation themselves. */
+  markSent: async (eventId: string, invitationIds: string[]): Promise<void> => {
+    await api.post('/invitations/mark_sent/', { event: eventId, invitation_ids: invitationIds });
   },
 };
 
@@ -1035,8 +1044,10 @@ export interface EventReminders {
   /** False on free events: reminders come with a paid plan. */
   available: boolean;
   channels: MessagingChannels;
-  /** Guests with no RSVP and a phone number: who the next reminder goes to. */
+  /** Guests with no RSVP, a phone number and no reminder yet: who the next one goes to. */
   audience_count: number;
+  /** Reminders left on the plan; null = no limit. */
+  reminders_left: number | null;
   max_reminders: number;
   reminders: Reminder[];
 }
@@ -1073,6 +1084,9 @@ export interface EventPlan {
   guest_count: number;
   watermark: boolean;
   auto_send: boolean;
+  auto_reminders: boolean;
+  /** Invitations the app can still send for this event; null = no limit. */
+  invites_left: number | null;
   gallery: boolean;
   /** Paid events can name several gates. */
   multiple_gates: boolean;
@@ -1091,8 +1105,12 @@ export interface PlanTier {
   /** Price of 100 more guests on top of guest_limit, when sold. */
   extra_pack_price_kobo: number | null;
   removes_watermark: boolean;
+  /** The app messages the guests. False: the host sends from their own WhatsApp. */
   auto_send: boolean;
+  auto_reminders: boolean;
   gallery: boolean;
+  /** Why the event can't buy this plan, when plans are fetched for an event. */
+  problem?: { code: 'already_unlocked' | 'already_on_tier' | 'loses_features' | 'too_small' | 'not_ready'; detail: string } | null;
   /** Present when plans are fetched for an event: what upgrading would cost. 0 = already included. */
   upgrade_price_kobo?: number;
   /** Referral credit that comes off that price at checkout. */

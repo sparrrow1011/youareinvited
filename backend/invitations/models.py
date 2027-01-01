@@ -144,7 +144,12 @@ class PlanTier(models.Model):
         null=True, blank=True, help_text='Leave empty for unlimited guests.',
     )
     removes_watermark = models.BooleanField(default=True)
-    auto_send = models.BooleanField(default=True, help_text='App sends WhatsApp invitations itself.')
+    auto_send = models.BooleanField(
+        default=True, help_text='App sends the invitations itself, one per guest (up to the guest limit).',
+    )
+    auto_reminders = models.BooleanField(
+        default=True, db_default=True, help_text="App sends one RSVP reminder to each guest who hasn't answered.",
+    )
     gallery = models.BooleanField(default=True, help_text='Guest photo gallery.')
     extra_pack_price_kobo = models.PositiveIntegerField(
         null=True, blank=True,
@@ -259,6 +264,16 @@ class Event(models.Model):
     )
     # Guests bought on top of the tier's guest limit (see guest_packs.py).
     extra_guests = models.PositiveIntegerField(default=0)
+    # Only when a host paid for two plans and neither includes the other, e.g. 500
+    # guests they message themselves and 200 we message. The event gets both.
+    second_tier = models.ForeignKey(
+        PlanTier, null=True, blank=True, on_delete=models.PROTECT, related_name='+',
+    )
+    # Messages the app has sent for this event, counted against its plan (see
+    # allowance.py). Kept here, not counted from MessageLog, because removing a
+    # guest deletes their messages.
+    auto_invites_used = models.PositiveIntegerField(default=0, db_default=0)
+    auto_reminders_used = models.PositiveIntegerField(default=0, db_default=0)
     # Set once the default reminders were created, so deleting them sticks.
     reminders_set_up = models.BooleanField(default=False)
     # Shown on the guest page, e.g. #AdaTolu2027. Blank = not shown.
@@ -285,6 +300,16 @@ class Event(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    def save(self, *args, update_fields=None, **kwargs):
+        # The counters change while messages go out. Saving an event that was
+        # loaded earlier must not put the old numbers back.
+        if update_fields is None and not self._state.adding and not kwargs.get('force_insert'):
+            skip = {'auto_invites_used', 'auto_reminders_used', *self.get_deferred_fields()}
+            update_fields = [
+                f.name for f in self._meta.concrete_fields if not f.primary_key and f.attname not in skip
+            ]
+        super().save(*args, update_fields=update_fields, **kwargs)
 
     def __str__(self):
         return self.name
@@ -908,6 +933,8 @@ class MessageLog(models.Model):
     reminder = models.ForeignKey(
         'Reminder', null=True, blank=True, on_delete=models.SET_NULL, related_name='messages',
     )
+    # Stays true if the Reminder row is deleted later.
+    is_reminder = models.BooleanField(default=False, db_default=False)
     # SMS to send if this WhatsApp message fails; cleared once used.
     fallback_text = models.TextField(blank=True, default='')
     fallback_sent = models.BooleanField(default=False)
@@ -926,9 +953,11 @@ MAX_PARTY_SIZE = 50
 MAX_GATES_PER_EVENT = 10
 
 REMINDER_TIMEZONE = 'Africa/Lagos'
-MAX_REMINDERS_PER_EVENT = 4
-# (days before the event, local time) for the reminders every paid event starts with.
-DEFAULT_REMINDERS = [(7, '10:00'), (2, '10:00')]
+# Waiting to go out at once. Each guest gets one reminder however many are set.
+MAX_REMINDERS_PER_EVENT = 1
+# (days before the event, local time) for the reminder every paid event starts
+# with: the first of these that is still ahead.
+DEFAULT_REMINDERS = [(3, '10:00'), (2, '10:00'), (1, '10:00')]
 
 
 class Reminder(models.Model):

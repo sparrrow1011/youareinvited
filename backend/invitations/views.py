@@ -20,6 +20,7 @@ from .permissions import EventRolePermission
 from rest_framework.response import Response
 from django.contrib.auth.hashers import make_password, check_password
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db import transaction
@@ -38,7 +39,7 @@ from . import card_prints as printing, invite_message, occasions
 from . import tasks as jobs
 from . import billing
 from . import guest_packs
-from . import messaging
+from . import allowance, messaging
 from . import members
 from . import reminders as reminder_logic
 from . import gate as gate_logic
@@ -873,7 +874,9 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
         - Paid events: sent automatically in a background job, by WhatsApp
           (approved template through Termii, Meta or Twilio), SMS (Termii), or WhatsApp then SMS.
-        - Free events: wa.me links the host sends by hand.
+          Each guest gets one; sending stops at the plan's limit (allowance.py).
+        - Other events: wa.me links the host sends by hand. The website opens each
+          guest's own link (whatsapp_share_url) and calls mark_sent instead.
 
         POST /api/invitations/bulk_send_whatsapp/
         Accepts:
@@ -884,6 +887,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
         Returns:
           - invitation_count: guests queued (paid) or links made (free)
+          - already_sent_count: guests skipped because the app already sent theirs (paid)
           - failed_count: guests skipped for a missing or invalid number
           - link_preview: example wa.me link (free events)
           - timestamp: ISO datetime string of when the send started
@@ -950,8 +954,25 @@ class InvitationViewSet(viewsets.ModelViewSet):
             sent_via = 'sms' if channel == messaging.CHANNEL_SMS else channels['whatsapp_provider']
 
             invitation_list = list(invitations.only('id', 'phone_number'))
-            sendable_ids = [str(inv.id) for inv in invitation_list if try_normalize_phone(inv.phone_number)]
-            failed_count = len(invitation_list) - len(sendable_ids)
+            reachable = [inv for inv in invitation_list if try_normalize_phone(inv.phone_number)]
+            failed_count = len(invitation_list) - len(reachable)
+            queued = jobs.queued_invitations(event.id)
+            invited = allowance.invited(event, reachable) | (queued & {inv.id for inv in reachable})
+            sendable_ids = [str(inv.id) for inv in reachable if inv.id not in invited]
+            if invited and not sendable_ids:
+                return Response(
+                    {'detail': 'These guests already got their invitation, or it is on its way. To message them again, '
+                               'send it from your own WhatsApp.', 'code': 'already_sent'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            left = allowance.remaining(event, queued=queued)
+            if left is not None and len(sendable_ids) > left:
+                return Response(
+                    {'detail': f'This plan can send {left} more invitation{"" if left == 1 else "s"} for you, and '
+                               f'you chose {len(sendable_ids)} guests. Choose fewer, or send from your own WhatsApp.',
+                     'code': 'invite_limit_reached', 'invites_left': left},
+                    status=status.HTTP_402_PAYMENT_REQUIRED,
+                )
 
             job_id = None
             if sendable_ids:
@@ -967,6 +988,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             return Response({
                 'invitation_count': len(sendable_ids),
                 'failed_count': failed_count,
+                'already_sent_count': len(invited),
                 'link_preview': '',
                 'timestamp': now.isoformat(),
                 'sent_via': sent_via,
@@ -1007,6 +1029,19 @@ class InvitationViewSet(viewsets.ModelViewSet):
             'timestamp': now.isoformat(),
             'sent_via': sent_via,
         }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'])
+    def mark_sent(self, request):
+        """POST /api/invitations/mark_sent/ {event, invitation_ids}
+        The host opened WhatsApp to send these guests their invitation themselves."""
+        try:
+            event = access.managed_events(request.user).get(pk=request.data.get('event'))
+            guests = Invitation.objects.filter(event=event, id__in=request.data.get('invitation_ids') or [])
+            now = timezone.now()
+            marked = guests.update(whatsapp_sent_at=now)
+        except (Event.DoesNotExist, ValidationError, TypeError, ValueError):
+            return Response({'detail': 'Event or guests not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response({'marked': marked, 'sent_at': now})
 
 
 class EventViewSet(viewsets.ModelViewSet):
@@ -1460,7 +1495,7 @@ class EventViewSet(viewsets.ModelViewSet):
         event = self.get_object()
         if request.method == 'GET':
             return Response(reminder_logic.reminders_payload(event))
-        if not event_plan(event).auto_send:
+        if not event_plan(event).auto_reminders:
             return Response(
                 {'detail': 'Automatic reminders come with a paid plan.', 'code': 'upgrade_required'},
                 status=status.HTTP_402_PAYMENT_REQUIRED,
@@ -1556,8 +1591,8 @@ class EventViewSet(viewsets.ModelViewSet):
         pin = serializer.validated_data['pin']
         if pin is None:
             event.security_pin = None
-            event.save()
+            event.save(update_fields=['security_pin'])
             return Response({'security_pin_set': False})
         event.security_pin = make_password(pin)
-        event.save()
+        event.save(update_fields=['security_pin'])
         return Response({'security_pin_set': True})

@@ -91,12 +91,12 @@ def lagos(day, hour=10, minute=0):
 # ── defaults ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.django_db
-def test_paid_event_gets_two_default_reminders(paid_event):
+def test_paid_event_gets_one_default_reminder(paid_event):
     logic.ensure_default_reminders(paid_event)
     reminders = list(paid_event.reminders.all())
-    assert [(r.days_before, r.send_time) for r in reminders] == [(7, time(10)), (2, time(10))]
+    assert [(r.days_before, r.send_time) for r in reminders] == [(3, time(10))]
     assert all(r.enabled and r.status == 'scheduled' and r.channel == 'whatsapp_sms' for r in reminders)
-    assert reminders[0].send_at == lagos(in_days(23))
+    assert reminders[0].send_at == lagos(in_days(27))
 
 
 @pytest.mark.django_db
@@ -104,7 +104,7 @@ def test_defaults_are_created_once(paid_event):
     logic.ensure_default_reminders(paid_event)
     paid_event.reminders.first().delete()  # the host deletes one
     logic.ensure_default_reminders(Event.objects.get(pk=paid_event.pk))
-    assert paid_event.reminders.count() == 1
+    assert paid_event.reminders.count() == 0
 
 
 @pytest.mark.django_db
@@ -117,10 +117,12 @@ def test_free_event_gets_no_reminders(event):
 
 @pytest.mark.django_db
 def test_defaults_skip_times_already_past(paid_event):
-    paid_event.date = in_days(4)
+    paid_event.date = in_days(2)
     paid_event.save()
     logic.ensure_default_reminders(paid_event)
-    assert [r.days_before for r in paid_event.reminders.all()] == [2]
+    # Too late for 3 days before: the next morning still ahead is used instead.
+    [reminder] = paid_event.reminders.all()
+    assert reminder.days_before < 3 and reminder.send_at > timezone.now()
 
 
 @pytest.mark.django_db
@@ -128,8 +130,8 @@ def test_send_time_follows_the_event_date(paid_event):
     logic.ensure_default_reminders(paid_event)
     paid_event.date = in_days(40)
     paid_event.save()
-    reminder = Reminder.objects.get(event=paid_event, days_before=7)
-    assert reminder.send_at == lagos(in_days(33))
+    reminder = Reminder.objects.get(event=paid_event, days_before=3)
+    assert reminder.send_at == lagos(in_days(37))
 
 
 # ── scheduler ────────────────────────────────────────────────────────────────
@@ -186,6 +188,20 @@ def test_dispatch_skips_reminders_missed_by_hours(paid_event):
     due.refresh_from_db()
     assert due.status == 'skipped'
     assert 'Missed' in due.skip_reason
+
+
+@pytest.mark.django_db
+def test_a_reminder_that_stopped_part_way_frees_its_place(paid_event):
+    stuck = reminder_at(paid_event, 7)
+    late = stuck.send_at + timedelta(hours=5)  # the scheduler had been down
+    logic.dispatch_due_reminders(now=late)
+    logic.dispatch_due_reminders(now=late + timedelta(hours=5))
+    stuck.refresh_from_db()
+    assert stuck.status == 'sending'  # may still be running
+    logic.dispatch_due_reminders(now=late + timedelta(hours=7))
+    stuck.refresh_from_db()
+    assert stuck.status == 'skipped'
+    assert logic.waiting(paid_event).count() == 0
 
 
 @pytest.mark.django_db
@@ -314,8 +330,9 @@ def test_list_creates_defaults_and_counts_audience(auth_client, paid_event):
     assert response.status_code == 200
     assert response.data['available'] is True
     assert response.data['audience_count'] == 1
-    assert response.data['max_reminders'] == 4
-    assert [r['days_before'] for r in response.data['reminders']] == [7, 2]
+    assert response.data['max_reminders'] == 1
+    assert response.data['reminders_left'] == 500
+    assert [r['days_before'] for r in response.data['reminders']] == [3]
     assert response.data['reminders'][0]['send_time'] == '10:00'
 
 
@@ -331,6 +348,7 @@ def test_free_event_list_is_locked(auth_client, event):
 @pytest.mark.django_db
 def test_host_adds_moves_switches_and_deletes(auth_client, paid_event):
     auth_client.get(url(paid_event))
+    paid_event.reminders.all().delete()
     added = auth_client.post(url(paid_event), {'days_before': 1, 'send_time': '18:30'}, format='json')
     assert added.status_code == 201
     reminder = Reminder.objects.get(pk=added.data['id'])
@@ -352,24 +370,21 @@ def test_host_adds_moves_switches_and_deletes(auth_client, paid_event):
 @pytest.mark.parametrize('payload, field', [
     ({'days_before': 40, 'send_time': '10:00'}, 'send_time'),  # in the past
     ({'days_before': 61, 'send_time': '10:00'}, 'days_before'),
-    ({'days_before': 7, 'send_time': '10:00'}, 'non_field_errors'),  # clashes with a default
     ({'days_before': 3, 'send_time': '25:00'}, 'send_time'),
 ])
 def test_invalid_reminders_are_rejected(auth_client, paid_event, payload, field):
-    auth_client.get(url(paid_event))
+    Event.objects.filter(pk=paid_event.pk).update(reminders_set_up=True)
     response = auth_client.post(url(paid_event), payload, format='json')
     assert response.status_code == 400
     assert field in response.data
 
 
 @pytest.mark.django_db
-def test_at_most_four_reminders(auth_client, paid_event):
+def test_one_scheduled_reminder_at_a_time(auth_client, paid_event):
     auth_client.get(url(paid_event))
-    for days in (5, 3):
-        assert auth_client.post(url(paid_event), {'days_before': days, 'send_time': '10:00'}, format='json').status_code == 201
-    fifth = auth_client.post(url(paid_event), {'days_before': 1, 'send_time': '10:00'}, format='json')
-    assert fifth.status_code == 400
-    assert 'up to 4' in str(fifth.data)
+    second = auth_client.post(url(paid_event), {'days_before': 1, 'send_time': '10:00'}, format='json')
+    assert second.status_code == 400
+    assert 'already scheduled' in str(second.data)
 
 
 @pytest.mark.django_db
@@ -395,6 +410,7 @@ def test_team_roles(paid_event, user, role, can_edit):
     client = APIClient()
     client.force_authenticate(member)
     listed = client.get(url(paid_event))
+    paid_event.reminders.all().delete()
     added = client.post(url(paid_event), {'days_before': 1, 'send_time': '09:00'}, format='json')
     if can_edit:
         assert listed.status_code == 200
@@ -419,4 +435,4 @@ def test_paying_creates_the_default_reminders(event, user):
     tier = PlanTier.objects.get(code='grand')
     Payment.objects.create(user=user, event=event, tier=tier, amount_kobo=tier.price_kobo, reference='ref-rem-1')
     fulfill_payment('ref-rem-1', {'status': 'success', 'amount': tier.price_kobo, 'currency': 'NGN'})
-    assert event.reminders.count() == 2
+    assert event.reminders.count() == 1

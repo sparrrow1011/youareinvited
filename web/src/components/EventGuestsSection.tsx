@@ -65,7 +65,11 @@ export interface EventGuestsSectionProps {
   onOpenStatusFilterChange: (value: OpenStatusFilter) => void;
   onPageChange: (updater: (page: number) => number) => void;
   onSelect: (id: string) => void;
+  /** Tick or untick everyone on this page. */
   onSelectAll: () => void;
+  /** Tick every guest that matches the filters, on all pages. */
+  onSelectEveryone: () => void;
+  selectingEveryone: boolean;
   onAddGuest: () => void;
   onPreview: (invitation: Invitation) => void;
   onEdit: (invitation: Invitation) => void;
@@ -112,6 +116,8 @@ export default function EventGuestsSection({
   onPageChange,
   onSelect,
   onSelectAll,
+  onSelectEveryone,
+  selectingEveryone,
   onAddGuest,
   onPreview,
   onEdit,
@@ -121,7 +127,7 @@ export default function EventGuestsSection({
   onBulkDelete,
 }: EventGuestsSectionProps) {
   const hasActiveFilters = Boolean(debouncedSearch || rsvpFilter || checkInStatusFilter || openStatusFilter);
-  const allSelected = selectedIds.size === invitations.length && invitations.length > 0;
+  const allSelected = invitations.length > 0 && invitations.every((inv) => selectedIds.has(inv.id));
   const replyFilters: { value: RSVPFilter; label: string; count?: number }[] = [
     { value: '', label: 'All', count: totalGuests },
     { value: 'attending', label: 'Coming', count: rsvpCounts?.coming },
@@ -191,6 +197,16 @@ export default function EventGuestsSection({
           <span>
             <b>{selectedIds.size} selected</b>
           </span>
+          {selectedIds.size < invitationCount && (
+            <button
+              type="button"
+              onClick={onSelectEveryone}
+              disabled={selectingEveryone || bulkDeleteLoading || bulkSendLoading}
+              className="ba-g-bulk-all"
+            >
+              {selectingEveryone ? 'Selecting…' : `Select all ${invitationCount.toLocaleString()}`}
+            </button>
+          )}
           <button
             type="button"
             onClick={onBulkDelete}

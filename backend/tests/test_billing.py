@@ -23,7 +23,15 @@ SECRET = 'sk_test_unit_tests_only'
 
 
 @pytest.fixture
-def paystack_on(settings):
+def whatsapp_on(settings):
+    settings.BACKEND_URL = 'https://api.example.test'
+    settings.WHATSAPP_PROVIDER = 'twilio'
+    settings.TWILIO_ACCOUNT_SID = settings.TWILIO_AUTH_TOKEN = settings.TWILIO_WHATSAPP_NUMBER = 'test'
+    settings.TWILIO_WHATSAPP_TEMPLATE_SID = 'HXinvite'
+
+
+@pytest.fixture
+def paystack_on(settings, whatsapp_on):
     settings.PAYSTACK_SECRET_KEY = SECRET
     settings.FRONTEND_URL = 'https://app.example.test'
 
@@ -44,18 +52,18 @@ def event(user):
 
 
 @pytest.fixture
-def celebration():
-    return PlanTier.objects.get(code='celebration')  # ₦15,000, 200 guests (seeded)
+def self_200():
+    return PlanTier.objects.get(code='self-200')  # ₦9,000, 200 guests (seeded)
 
 
 @pytest.fixture
-def grand():
-    return PlanTier.objects.get(code='grand')  # ₦35,000, 500 guests
+def send_500():
+    return PlanTier.objects.get(code='send-500')  # ₦55,000, 500 guests
 
 
 @pytest.fixture
-def owambe():
-    return PlanTier.objects.get(code='owambe')  # ₦60,000, unlimited
+def send_1000():
+    return PlanTier.objects.get(code='send-1000')  # ₦109,000, 1,000 guests
 
 
 def add_guests(event, count):
@@ -118,14 +126,24 @@ def signed_webhook(client, payload):
 
 
 @pytest.mark.django_db
-def test_seeded_tiers_match_launch_pricing():
-    tiers = {t.code: (t.price_kobo, t.guest_limit, t.extra_pack_price_kobo) for t in PlanTier.objects.all()}
+def test_plans_on_sale():
+    tiers = {t.code: (t.price_kobo, t.guest_limit, t.auto_send) for t in PlanTier.objects.filter(is_active=True)}
     assert tiers == {
-        'celebration': (15_000_00, 200, None),
-        'grand': (35_000_00, 500, None),
-        # Owambe includes 1,500 guests, then 100 more for ₦4,000 (migration 0057).
-        'owambe': (60_000_00, 1500, 4_000_00),
+        'self-200': (9_000_00, 200, False),
+        'self-500': (19_000_00, 500, False),
+        'self-1000': (35_000_00, 1000, False),
+        'send-100': (13_000_00, 100, True),
+        'send-200': (24_000_00, 200, True),
+        'send-500': (55_000_00, 500, True),
+        'send-1000': (109_000_00, 1000, True),
     }
+    assert all(t.auto_reminders and t.removes_watermark for t in PlanTier.objects.filter(is_active=True))
+
+
+@pytest.mark.django_db
+def test_the_old_plans_are_kept_but_not_sold():
+    old = PlanTier.objects.filter(code__in=['celebration', 'grand', 'owambe'])
+    assert [t.is_active for t in old] == [False, False, False]
 
 
 @pytest.mark.django_db
@@ -137,8 +155,8 @@ def test_free_event_plan(event):
 
 
 @pytest.mark.django_db
-def test_paid_event_plan_follows_its_tier(event, grand):
-    event.plan_tier = grand
+def test_paid_event_plan_follows_its_tier(event, send_500):
+    event.plan_tier = send_500
     plan = event_plan(event)
     assert plan.source == SOURCE_PAID
     assert plan.guest_limit == 500
@@ -172,8 +190,9 @@ def test_event_api_reports_plan(auth_client, event):
     response = auth_client.get(f'/api/events/{event.id}/')
     assert response.data['plan'] == {
         'source': 'free', 'is_paid': False, 'tier': None, 'tier_name': 'Free',
-        'guest_limit': 50, 'guest_count': 3, 'watermark': True, 'auto_send': False, 'gallery': False,
-        'multiple_gates': False, 'extra_guests': 0, 'pack_size': 100, 'pack_price_kobo': None,
+        'guest_limit': 50, 'guest_count': 3, 'watermark': True, 'auto_send': False, 'auto_reminders': False,
+        'invites_left': 0, 'gallery': False, 'multiple_gates': False,
+        'extra_guests': 0, 'pack_size': 100, 'pack_price_kobo': None,
     }
 
 
@@ -187,8 +206,8 @@ def test_organizers_cannot_switch_on_paid_features_themselves(auth_client, event
 
 
 @pytest.mark.django_db
-def test_organizers_cannot_set_their_own_plan(auth_client, event, owambe):
-    auth_client.patch(f'/api/events/{event.id}/', {'plan_tier': owambe.id}, format='json')
+def test_organizers_cannot_set_their_own_plan(auth_client, event, send_1000):
+    auth_client.patch(f'/api/events/{event.id}/', {'plan_tier': send_1000.id}, format='json')
     event.refresh_from_db()
     assert event.plan_tier is None
 
@@ -244,10 +263,10 @@ def test_events_already_over_the_limit_keep_their_guests(auth_client, event):
 
 
 @pytest.mark.django_db
-def test_paid_event_allows_guests_up_to_its_tier(auth_client, event, celebration, monkeypatch):
+def test_paid_event_allows_guests_up_to_its_tier(auth_client, event, self_200, monkeypatch):
     monkeypatch.setattr(Invitation, 'generate_qr_code', lambda self: None)
     monkeypatch.setattr(Invitation, 'generate_e_invite', lambda self, **kwargs: None)
-    event.plan_tier = celebration
+    event.plan_tier = self_200
     event.save()
     add_guests(event, 150)
     response = auth_client.post('/api/invitations/', {'event': str(event.id), 'name': 'Guest 151'}, format='json')
@@ -258,23 +277,32 @@ def test_paid_event_allows_guests_up_to_its_tier(auth_client, event, celebration
 
 
 @pytest.mark.django_db
-def test_plans_endpoint_prices_the_upgrade_for_an_event(auth_client, event, celebration, paystack_on):
-    event.plan_tier = celebration
+def test_plans_endpoint_prices_the_upgrade_for_an_event(auth_client, event, self_200, paystack_on):
+    event.plan_tier = self_200
     event.save()
     response = auth_client.get(f'/api/plans/?event={event.id}')
     prices = {t['code']: t['upgrade_price_kobo'] for t in response.data['tiers']}
-    assert prices == {'celebration': 0, 'grand': 20_000_00, 'owambe': 45_000_00}
+    assert prices == {
+        'self-200': 0, 'self-500': 10_000_00, 'self-1000': 26_000_00,
+        'send-100': 4_000_00, 'send-200': 15_000_00, 'send-500': 46_000_00, 'send-1000': 100_000_00,
+    }
+    problems = {t['code']: t['problem'] and t['problem']['code'] for t in response.data['tiers']}
+    assert problems['self-200'] == 'already_on_tier'
+    assert problems['send-100'] == 'loses_features'  # fewer guests than the event has now
+    assert problems['self-500'] is None and problems['send-200'] is None
     assert response.data['free_guest_limit'] == 50
     assert response.data['payments_enabled'] is True
-    assert response.data['event_plan']['tier'] == 'celebration'
+    assert response.data['event_plan']['tier'] == 'self-200'
 
 
 @pytest.mark.django_db
-def test_plans_endpoint_hides_inactive_tiers(auth_client, owambe):
-    owambe.is_active = False
-    owambe.save()
+def test_plans_endpoint_hides_inactive_tiers(auth_client, send_1000):
+    send_1000.is_active = False
+    send_1000.save()
     response = auth_client.get('/api/plans/')
-    assert [t['code'] for t in response.data['tiers']] == ['celebration', 'grand']
+    assert [t['code'] for t in response.data['tiers']] == [
+        'self-200', 'self-500', 'self-1000', 'send-100', 'send-200', 'send-500',
+    ]
 
 
 # ── Checkout ──────────────────────────────────────────────────
@@ -282,35 +310,35 @@ def test_plans_endpoint_hides_inactive_tiers(auth_client, owambe):
 
 @pytest.mark.django_db
 def test_checkout_creates_pending_payment_and_returns_paystack_url(auth_client, user, event, fake_paystack):
-    response = checkout(auth_client, event, 'grand')
+    response = checkout(auth_client, event, 'send-500')
 
     assert response.status_code == 201
     payment = Payment.objects.get(reference=response.data['reference'])
     assert payment.status == Payment.Status.PENDING
-    assert payment.amount_kobo == 35_000_00
+    assert payment.amount_kobo == 55_000_00
     assert payment.user == user and payment.event == event
     assert response.data['authorization_url'].endswith(payment.reference)
     call = fake_paystack.initialized[0]
     assert call['email'] == user.email
-    assert call['amount_kobo'] == 35_000_00
+    assert call['amount_kobo'] == 55_000_00
     assert call['callback_url'] == f'https://app.example.test/events/{event.id}'
     assert call['metadata']['event_id'] == str(event.id)
 
 
 @pytest.mark.django_db
-def test_upgrading_charges_only_the_difference(auth_client, event, celebration, fake_paystack):
-    event.plan_tier = celebration
+def test_upgrading_charges_only_the_difference(auth_client, event, self_200, fake_paystack):
+    event.plan_tier = self_200
     event.save()
-    response = checkout(auth_client, event, 'owambe')
-    assert response.data['amount_kobo'] == 45_000_00
-    assert Payment.objects.get(reference=response.data['reference']).previous_tier == celebration
+    response = checkout(auth_client, event, 'send-1000')
+    assert response.data['amount_kobo'] == 100_000_00
+    assert Payment.objects.get(reference=response.data['reference']).previous_tier == self_200
 
 
 @pytest.mark.django_db
-def test_checkout_rejects_same_or_lower_tier(auth_client, event, grand, fake_paystack):
-    event.plan_tier = grand
+def test_checkout_rejects_same_or_lower_tier(auth_client, event, send_500, fake_paystack):
+    event.plan_tier = send_500
     event.save()
-    for code in ('grand', 'celebration'):
+    for code in ('send-500', 'self-200'):
         response = checkout(auth_client, event, code)
         assert response.status_code == 400
         assert response.data['code'] == 'already_on_tier'
@@ -318,10 +346,10 @@ def test_checkout_rejects_same_or_lower_tier(auth_client, event, grand, fake_pay
 
 
 @pytest.mark.django_db
-def test_checkout_rejects_unknown_or_inactive_tier(auth_client, event, owambe, fake_paystack):
-    owambe.is_active = False
-    owambe.save()
-    assert checkout(auth_client, event, 'owambe').status_code == 400
+def test_checkout_rejects_unknown_or_inactive_tier(auth_client, event, send_1000, fake_paystack):
+    send_1000.is_active = False
+    send_1000.save()
+    assert checkout(auth_client, event, 'send-1000').status_code == 400
     assert checkout(auth_client, event, 'platinum').status_code == 400
 
 
@@ -329,7 +357,7 @@ def test_checkout_rejects_unknown_or_inactive_tier(auth_client, event, owambe, f
 def test_account_pro_has_nothing_to_buy(auth_client, user, event, fake_paystack):
     user.profile.plan = 'pro'
     user.profile.save()
-    response = checkout(auth_client, event, 'grand')
+    response = checkout(auth_client, event, 'send-500')
     assert response.status_code == 400
     assert response.data['code'] == 'already_unlocked'
 
@@ -337,34 +365,45 @@ def test_account_pro_has_nothing_to_buy(auth_client, user, event, fake_paystack)
 @pytest.mark.django_db
 def test_checkout_for_someone_elses_event_is_not_found(api_client, other_user, event, fake_paystack):
     api_client.force_authenticate(user=other_user)
-    assert checkout(api_client, event, 'grand').status_code == 404
+    assert checkout(api_client, event, 'send-500').status_code == 404
 
 
 @pytest.mark.django_db
 def test_checkout_needs_paystack_configured(auth_client, event, settings, quiet_5xx_logs):
     settings.PAYSTACK_SECRET_KEY = ''
-    assert checkout(auth_client, event, 'grand').status_code == 503
+    assert checkout(auth_client, event, 'send-500').status_code == 503
 
 
 @pytest.mark.django_db
 def test_checkout_records_paystack_failure(auth_client, event, fake_paystack, quiet_5xx_logs):
     fake_paystack.fail_initialize = 'Invalid key'
-    response = checkout(auth_client, event, 'grand')
+    response = checkout(auth_client, event, 'send-500')
     assert response.status_code == 502
     payment = Payment.objects.get()
     assert payment.status == Payment.Status.FAILED
     assert payment.failure_reason == 'Invalid key'
 
 
+@pytest.mark.django_db
+def test_plans_that_send_for_you_are_not_sold_until_sending_works(auth_client, event, fake_paystack, settings):
+    settings.TWILIO_WHATSAPP_TEMPLATE_SID = ''
+    response = checkout(auth_client, event, 'send-100')
+    assert (response.status_code, response.data['code']) == (400, 'not_ready')
+    tiers = auth_client.get(f'/api/plans/?event={event.id}').data['tiers']
+    problems = {t['code']: t['problem'] and t['problem']['code'] for t in tiers}
+    assert problems['send-100'] == 'not_ready' and problems['self-200'] is None
+    assert checkout(auth_client, event, 'self-200').status_code == 201
+
+
 # ── Verify on return from Paystack ────────────────────────────
 
 
-def start(client, event, tier='grand'):
+def start(client, event, tier='send-500'):
     return Payment.objects.get(reference=checkout(client, event, tier).data['reference'])
 
 
 @pytest.mark.django_db
-def test_verify_upgrades_the_event(auth_client, event, grand, fake_paystack, django_capture_on_commit_callbacks):
+def test_verify_upgrades_the_event(auth_client, event, send_500, fake_paystack, django_capture_on_commit_callbacks):
     payment = start(auth_client, event)
     fake_paystack.paid(payment)
 
@@ -373,12 +412,12 @@ def test_verify_upgrades_the_event(auth_client, event, grand, fake_paystack, dja
 
     assert response.status_code == 200
     assert response.data['payment']['status'] == 'success'
-    assert response.data['event_plan']['tier'] == 'grand'
+    assert response.data['event_plan']['tier'] == 'send-500'
     payment.refresh_from_db(); event.refresh_from_db()
     assert payment.status == Payment.Status.SUCCESS
     assert payment.channel == 'bank_transfer'
     assert payment.paystack_transaction_id == '4242'
-    assert event.plan_tier == grand
+    assert event.plan_tier == send_500
 
 
 @pytest.mark.django_db
@@ -396,7 +435,7 @@ def test_paying_queues_a_card_refresh(auth_client, event, fake_paystack, setting
 @pytest.mark.django_db
 def test_verify_rejects_amount_mismatch(auth_client, event, fake_paystack):
     payment = start(auth_client, event)
-    fake_paystack.paid(payment, amount=100)  # ₦1 instead of ₦35,000
+    fake_paystack.paid(payment, amount=100)  # ₦1 instead of ₦55,000
 
     response = auth_client.post('/api/payments/verify/', {'reference': payment.reference}, format='json')
 
@@ -459,7 +498,7 @@ def test_webhook_rejects_missing_signature(api_client, paystack_on):
 
 
 @pytest.mark.django_db
-def test_webhook_upgrades_the_event(auth_client, api_client, event, grand, fake_paystack):
+def test_webhook_upgrades_the_event(auth_client, api_client, event, send_500, fake_paystack):
     payment = start(auth_client, event)
     data = fake_paystack.paid(payment)
 
@@ -467,7 +506,7 @@ def test_webhook_upgrades_the_event(auth_client, api_client, event, grand, fake_
 
     assert response.status_code == 200
     event.refresh_from_db()
-    assert event.plan_tier == grand
+    assert event.plan_tier == send_500
 
 
 @pytest.mark.django_db
@@ -498,13 +537,13 @@ def test_webhook_bursts_are_not_throttled(api_client, paystack_on):
 
 
 @pytest.mark.django_db
-def test_a_late_smaller_payment_never_downgrades(auth_client, api_client, event, owambe, fake_paystack):
-    small = start(auth_client, event, 'celebration')
-    big = start(auth_client, event, 'owambe')
+def test_a_late_smaller_payment_never_downgrades(auth_client, api_client, event, send_1000, fake_paystack):
+    small = start(auth_client, event, 'self-200')
+    big = start(auth_client, event, 'send-1000')
     signed_webhook(api_client, {'event': 'charge.success', 'data': fake_paystack.paid(big)})
     signed_webhook(api_client, {'event': 'charge.success', 'data': fake_paystack.paid(small)})
     event.refresh_from_db()
-    assert event.plan_tier == owambe
+    assert event.plan_tier == send_1000
 
 
 # ── Purchase history ──────────────────────────────────────────
@@ -516,7 +555,7 @@ def test_purchase_history_lists_only_own_payments(auth_client, api_client, other
     response = auth_client.get('/api/payments/')
     assert len(response.data) == 1
     assert response.data[0]['event_name'] == 'Ada & Tolu'
-    assert response.data[0]['tier_name'] == 'Grand'
+    assert response.data[0]['tier_name'] == 'We send it for you, 500 guests'
 
     api_client.force_authenticate(user=other_user)
     assert api_client.get('/api/payments/').data == []
@@ -535,7 +574,7 @@ def test_purchase_record_survives_event_deletion(auth_client, event, fake_paysta
 
 
 @pytest.mark.django_db
-def test_refresh_job_redraws_cards_with_the_new_watermark_setting(event, grand, monkeypatch):
+def test_refresh_job_redraws_cards_with_the_new_watermark_setting(event, send_500, monkeypatch):
     calls = []
 
     def fake_generate(self, show_watermark=True):
@@ -547,7 +586,7 @@ def test_refresh_job_redraws_cards_with_the_new_watermark_setting(event, grand, 
     Invitation.objects.create(event=event, name='Ada')
     assert calls == [True]  # free: watermarked
 
-    event.plan_tier = grand
+    event.plan_tier = send_500
     event.save()
     result = jobs.refresh_event_cards.call(event_id=str(event.id))
 
@@ -556,7 +595,7 @@ def test_refresh_job_redraws_cards_with_the_new_watermark_setting(event, grand, 
 
 
 @pytest.mark.django_db
-def test_paid_event_sends_whatsapp_automatically(auth_client, event, grand, settings):
+def test_paid_event_sends_whatsapp_automatically(auth_client, event, send_500, settings):
     settings.TASKS = DATABASE_TASKS
 
     settings.WHATSAPP_PROVIDER = 'twilio'
@@ -564,7 +603,7 @@ def test_paid_event_sends_whatsapp_automatically(auth_client, event, grand, sett
     settings.BACKEND_URL = 'https://api.example.test'
     settings.TWILIO_ACCOUNT_SID = settings.TWILIO_AUTH_TOKEN = settings.TWILIO_WHATSAPP_NUMBER = 'test'
     settings.TWILIO_WHATSAPP_TEMPLATE_SID = 'HXinvite'
-    event.plan_tier = grand
+    event.plan_tier = send_500
     event.save()
     guest = Invitation(event=event, name='Ada', phone_number='+2348060000001')
     guest._skip_image_generation = True

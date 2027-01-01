@@ -4,16 +4,22 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { Invitation, messagingService, type MessagingChannels, type SendChannel } from '@/lib/api';
 import Dialog from '@/components/Dialog';
+import SendFromMyWhatsApp from '@/components/SendFromMyWhatsApp';
 
-type SendResult = { invitation_count: number; failed_count?: number; link_preview: string; queued?: boolean; channel?: SendChannel };
+type SendResult = { invitation_count: number; failed_count?: number; already_sent_count?: number; channel?: SendChannel };
 
 export interface BulkWhatsAppModalProps {
   isOpen: boolean;
+  eventId: string;
   selectedInvitations: Invitation[];
-  /** Paid events send automatically and can pick WhatsApp, SMS or both. */
+  /** The plan includes invitations sent by bidden. Otherwise the host sends from their own WhatsApp. */
   automatic?: boolean;
-  onConfirm: (channel?: SendChannel) => Promise<SendResult>;
-  onCancel: () => void;
+  /** Invitations bidden can still send for this event; null = no limit. */
+  invitesLeft?: number | null;
+  onConfirm: (channel: SendChannel) => Promise<SendResult>;
+  /** `sent` is true when at least one invitation went out. */
+  onClose: (sent: boolean) => void;
+  onUpgrade: () => void;
 }
 
 const CHANNEL_OPTIONS: { value: SendChannel; label: string; description: string }[] = [
@@ -23,7 +29,7 @@ const CHANNEL_OPTIONS: { value: SendChannel; label: string; description: string 
     description: 'Sends on WhatsApp. Guests the message can\'t reach get an SMS instead.',
   },
   { value: 'whatsapp', label: 'WhatsApp only', description: 'Uses the approved bidden invitation message.' },
-  { value: 'sms', label: 'SMS only', description: 'Sends your own message text as an SMS.' },
+  { value: 'sms', label: 'SMS only', description: 'Sends your own message as an SMS. Messages over 459 characters use our short one.' },
 ];
 
 const CHANNEL_DONE_TEXT: Record<SendChannel, string> = {
@@ -32,29 +38,35 @@ const CHANNEL_DONE_TEXT: Record<SendChannel, string> = {
   sms: 'by SMS',
 };
 
+const guestsText = (count: number) => `${count.toLocaleString()} guest${count === 1 ? '' : 's'}`;
+
 const errorText = (err: unknown): string => {
   if (isAxiosError(err)) {
     const detail = (err.response?.data as { detail?: string } | undefined)?.detail;
     if (detail) return detail;
   }
-  return err instanceof Error ? err.message : 'Failed to send invitations';
+  return 'Could not send the invitations. Please try again.';
 };
 
 export default function BulkWhatsAppModal({
   isOpen,
+  eventId,
   selectedInvitations,
   automatic = false,
+  invitesLeft = null,
   onConfirm,
-  onCancel,
+  onClose,
+  onUpgrade,
 }: BulkWhatsAppModalProps) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
   const [error, setError] = useState('');
   const [channels, setChannels] = useState<MessagingChannels | null>(null);
   const [channel, setChannel] = useState<SendChannel>('whatsapp_sms');
+  const [byHand, setByHand] = useState(false);
+  const sentRef = useRef(false);
   const titleId = useId();
-  const descriptionId = useId();
-  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const doneButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -62,6 +74,8 @@ export default function BulkWhatsAppModal({
     setLoading(false);
     setResult(null);
     setError('');
+    setByHand(false);
+    sentRef.current = false;
   }, [isOpen]);
 
   useEffect(() => {
@@ -91,15 +105,17 @@ export default function BulkWhatsAppModal({
 
   if (!isOpen) return null;
 
+  const fromMyWhatsApp = !automatic || byHand;
   const noChannelReady = automatic && channels !== null && !CHANNEL_OPTIONS.some((option) => channels[option.value]);
-  const withoutPhone = automatic ? selectedInvitations.filter((inv) => !inv.phone_number).length : 0;
+  const withoutPhone = selectedInvitations.filter((inv) => !inv.phone_number).length;
+  const sendable = selectedInvitations.length - withoutPhone;
 
   const handleConfirm = async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await onConfirm(automatic ? channel : undefined);
-      setResult(res);
+      setResult(await onConfirm(channel));
+      sentRef.current = true;
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -108,171 +124,163 @@ export default function BulkWhatsAppModal({
   };
 
   const handleClose = () => {
-    if (loading) return;
-    setResult(null);
-    setError('');
-    onCancel();
+    if (!loading) onClose(sentRef.current);
   };
+
+  const upgrade = () => {
+    onClose(sentRef.current);
+    onUpgrade();
+  };
+
+  const title = result
+    ? 'Your invitations are going out'
+    : fromMyWhatsApp ? 'Send from your WhatsApp' : `Send to ${guestsText(selectedInvitations.length)}`;
 
   return (
     <Dialog
       open={isOpen}
       onClose={handleClose}
       labelledBy={titleId}
-      describedBy={descriptionId}
-      initialFocusRef={cancelButtonRef}
+      initialFocusRef={closeButtonRef}
       busy={loading}
-      backdropClassName="z-50 flex items-center justify-center bg-black/50"
-      panelClassName="mx-4 w-full max-w-sm rounded-lg bg-white shadow-xl"
+      backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
+      panelClassName="max-h-[90vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-7"
     >
-      {(modalProps) => (
-        <div className="p-6" aria-describedby={modalProps.describedBy || undefined}>
-        {result ? (
-          <>
-            <h2 id={titleId} className="mb-2 text-xl font-bold text-green-600">
-              {result.queued ? '✓ Sending Started' : '✓ WhatsApp Links Sent'}
-            </h2>
-            <p id={descriptionId} className="mb-4 text-gray-700" role="status" aria-live="polite">
-              {result.queued ? (
-                <>
-                  Sending invitations to <strong>{result.invitation_count}</strong> guest{result.invitation_count !== 1 ? 's' : ''}{' '}
-                  {CHANNEL_DONE_TEXT[result.channel ?? 'whatsapp']} in the background.
-                  {result.failed_count ? ` ${result.failed_count} skipped: no valid phone number.` : ''}
-                </>
-              ) : (
-                <>Successfully sent WhatsApp links to <strong>{result.invitation_count}</strong> guest{result.invitation_count !== 1 ? 's' : ''}.</>
-              )}
+      <div className="mb-3 flex items-start justify-between gap-4">
+        <h2 id={titleId} className="font-headline text-2xl font-light">{title}</h2>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={handleClose}
+          disabled={loading}
+          aria-label="Close"
+          className="flex h-11 w-11 shrink-0 items-center justify-center text-on-surface-variant transition-colors hover:text-on-surface disabled:opacity-50"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      {result ? (
+        <div role="status">
+          <p className="text-sm text-on-surface">
+            bidden is messaging <strong>{guestsText(result.invitation_count)}</strong>{' '}
+            {CHANNEL_DONE_TEXT[result.channel ?? 'whatsapp']}. Large guest lists can take a few minutes. You can close
+            this window.
+          </p>
+          {Boolean(result.already_sent_count) && (
+            <p className="mt-2 text-sm text-on-surface-variant">
+              Left out {guestsText(result.already_sent_count ?? 0)} who already got their invitation.
             </p>
-            <p className="mb-6 text-sm text-gray-600">
-              {result.queued
-                ? 'You can close this window. Large guest lists can take a few minutes to finish.'
-                : 'Guests will receive personalized WhatsApp messages with their invitation links.'}
+          )}
+          {Boolean(result.failed_count) && (
+            <p className="mt-2 text-sm text-on-surface-variant">
+              Left out {guestsText(result.failed_count ?? 0)} without a valid phone number.
             </p>
-            <button
-              ref={doneButtonRef}
-              type="button"
-              onClick={handleClose}
-              className="w-full rounded-lg bg-blue-600 py-2 text-white transition hover:bg-blue-700"
-            >
-              Done
-            </button>
-          </>
-        ) : (
-          <>
-            <h2 id={titleId} className="mb-4 text-xl font-bold text-gray-900">
-              {automatic ? 'Send Invitations' : 'Send WhatsApp Invitations'}
-            </h2>
-
-            <div className="mb-4">
-              <p id={descriptionId} className="mb-3 text-sm text-gray-700">
-                You&apos;re about to send {automatic ? 'invitations' : 'WhatsApp links'} to <strong>{selectedInvitations.length}</strong> guest{selectedInvitations.length !== 1 ? 's' : ''}:
-              </p>
-              <div className="max-h-40 overflow-y-auto overscroll-contain rounded-lg bg-gray-50 p-3">
-                <ul className="space-y-1">
-                 {selectedInvitations.slice(0, 5).map((inv) => (
-                    <li key={inv.id} className="text-sm text-gray-700">
-                      {inv.name}
-                      {inv.seat_number && <span className="text-gray-500"> ({inv.seat_number})</span>}
-                    </li>
-                  ))}
-                  {selectedInvitations.length > 5 && (
-                    <li className="text-sm italic text-gray-500">
-                      +{selectedInvitations.length - 5} more
-                    </li>
-                  )}
-                </ul>
-              </div>
-            </div>
-
-            {automatic && (
-              <fieldset className="mb-4">
-                <legend className="mb-2 text-sm font-semibold text-gray-900">Send by</legend>
-                <div className="space-y-2">
-                  {CHANNEL_OPTIONS.map((option) => {
-                    const available = channels ? channels[option.value] : true;
-                    return (
-                      <label
-                        key={option.value}
-                        className={`flex gap-3 rounded-lg border p-3 ${
-                          !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                        } ${channel === option.value && available ? 'border-blue-600 bg-blue-50' : 'border-gray-200'}`}
-                      >
-                        <input
-                          type="radio"
-                          name="send-channel"
-                          value={option.value}
-                          checked={channel === option.value}
-                          disabled={!available || loading}
-                          onChange={() => setChannel(option.value)}
-                          className="mt-1"
-                        />
-                        <span>
-                          <span className="block text-sm font-medium text-gray-900">
-                            {option.label}
-                            {!available && <span className="font-normal text-gray-500"> · not set up yet</span>}
-                          </span>
-                          <span className="block text-xs text-gray-600">{option.description}</span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {withoutPhone > 0 && (
-                  <p className="mt-2 text-xs text-gray-600">
-                    {withoutPhone} selected guest{withoutPhone !== 1 ? 's have' : ' has'} no phone number and will be skipped.
-                  </p>
-                )}
-                {noChannelReady && (
-                  <p className="mt-2 text-xs text-red-700" role="alert">
-                    Automatic sending isn&apos;t set up yet. Contact support.
-                  </p>
-                )}
-              </fieldset>
-            )}
-
-            {error && (
-              <div
-                className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-                role="alert"
-                aria-live="assertive"
-              >
-                {error}
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <button
-                ref={cancelButtonRef}
-                type="button"
-                onClick={handleClose}
-                disabled={loading}
-                className="flex-1 rounded-lg border border-gray-300 py-2 text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={loading || noChannelReady}
-                aria-describedby={loading ? `${descriptionId}-progress` : undefined}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 py-2 text-white transition hover:bg-blue-700 disabled:opacity-50"
-              >
-                {loading ? (
-                  <>
-                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
-                    Sending...
-                  </>
-                ) : (
-                  'Send Now'
-                )}
-              </button>
-            </div>
-            <p id={`${descriptionId}-progress`} className="sr-only" role="status" aria-live="polite">
-              {loading ? 'Sending invitations.' : ''}
-            </p>
-          </>
-        )}
+          )}
+          <button
+            ref={doneButtonRef}
+            type="button"
+            onClick={handleClose}
+            className="mt-6 min-h-12 w-full rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim"
+          >
+            Done
+          </button>
         </div>
+      ) : fromMyWhatsApp ? (
+        <>
+          <SendFromMyWhatsApp
+            eventId={eventId}
+            guests={selectedInvitations}
+            onSent={() => { sentRef.current = true; }}
+          />
+          <div className="mt-5 text-center">
+            {automatic ? (
+              <button type="button" onClick={() => setByHand(false)} className="min-h-11 px-2 text-sm font-semibold text-brand">
+                Let bidden send them instead
+              </button>
+            ) : (
+              <button type="button" onClick={upgrade} className="min-h-11 px-2 text-sm font-semibold text-brand">
+                Have bidden send them all for you
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-on-surface-variant">
+            bidden messages each guest once, from its own WhatsApp number.
+            {invitesLeft !== null && ` Your plan has ${invitesLeft.toLocaleString()} invitation${invitesLeft === 1 ? '' : 's'} left.`}
+          </p>
+
+          <fieldset className="mt-4">
+            <legend className="mb-2 text-sm font-semibold text-on-surface">Send by</legend>
+            <div className="space-y-2">
+              {CHANNEL_OPTIONS.map((option) => {
+                const available = channels ? channels[option.value] : true;
+                return (
+                  <label
+                    key={option.value}
+                    className={`flex gap-3 rounded-2xl border p-3 ${
+                      !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                    } ${channel === option.value && available ? 'border-brand bg-brand-container/10' : 'border-outline-variant/30'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="send-channel"
+                      value={option.value}
+                      checked={channel === option.value}
+                      disabled={!available || loading}
+                      onChange={() => setChannel(option.value)}
+                      className="mt-1 accent-brand"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-on-surface">
+                        {option.label}
+                        {!available && <span className="font-normal text-on-surface-variant"> · not set up yet</span>}
+                      </span>
+                      <span className="block text-xs text-on-surface-variant">{option.description}</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {withoutPhone > 0 && (
+            <p className="mt-3 text-sm text-on-surface-variant">
+              {guestsText(withoutPhone)} without a phone number will be left out.
+            </p>
+          )}
+          {noChannelReady && (
+            <p className="mt-3 text-sm text-tertiary" role="alert">
+              Sending for you isn&apos;t set up yet. Send from your own WhatsApp, or contact support.
+            </p>
+          )}
+          {error && (
+            <p className="mt-3 rounded-2xl bg-secondary-container/30 p-4 text-sm text-on-secondary-container" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={loading || noChannelReady || sendable === 0}
+            className="mt-5 min-h-12 w-full rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? 'Sending…' : 'Send invitations'}
+          </button>
+          <div className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => setByHand(true)}
+              disabled={loading}
+              className="min-h-11 px-2 text-sm font-semibold text-brand disabled:opacity-50"
+            >
+              Send from my own WhatsApp
+            </button>
+          </div>
+        </>
       )}
     </Dialog>
   );

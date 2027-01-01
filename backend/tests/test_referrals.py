@@ -19,8 +19,10 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def setup(settings, monkeypatch):
+def setup(db, settings, monkeypatch):
     cache.clear()
+    # Plans where the host sends the messages, at prices that suit these sums.
+    PlanTier.objects.filter(code__in=['celebration', 'grand', 'owambe']).update(is_active=True, auto_send=False)
     settings.PAYSTACK_SECRET_KEY = 'sk_test_unit_tests_only'
     settings.REFERRAL_CREDIT_PERCENT = 20
     settings.REFERRAL_CREDIT_MAX_KOBO = 500000
@@ -148,7 +150,10 @@ def test_credit_pays_at_most_half(with_credit):
 def test_prices_show_the_credit_first(with_credit):
     event = Event.objects.create(owner=with_credit, name='P', date=timezone.localdate() + timedelta(days=9))
     tiers = client_for(with_credit).get(f'/api/plans/?event={event.id}').data['tiers']
-    assert {t['credit_kobo'] for t in tiers} == {500000}
+    credit = {t['code']: t['credit_kobo'] for t in tiers}
+    assert credit['grand'] == 500000
+    assert credit['self-200'] == 450000  # half the price at most
+    assert credit['send-500'] == 0
     plans = client_for(with_credit).get('/api/planner/').data['plans']
     assert {p['credit_kobo'] for p in plans} == {500000}
 

@@ -11,9 +11,9 @@ Event-scoped jobs take `event_id` as a keyword argument so that
 
 import logging
 from datetime import timedelta
+from uuid import UUID
 
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django_tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 
 from .models import Event, Invitation
@@ -52,6 +52,20 @@ def has_queued_job(job, event_id) -> bool:
     if not uses_job_queue():
         return False
     return event_jobs(job, event_id).ready().exists()
+
+
+def queued_invitations(event_id) -> set:
+    """Ids of guests in invitation jobs that are waiting or running. A job that
+    stopped without finishing is ignored after an hour."""
+    if not uses_job_queue():
+        return set()
+    jobs = event_jobs(send_invitations, event_id)
+    recent = (jobs.ready() | jobs.running()).filter(enqueued_at__gte=timezone.now() - timedelta(hours=1))
+    return {
+        UUID(guest_id)
+        for args in recent.values_list('args_kwargs', flat=True)
+        for guest_id in args['kwargs']['invitation_ids']
+    }
 
 
 def finished_recently(job, event_id, within=timedelta(seconds=60)) -> bool:
@@ -256,35 +270,38 @@ def send_invitations(
     Send invitation links by WhatsApp, SMS, or WhatsApp then SMS, one guest at a time.
 
     Each send is saved straight away, so a crash part-way through keeps the
-    record of messages that already went out. If the job is run again, guests
-    already sent to in this batch (on or after `batch_started_at`) are skipped,
-    so nobody gets the same message twice.
+    record of messages that already went out. Guests the app has already sent an
+    invitation to are skipped, so nobody gets it twice, and sending stops at the
+    plan's limit (allowance.py). `batch_started_at` is no longer used; jobs
+    queued before an update still pass it.
     """
+    from . import allowance
     from .messaging import CHANNEL_SMS, send_invitation
     from .models import MessageLog
     from .phones import try_normalize_phone
 
-    started_at = parse_datetime(batch_started_at)
     invitations = Invitation.objects.filter(
         event_id=event_id,
         id__in=invitation_ids,
-    ).select_related('event').order_by('created_at')
+    ).select_related('event__owner__profile', 'event__plan_tier').order_by('created_at')
 
-    sent = failed = skipped = sms_fallbacks = 0
+    sent = failed = skipped = over_limit = sms_fallbacks = 0
     for invitation in invitations.iterator():
         if not try_normalize_phone(invitation.phone_number):
             failed += 1
             continue
-        if started_at and MessageLog.objects.filter(
-            invitation=invitation, created_at__gte=started_at,
-        ).exclude(status=MessageLog.Status.FAILED).exists():
+        if allowance.invited(invitation.event, [invitation]):
             skipped += 1
+            continue
+        if not allowance.reserve(invitation.event):
+            over_limit += 1
             continue
 
         logs = send_invitation(invitation, channel, message_template)
         if any(log.status != MessageLog.Status.FAILED for log in logs):
             sent += 1
         else:
+            allowance.release(event_id)
             failed += 1
             logger.error(
                 'Invitation %s could not be sent: %s', invitation.id,
@@ -293,7 +310,9 @@ def send_invitations(
         if channel != CHANNEL_SMS and any(log.channel == MessageLog.Channel.SMS for log in logs):
             sms_fallbacks += 1
 
-    return {'sent': sent, 'failed': failed, 'skipped': skipped, 'sms_fallbacks': sms_fallbacks}
+    return {
+        'sent': sent, 'failed': failed, 'skipped': skipped, 'over_limit': over_limit, 'sms_fallbacks': sms_fallbacks,
+    }
 
 
 @task()

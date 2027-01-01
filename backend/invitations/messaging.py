@@ -31,7 +31,7 @@ from django.db import transaction
 from django.utils import timezone
 from twilio.request_validator import RequestValidator
 
-from . import invite_message
+from . import allowance, invite_message
 from .models import Invitation, MessageLog
 from .phones import digits_only, try_normalize_phone
 
@@ -45,6 +45,8 @@ CHANNEL_SMS = 'sms'
 CHANNEL_WHATSAPP_THEN_SMS = 'whatsapp_sms'
 SEND_CHANNELS = (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_WHATSAPP_THEN_SMS)
 
+# Three SMS parts. Each part is charged as its own message.
+MAX_SMS_CHARS = 459
 DEFAULT_SMS_TEMPLATE = "Hi {name}, you're invited to {event}. View your invitation: {link}"
 
 
@@ -385,14 +387,20 @@ def gsm_safe(text: str) -> str:
 
 
 def sms_text(message_template: str, invitation: Invitation) -> str:
-    return gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
+    """The host's own message, or our short one when theirs is too long for an SMS."""
+    text = gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
+    if len(text) > MAX_SMS_CHARS:
+        text = gsm_safe(render(DEFAULT_SMS_TEMPLATE, invitation))
+    return text
 
 
 def _log(
     invitation: Invitation, channel: str, to: str, result: SendResult, fallback_text: str = '', reminder=None,
+    is_reminder: bool = False,
 ) -> MessageLog:
     return MessageLog.objects.create(
         reminder=reminder,
+        is_reminder=is_reminder,
         event_id=invitation.event_id,
         invitation=invitation,
         channel=channel,
@@ -405,11 +413,15 @@ def _log(
     )
 
 
-def send_sms(invitation: Invitation, text: str, to: str, reminder=None) -> MessageLog:
+def send_sms(
+    invitation: Invitation, text: str, to: str, reminder=None, *, is_reminder: bool = False,
+) -> MessageLog:
+    # A fallback can go out after its Reminder row was deleted.
+    is_reminder = is_reminder or reminder is not None
     result = termii_send_sms(to, text)
-    if result.ok and reminder is None:
+    if result.ok and not is_reminder:
         Invitation.objects.filter(pk=invitation.pk).update(sms_sent_at=timezone.now())
-    return _log(invitation, MessageLog.Channel.SMS, to, result, reminder=reminder)
+    return _log(invitation, MessageLog.Channel.SMS, to, result, reminder=reminder, is_reminder=is_reminder)
 
 
 def send_whatsapp(
@@ -434,7 +446,10 @@ def send_whatsapp(
         )
     if result.ok and reminder is None:
         Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
-    return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text, reminder=reminder)
+    return _log(
+        invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text,
+        reminder=reminder, is_reminder=reminder is not None,
+    )
 
 
 def send_invitation(invitation: Invitation, channel: str, message_template: str) -> list[MessageLog]:
@@ -586,7 +601,15 @@ def _apply_report(log: MessageLog, new_status: str, error: str = '', keep: tuple
         status=new_status,
         error='' if new_status == MessageLog.Status.DELIVERED else error[:255],
     )
+    was_failed = log.status == MessageLog.Status.FAILED
     log.refresh_from_db()
+    # Only messages that reached the guest count against the plan. With an SMS to
+    # fall back on, that SMS takes this message's place.
+    if updated and not log.fallback_text:
+        if new_status == MessageLog.Status.FAILED:
+            allowance.release(log.event_id, is_reminder=log.is_reminder)
+        elif was_failed:
+            allowance.retake(log.event_id, is_reminder=log.is_reminder)
     if (
         updated and new_status == MessageLog.Status.FAILED
         and log.channel == MessageLog.Channel.WHATSAPP and log.fallback_text and not log.fallback_sent
@@ -604,4 +627,7 @@ def send_fallback_sms(log: MessageLog) -> MessageLog | None:
     claimed = MessageLog.objects.filter(pk=log.pk, fallback_sent=False).update(fallback_sent=True)
     if not claimed:
         return None  # another report already sent it
-    return send_sms(log.invitation, log.fallback_text, log.to, reminder=log.reminder)
+    sms = send_sms(log.invitation, log.fallback_text, log.to, reminder=log.reminder, is_reminder=log.is_reminder)
+    if sms.status == MessageLog.Status.FAILED:
+        allowance.release(log.event_id, is_reminder=log.is_reminder)
+    return sms
