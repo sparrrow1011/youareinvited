@@ -5,8 +5,18 @@ export { absoluteUrl, siteUrl };
 
 export const siteName = 'bidden';
 
+export const defaultTitle = 'bidden: invites, RSVPs & gate check-in for Nigerian events';
+
 export const defaultDescription =
-  'Create premium digital invitations with guest list management, personalized invite links, QR check-in, templates, and event-day analytics.';
+  "Send digital invitations for weddings, owambe, naming and birthdays by WhatsApp or SMS. Track RSVPs on each guest's page and check guests in at the gate by QR.";
+
+// The link preview image (1200x630) shown when a bidden page is shared.
+export const ogImage = {
+  url: '/img/og-bidden.png',
+  width: 1200,
+  height: 630,
+  alt: 'bidden invitation on a phone: guest RSVP buttons and a QR gate pass',
+};
 
 export const seoKeywords = [
   'digital invitations',
@@ -48,7 +58,7 @@ export function createPageMetadata({
   title,
   description,
   path,
-  image = '/img/event.jpg',
+  image = ogImage.url,
 }: SeoMetadataInput): Metadata {
   const url = absoluteUrl(path);
   const imageUrl = absoluteUrl(image);
@@ -67,9 +77,9 @@ export function createPageMetadata({
       images: [
         {
           url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: `${siteName} digital invitation platform`,
+          width: ogImage.width,
+          height: ogImage.height,
+          alt: image === ogImage.url ? ogImage.alt : `${siteName} digital invitation platform`,
         },
       ],
     },
