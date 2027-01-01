@@ -51,7 +51,16 @@ TWILIO_AUTH_TOKEN=
 TWILIO_WHATSAPP_NUMBER=
 TWILIO_WHATSAPP_TEMPLATE_SID=
 TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID=
+# Who to email when the balance is low; separate addresses with commas
+ALERT_EMAILS=
+# The amount that counts as low, in the account's currency. Default 20
+TWILIO_LOW_BALANCE=
 ```
+
+The scheduler checks the balance every few minutes. One email goes out when it
+drops below `TWILIO_LOW_BALANCE`, another when only a quarter of that is left, and
+another when it is used up. The last two repeat daily until you top up. Nobody is
+told if `ALERT_EMAILS` is empty.
 
 `BACKEND_URL` must be the public https address of the backend
 (`https://backend.v0.youare-invited.com`). WhatsApp sending stays off without

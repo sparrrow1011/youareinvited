@@ -1617,3 +1617,20 @@ class ReferralCredit(models.Model):
 
     def __str__(self):
         return f"{self.user} {self.kind} ₦{self.amount_kobo // 100:,}"
+
+
+class BalanceAlert(models.Model):
+    """The last low-balance warning emailed to staff (see balance_alerts.py).
+    Removed once the account is topped up."""
+
+    class Level(models.TextChoices):
+        LOW = 'low', 'Low'
+        URGENT = 'urgent', 'Urgent'
+        EMPTY = 'empty', 'Used up'
+
+    provider = models.CharField(max_length=20, unique=True)
+    level = models.CharField(max_length=8, choices=Level.choices)
+    sent_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"{self.provider}: {self.level}"
