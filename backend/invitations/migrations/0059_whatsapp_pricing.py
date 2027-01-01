@@ -1,4 +1,5 @@
 from django.db import migrations
+from django.db.models import Count
 
 # Two ways to buy the same features: message guests from your own WhatsApp, or
 # have the app message them. Prices and limits can be changed in the admin.
@@ -24,7 +25,19 @@ def seed(apps, schema_editor):
     for tier in TIERS:
         PlanTier.objects.get_or_create(code=tier['code'], defaults=tier)
     PlanTier.objects.filter(code__in=OLD).update(is_active=False)
-    apps.get_model('invitations', 'MessageLog').objects.filter(reminder__isnull=False).update(is_reminder=True)
+    MessageLog = apps.get_model('invitations', 'MessageLog')
+    MessageLog.objects.filter(reminder__isnull=False).update(is_reminder=True)
+    count_sent(apps.get_model('invitations', 'Event'), MessageLog)
+
+
+def count_sent(Event, MessageLog):
+    """Messages sent before plans had limits count too. When an SMS was sent in
+    place of a WhatsApp message, only the SMS counts."""
+    sent = MessageLog.objects.exclude(status='failed').exclude(fallback_sent=True).order_by()
+    for is_reminder, field in ((False, 'auto_invites_used'), (True, 'auto_reminders_used')):
+        rows = sent.filter(is_reminder=is_reminder).values_list('event_id').annotate(n=Count('pk'))
+        for event_id, n in rows:
+            Event.objects.filter(pk=event_id, **{f'{field}__lt': n}).update(**{field: n})
 
 
 def unseed(apps, schema_editor):

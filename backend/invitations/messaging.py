@@ -363,6 +363,7 @@ GSM7_CHARS = set(
     '¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'
     '^{}\\[~]|€'
 )
+GSM7_DOUBLE = set('^{}\\[~]|€')  # each takes the space of two characters
 GSM7_REPLACEMENTS = {
     '\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"',
     '\u2013': '-', '\u2014': '-', '\u2026': '...', '\u00a0': ' ', '\u20a6': 'N',  # ₦
@@ -386,10 +387,15 @@ def gsm_safe(text: str) -> str:
     return '\n'.join(' '.join(line.split()) for line in kept.split('\n')).strip()
 
 
+def sms_length(text: str) -> int:
+    """The length the network charges for."""
+    return len(text) + sum(ch in GSM7_DOUBLE for ch in text)
+
+
 def sms_text(message_template: str, invitation: Invitation) -> str:
     """The host's own message, or our short one when theirs is too long for an SMS."""
     text = gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
-    if len(text) > MAX_SMS_CHARS:
+    if sms_length(text) > MAX_SMS_CHARS:
         text = gsm_safe(render(DEFAULT_SMS_TEMPLATE, invitation))
     return text
 

@@ -191,6 +191,13 @@ def test_long_messages_use_the_short_sms(event):
     assert long.startswith("Hi Guest 1, you're invited to") and len(long) <= messaging.MAX_SMS_CHARS
 
 
+def test_sms_symbols_that_take_double_space_are_counted_twice(event):
+    ada = guest(event, 1)
+    assert messaging.sms_length('a^€') == 5
+    text = messaging.sms_text('^' * 350 + ' {link}', ada)
+    assert text.startswith("Hi Guest 1, you're invited to")
+
+
 # The send button ---------------------------------------------------------------
 
 
@@ -216,6 +223,18 @@ def test_messages_still_in_the_queue_count(auth_client, event, provider, setting
     assert (response.status_code, response.data['invites_left']) == (402, 1)
     assert bulk_send(auth_client, event, guests[:2]).data['code'] == 'already_sent'
     assert bulk_send(auth_client, event, guests[2:3]).data['invitation_count'] == 1
+
+
+def test_a_failed_guest_being_tried_again_counts_in_the_queue(auth_client, event, provider, settings):
+    limit_to('send-100', 1)
+    ada, tolu = guest(event, 1), guest(event, 2)
+    provider.bad = {'2348060681701'}
+    send(event, [ada])
+    assert used(event) == (0, 0)
+    settings.TASKS = DATABASE_TASKS
+    assert bulk_send(auth_client, event, [ada]).status_code == 202
+    response = bulk_send(auth_client, event, [tolu])
+    assert (response.status_code, response.data['invites_left']) == (402, 0)
 
 
 def test_guests_already_invited_are_left_out(auth_client, event, provider):
@@ -440,3 +459,26 @@ def test_the_pricing_migration_can_be_undone_and_redone():
     migration.seed(apps, None)
     assert PlanTier.objects.filter(is_active=True).count() == 7
     assert not tier('grand').is_active
+
+
+def test_messages_sent_before_the_limits_are_counted(event, provider):
+    migration = importlib.import_module('invitations.migrations.0059_whatsapp_pricing')
+    reminder = Reminder.objects.create(event=event, days_before=3, send_time='10:00')
+
+    def log(n, status, **extra):
+        MessageLog.objects.create(
+            event=event, invitation=people[n], channel=extra.pop('channel', 'whatsapp'), provider='termii',
+            to=people[n].phone_number, status=status, **extra,
+        )
+
+    people = [guest(event, n) for n in range(4)]
+    log(0, 'delivered')
+    log(1, 'failed')
+    log(2, 'failed', fallback_text='Hi', fallback_sent=True)
+    log(2, 'sent', channel='sms')
+    log(3, 'delivered', fallback_text='Hi', fallback_sent=True)  # arrived after its SMS went out
+    log(3, 'sent', channel='sms')
+    log(0, 'sent', reminder=reminder)
+    for _ in range(2):  # running it again changes nothing
+        migration.seed(apps, None)
+        assert used(event) == (3, 1)

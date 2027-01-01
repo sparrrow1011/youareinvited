@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from django.db.models import F
 
-from .models import Event, MessageLog
+from .models import Event, Invitation, MessageLog
 from .phones import try_normalize_phone
 from .plans import event_plan
 
@@ -26,14 +26,15 @@ def _limit(event, is_reminder: bool) -> int | None:
 
 def remaining(event, *, is_reminder: bool = False, queued=()) -> int | None:
     """Messages left on the plan; None = no limit. `queued` are the ids of guests
-    whose invitation is on its way: those not sent yet are taken off too."""
+    whose invitation is on its way: those not sent yet are taken off too,
+    including a guest whose earlier message failed and is being tried again."""
     limit, field = _limit(event, is_reminder), _field(is_reminder)
     if limit is None:
         return None
     used = Event.objects.values_list(field, flat=True).get(pk=event.pk)
     if queued:
-        sent = MessageLog.objects.filter(event=event, is_reminder=False, invitation__in=queued)
-        used += len(set(queued) - set(sent.values_list('invitation_id', flat=True)))
+        waiting = list(Invitation.objects.filter(event=event, pk__in=queued))
+        used += len(waiting) - len(invited(event, waiting))
     return max(limit - used, 0)
 
 
