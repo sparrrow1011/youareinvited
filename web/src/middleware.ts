@@ -14,6 +14,8 @@ const HOME_PAGE_ROUTE = '/home-page';
 // /g/ is a gift page anyone with the link can give on; /gift/ is a giver's own gift.
 // /wall/ is the gift wall for a screen at the venue (secret link).
 const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
+// The venue's photo code: guests add photos with their invitation, not an account.
+const GUEST_PHOTOS = /^\/events\/[^/]+\/photos\/?$/;
 const PUBLIC_API_PATTERNS = [
   /^\/api\/events\/[^/]+\/public_info\/?$/,
   /^\/api\/events\/[^/]+\/verify_security_pin\/?$/,
@@ -91,7 +93,7 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || GUEST_PHOTOS.test(pathname)) {
     return addSecurityHeaders(NextResponse.next());
   }
 
