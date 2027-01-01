@@ -1,4 +1,4 @@
-"""Messaging endpoints: which channels are set up, and delivery reports from Termii and Meta."""
+"""Messaging endpoints: which channels are set up, and delivery reports from Termii, Meta and Twilio."""
 
 import json
 import logging
@@ -84,5 +84,21 @@ def meta_webhook(request):
     except (AttributeError, TypeError):
         return Response({'detail': 'Unexpected payload.'}, status=status.HTTP_400_BAD_REQUEST)
     if any(retry):
+        return Response({'detail': 'Message not saved yet.'}, status=status.HTTP_409_CONFLICT)
+    return Response({'received': True})
+
+
+@api_view(['POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([])  # a bulk send brings a burst of reports; the signature is the guard
+def twilio_webhook(request):
+    """POST /api/messaging/twilio/webhook/ — WhatsApp delivery reports (form data, X-Twilio-Signature)."""
+    params = request.POST
+    if not messaging.is_valid_twilio_signature(params, request.headers.get('X-Twilio-Signature')):
+        return Response({'detail': 'Invalid signature.'}, status=status.HTTP_401_UNAUTHORIZED)
+    # As with Meta, a report can beat its message being saved. Twilio stops
+    # after the 5 retries we ask for, so an unknown message can't loop.
+    if messaging.handle_twilio_status(params) is None and messaging.is_final_twilio_status(params):
         return Response({'detail': 'Message not saved yet.'}, status=status.HTTP_409_CONFLICT)
     return Response({'received': True})

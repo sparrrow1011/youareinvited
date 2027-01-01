@@ -29,6 +29,7 @@ urlpatterns = [
     path('messaging/channels/', messaging_views.channels),
     path('messaging/termii/webhook/', messaging_views.termii_webhook),
     path('messaging/meta/webhook/', messaging_views.meta_webhook),
+    path('messaging/twilio/webhook/', messaging_views.twilio_webhook),
     path('celebration-guests/<uuid:guest_id>/', celebrations.public_guest),
     path('celebration-guests/<uuid:guest_id>/remove-my-details/', celebrations.public_remove_details),
     path('signup-prompts/', signups.prompt_seen),

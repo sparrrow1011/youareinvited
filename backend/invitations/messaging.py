@@ -5,20 +5,22 @@ Termii can send both, billed in naira:
     must use one), filled with the guest's name, the event name and the link.
   - SMS: the host's own message text.
 WHATSAPP_PROVIDER=meta sends WhatsApp straight through Meta's Cloud API (also
-approved templates); SMS stays with Termii. Twilio can still send WhatsApp
-(WHATSAPP_PROVIDER=twilio).
+approved templates); SMS stays with Termii. WHATSAPP_PROVIDER=twilio does the
+same through Twilio.
 
 A provider's first answer only means "accepted". Delivery reports (see
-handle_termii_report and handle_meta_status) update MessageLog later, and a
+handle_termii_report, handle_meta_status and handle_twilio_status) update MessageLog later, and a
 failed WhatsApp message then sends the SMS fallback.
 https://developers.termii.com/messaging-api · /templates · /events-and-reports
 https://developers.facebook.com/documentation/business-messaging/whatsapp/
+https://www.twilio.com/docs/content · /docs/messaging/guides/track-outbound-message-status
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import unicodedata
 from dataclasses import dataclass
@@ -27,6 +29,7 @@ import requests
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from twilio.request_validator import RequestValidator
 
 from . import invite_message
 from .models import Invitation, MessageLog
@@ -216,31 +219,78 @@ def is_valid_meta_verify_token(token: str | None) -> bool:
     return bool(expected and token) and hmac.compare_digest(expected.encode(), token.encode())
 
 
-# ── Twilio (WhatsApp only, kept behind the switch) ────────────────────────────
+# ── Twilio (WhatsApp only) ────────────────────────────────────────────────────
 
-def twilio_whatsapp_configured() -> bool:
-    import os
-
-    return all(os.getenv(key) for key in ('TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER'))
+TWILIO_WEBHOOK_PATH = '/api/messaging/twilio/webhook/'
 
 
-def twilio_send_whatsapp(to_e164: str, text: str) -> SendResult:
-    from .twilio_service import TwilioWhatsAppSender
+def twilio_webhook_url() -> str:
+    """Where Twilio posts delivery reports. Its signature covers this exact URL."""
+    return f"{settings.BACKEND_URL.rstrip('/')}{TWILIO_WEBHOOK_PATH}"
 
+
+def _twilio_configured(template_sid: str) -> bool:
+    # Without BACKEND_URL there are no delivery reports, and Twilio only says
+    # "queued" up front: a rejected message would look sent forever.
+    return bool(
+        settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_WHATSAPP_NUMBER
+        and settings.BACKEND_URL and template_sid
+    )
+
+
+def _twilio_error(code, text: str) -> str:
+    text = text or 'Unknown error'
+    return (f'{text} (Twilio {code})' if code else text)[:255]
+
+
+def twilio_send_whatsapp_template(
+    to_e164: str, *, name: str, event: str, link: str, template_sid: str | None = None,
+) -> SendResult:
+    template_sid = template_sid or settings.TWILIO_WHATSAPP_TEMPLATE_SID
+    if not _twilio_configured(template_sid):
+        return SendResult(False, 'twilio', error='Twilio WhatsApp is not configured.')
+    # The templates use {{1}}, {{2}}, {{3}}. WhatsApp rejects values with line breaks.
+    variables = {str(i): ' '.join(value.split()) for i, value in enumerate([name, event, link], start=1)}
     try:
-        ok, response = TwilioWhatsAppSender().send_whatsapp_message(to_e164, text)
-    except ValueError as exc:
-        return SendResult(False, 'twilio', error=str(exc))
-    if ok:
-        return SendResult(True, 'twilio', message_id=response.get('sid', ''))
-    return SendResult(False, 'twilio', error=str(response.get('error', ''))[:255])
+        response = requests.post(
+            f'https://api.twilio.com/2010-04-01/Accounts/{settings.TWILIO_ACCOUNT_SID}/Messages.json',
+            data={
+                'From': f'whatsapp:{settings.TWILIO_WHATSAPP_NUMBER}',
+                'To': f'whatsapp:{to_e164}',
+                'ContentSid': template_sid,
+                'ContentVariables': json.dumps(variables),
+                # By default Twilio doesn't retry a report we answer with an error;
+                # the webhook needs that for reports that beat MessageLog.
+                'StatusCallback': f'{twilio_webhook_url()}#rc=5&rp=all',
+            },
+            auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
+            timeout=TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as exc:
+        logger.warning('Twilio WhatsApp send failed: %s', type(exc).__name__)  # exc holds the account SID
+        return SendResult(False, 'twilio', error='Could not reach Twilio.')
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code >= 400 or not body.get('sid'):
+        return SendResult(False, 'twilio', error=_twilio_error(
+            body.get('code'), body.get('message') or f'Unexpected response from Twilio (HTTP {response.status_code}).',
+        ))
+    return SendResult(True, 'twilio', message_id=body['sid'])
+
+
+def is_valid_twilio_signature(params, signature: str | None) -> bool:
+    if not (settings.TWILIO_AUTH_TOKEN and settings.BACKEND_URL and signature):
+        return False
+    return RequestValidator(settings.TWILIO_AUTH_TOKEN).validate(twilio_webhook_url(), params, signature)
 
 
 # ── What can be sent ──────────────────────────────────────────────────────────
 
 def whatsapp_configured() -> bool:
     if settings.WHATSAPP_PROVIDER == 'twilio':
-        return twilio_whatsapp_configured()
+        return _twilio_configured(settings.TWILIO_WHATSAPP_TEMPLATE_SID)
     if settings.WHATSAPP_PROVIDER == 'meta':
         return _meta_configured(settings.META_WHATSAPP_TEMPLATE_NAME)
     return termii_whatsapp_configured()
@@ -267,7 +317,7 @@ def channel_available(channel: str) -> bool:
 
 def reminder_whatsapp_configured() -> bool:
     if settings.WHATSAPP_PROVIDER == 'twilio':
-        return twilio_whatsapp_configured()
+        return _twilio_configured(settings.TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID)
     if settings.WHATSAPP_PROVIDER == 'meta':
         return _meta_configured(settings.META_WHATSAPP_REMINDER_TEMPLATE_NAME)
     return bool(
@@ -366,22 +416,22 @@ def send_whatsapp(
     invitation: Invitation, message_template: str, to: str, fallback_text: str = '',
     *, reminder=None,
 ) -> MessageLog:
-    """WhatsApp: the approved invitation (or reminder) template through Meta or
-    Termii, or the rendered text through Twilio."""
+    """The approved invitation (or reminder) template, through the chosen provider."""
+    values = {
+        'name': invitation.name, 'event': invitation.event.name, 'link': invitation.get_invitation_url(),
+    }
     if settings.WHATSAPP_PROVIDER == 'twilio':
-        result = twilio_send_whatsapp(to, sms_text(message_template, invitation))
+        result = twilio_send_whatsapp_template(
+            to, **values, template_sid=settings.TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID if reminder else None,
+        )
+    elif settings.WHATSAPP_PROVIDER == 'meta':
+        result = meta_send_whatsapp_template(
+            to, **values, template_name=settings.META_WHATSAPP_REMINDER_TEMPLATE_NAME if reminder else None,
+        )
     else:
-        values = {
-            'name': invitation.name, 'event': invitation.event.name, 'link': invitation.get_invitation_url(),
-        }
-        if settings.WHATSAPP_PROVIDER == 'meta':
-            result = meta_send_whatsapp_template(
-                to, **values, template_name=settings.META_WHATSAPP_REMINDER_TEMPLATE_NAME if reminder else None,
-            )
-        else:
-            result = termii_send_whatsapp_template(
-                to, **values, template_id=settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID if reminder else None,
-            )
+        result = termii_send_whatsapp_template(
+            to, **values, template_id=settings.TERMII_WHATSAPP_REMINDER_TEMPLATE_ID if reminder else None,
+        )
     if result.ok and reminder is None:
         Invitation.objects.filter(pk=invitation.pk).update(whatsapp_sent_at=timezone.now())
     return _log(invitation, MessageLog.Channel.WHATSAPP, to, result, fallback_text, reminder=reminder)
@@ -496,6 +546,34 @@ def handle_meta_status(payload: dict) -> MessageLog | None:
         return _apply_report(
             log, MessageLog.Status.FAILED, _meta_error(errors[0]), keep=(MessageLog.Status.DELIVERED,),
         )
+    return log
+
+
+TWILIO_DELIVERED_STATUSES = ('delivered', 'read')
+TWILIO_FAILED_STATUSES = ('failed', 'undelivered')
+
+
+def is_final_twilio_status(params) -> bool:
+    return params.get('MessageStatus') in (*TWILIO_DELIVERED_STATUSES, *TWILIO_FAILED_STATUSES)
+
+
+def handle_twilio_status(params) -> MessageLog | None:
+    """Apply one Twilio status callback. Returns the message it was about, if known."""
+    message_id = params.get('MessageSid', '').strip()
+    if not message_id:
+        return None
+    log = MessageLog.objects.filter(provider='twilio', provider_message_id=message_id).select_related(
+        'invitation__event',
+    ).first()
+    if log is None:
+        return None
+    status = params.get('MessageStatus')
+    if status in TWILIO_DELIVERED_STATUSES:
+        return _apply_report(log, MessageLog.Status.DELIVERED)
+    if status in TWILIO_FAILED_STATUSES:
+        error = _twilio_error(params.get('ErrorCode'), params.get('ChannelStatusMessage') or f'Message {status}')
+        # Twilio doesn't promise order: a late failure must not undo a delivery.
+        return _apply_report(log, MessageLog.Status.FAILED, error, keep=(MessageLog.Status.DELIVERED,))
     return log
 
 
