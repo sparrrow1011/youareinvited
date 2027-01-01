@@ -164,7 +164,11 @@ class InvitationSerializer(serializers.ModelSerializer):
         return {'id': str(page.id), 'title': page.title} if page else None
 
     def get_event_features(self, obj):
-        return effective_features(obj.event)
+        # Once per event, like _brand below.
+        cache = self.context.setdefault('features', {})
+        if obj.event_id not in cache:
+            cache[obj.event_id] = effective_features(obj.event)
+        return cache[obj.event_id]
 
     def validate_phone_number(self, value):
         if value and self.instance is not None and getattr(self.instance, 'details_removed_at', None):

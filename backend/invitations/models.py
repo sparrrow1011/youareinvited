@@ -63,10 +63,7 @@ def event_photo_upload_path(instance, filename):
 
 
 class UserProfile(models.Model):
-    PLAN_CHOICES = [('free', 'Free'), ('pro', 'Pro')]
-
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
-    plan = models.CharField(max_length=10, choices=PLAN_CHOICES, default='free')
     brand_name = models.CharField(max_length=120, blank=True, default='')
     brand_logo = models.ImageField(upload_to=user_brand_logo_path, blank=True, null=True)
     show_branding_on_event_surfaces = models.BooleanField(default=False)
@@ -101,7 +98,7 @@ class UserProfile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.email} ({self.plan})"
+        return self.user.email
 
     def has_brand_identity(self):
         return bool(self.brand_name.strip() or self.brand_logo)
@@ -121,7 +118,7 @@ def create_user_profile(sender, instance, created, **kwargs):
 
 KNOWN_EVENT_FEATURES: dict[str, str] = {
     'gallery': 'Event Photo Gallery',
-    # Add future pro features here:
+    # Add future event features here:
     # 'live_stream': 'Live Stream Embed',
     # 'custom_rsvp_questions': 'Custom RSVP Questions',
 }
@@ -318,7 +315,7 @@ class Event(models.Model):
         return bool(self.background_image)
 
     def has_feature(self, key: str) -> bool:
-        """Return True if the named pro feature is enabled for this event."""
+        """Return True if the named feature is enabled for this event."""
         return bool(self.features.get(key, False))
 
     @property

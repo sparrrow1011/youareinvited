@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from invitations.models import Event, Invitation, UserProfile
+from invitations.plans import event_plan
 
 
 # Patch targets for Invitation image-generation methods that require Cloudinary
@@ -119,20 +120,18 @@ class SuperAdminUsersTest(TestCase):
         # staff + regular = 2
         self.assertEqual(len(res.json()), 2)
         user_data = res.json()[0]
-        for key in ('id', 'email', 'plan', 'watermark_override', 'event_count', 'invitation_count', 'created_at'):
+        for key in ('id', 'email', 'watermark_override', 'event_count', 'invitation_count', 'created_at'):
             self.assertIn(key, user_data)
 
-    def test_patch_plan(self):
+    def test_staff_cannot_give_unlimited_plans(self):
         res = self.client.patch(
-            f'/api/superadmin/users/{self.user.id}/',
-            {'plan': 'pro'},
-            format='json',
-            **auth_headers(self.staff),
+            f'/api/superadmin/users/{self.user.id}/', {'plan': 'pro'}, format='json', **auth_headers(self.staff),
         )
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()['plan'], 'pro')
-        self.user.profile.refresh_from_db()
-        self.assertEqual(self.user.profile.plan, 'pro')
+        self.assertNotIn('plan', res.json())
+        event = Event.objects.create(owner=self.user, name='Party', date='2027-06-01')
+        plan = event_plan(event)
+        self.assertEqual((plan.source, plan.guest_limit, plan.invite_limit), ('free', 50, 0))
 
     def test_patch_watermark_override(self):
         res = self.client.patch(
@@ -143,15 +142,6 @@ class SuperAdminUsersTest(TestCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.json()['watermark_override'])
-
-    def test_patch_invalid_plan_returns_400(self):
-        res = self.client.patch(
-            f'/api/superadmin/users/{self.user.id}/',
-            {'plan': 'enterprise'},
-            format='json',
-            **auth_headers(self.staff),
-        )
-        self.assertEqual(res.status_code, 400)
 
     def test_delete_user(self):
         res = self.client.delete(f'/api/superadmin/users/{self.user.id}/', **auth_headers(self.staff))

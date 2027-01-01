@@ -19,18 +19,16 @@ def _field(is_reminder: bool) -> str:
     return 'auto_reminders_used' if is_reminder else 'auto_invites_used'
 
 
-def _limit(event, is_reminder: bool) -> int | None:
+def _limit(event, is_reminder: bool) -> int:
     plan = event_plan(event)
     return plan.reminder_limit if is_reminder else plan.invite_limit
 
 
-def remaining(event, *, is_reminder: bool = False, queued=()) -> int | None:
-    """Messages left on the plan; None = no limit. `queued` are the ids of guests
+def remaining(event, *, is_reminder: bool = False, queued=()) -> int:
+    """Messages left on the plan. `queued` are the ids of guests
     whose invitation is on its way: those not sent yet are taken off too,
     including a guest whose earlier message failed and is being tried again."""
     limit, field = _limit(event, is_reminder), _field(is_reminder)
-    if limit is None:
-        return None
     used = Event.objects.values_list(field, flat=True).get(pk=event.pk)
     if queued:
         waiting = list(Invitation.objects.filter(event=event, pk__in=queued))
@@ -41,9 +39,8 @@ def remaining(event, *, is_reminder: bool = False, queued=()) -> int | None:
 def reserve(event, *, is_reminder: bool = False) -> bool:
     """Take one message off the plan before sending it. False when none are left."""
     limit, field = _limit(event, is_reminder), _field(is_reminder)
-    rows = Event.objects.filter(pk=event.pk)
-    if limit is not None:
-        rows = rows.filter(**{f'{field}__lt': limit})  # checked and taken in one query
+    # Checked and taken in one query.
+    rows = Event.objects.filter(pk=event.pk, **{f'{field}__lt': limit})
     return bool(rows.update(**{field: F(field) + 1}))
 
 

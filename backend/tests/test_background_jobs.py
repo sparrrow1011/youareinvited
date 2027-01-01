@@ -12,7 +12,7 @@ from django_tasks.backends.database.models import DBTaskResult
 from invitations import messaging
 from invitations import tasks as jobs
 from invitations import views
-from invitations.models import Event, Invitation
+from invitations.models import Event, Invitation, PlanTier
 
 from .conftest import DATABASE_TASKS
 
@@ -220,10 +220,10 @@ def fake_twilio(monkeypatch, settings):
 
 
 @pytest.fixture
-def pro_user(user):
-    user.profile.plan = 'pro'
-    user.profile.save()
-    return user
+def paid_event(event):
+    event.plan_tier = PlanTier.objects.get(code='send-500')
+    event.save()
+    return event
 
 
 @pytest.fixture
@@ -251,8 +251,8 @@ def send(client, event, invitations):
 
 
 @pytest.mark.django_db
-def test_pro_bulk_send_queues_a_job_and_sends_nothing_in_the_request(
-    auth_client, pro_user, event, guests, fake_twilio, job_queue,
+def test_paid_bulk_send_queues_a_job_and_sends_nothing_in_the_request(
+    auth_client, paid_event, event, guests, fake_twilio, job_queue,
 ):
     response = send(auth_client, event, guests)
 
@@ -267,8 +267,8 @@ def test_pro_bulk_send_queues_a_job_and_sends_nothing_in_the_request(
 
 
 @pytest.mark.django_db
-def test_pro_bulk_send_still_rejects_missing_twilio_config(
-    auth_client, pro_user, event, guests, settings, job_queue,
+def test_paid_bulk_send_still_rejects_missing_twilio_config(
+    auth_client, paid_event, event, guests, settings, job_queue,
 ):
     configure_twilio(settings)
     settings.TWILIO_WHATSAPP_TEMPLATE_SID = ''
@@ -282,7 +282,7 @@ def test_pro_bulk_send_still_rejects_missing_twilio_config(
 
 
 @pytest.mark.django_db
-def test_send_job_messages_each_guest_and_records_it(pro_user, event, guests, fake_twilio):
+def test_send_job_messages_each_guest_and_records_it(paid_event, event, guests, fake_twilio):
     ada, tolu, kemi = guests
 
     result = jobs.send_whatsapp_invitations.call(
@@ -301,7 +301,7 @@ def test_send_job_messages_each_guest_and_records_it(pro_user, event, guests, fa
 
 
 @pytest.mark.django_db
-def test_send_job_rerun_does_not_message_anyone_twice(pro_user, event, guests, fake_twilio):
+def test_send_job_rerun_does_not_message_anyone_twice(paid_event, event, guests, fake_twilio):
     ada, tolu, _ = guests
     kwargs = dict(
         event_id=str(event.id),
@@ -318,7 +318,7 @@ def test_send_job_rerun_does_not_message_anyone_twice(pro_user, event, guests, f
 
 
 @pytest.mark.django_db
-def test_send_job_keeps_successful_sends_when_another_fails(pro_user, event, guests, fake_twilio):
+def test_send_job_keeps_successful_sends_when_another_fails(paid_event, event, guests, fake_twilio):
     ada, tolu, _ = guests
     fake_twilio.fail_for = {'+2348060000002'}
 
@@ -336,7 +336,7 @@ def test_send_job_keeps_successful_sends_when_another_fails(pro_user, event, gue
 
 
 @pytest.mark.django_db
-def test_send_job_a_new_batch_resends_to_previously_messaged_guests(pro_user, event, guests, fake_twilio):
+def test_send_job_a_new_batch_resends_to_previously_messaged_guests(paid_event, event, guests, fake_twilio):
     ada = guests[0]
     ada.whatsapp_sent_at = timezone.now() - timedelta(days=1)
     ada.save(update_fields=['whatsapp_sent_at'])

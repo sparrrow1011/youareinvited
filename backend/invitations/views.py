@@ -908,7 +908,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
         except Event.DoesNotExist:
             return Response({'detail': 'Event not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Paid events (and account Pro) send automatically; free events get wa.me links.
+        # Paid events send automatically; free events get wa.me links.
         send_automatically = event_plan(event).auto_send
         # The app only sends on behalf of hosts with a verified email; wa.me
         # links go out from the host's own phone, so they work before verifying.
@@ -966,7 +966,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             left = allowance.remaining(event, queued=queued)
-            if left is not None and len(sendable_ids) > left:
+            if len(sendable_ids) > left:
                 return Response(
                     {'detail': f'This plan can send {left} more invitation{"" if left == 1 else "s"} for you, and '
                                f'you chose {len(sendable_ids)} guests. Choose fewer, or send from your own WhatsApp.',

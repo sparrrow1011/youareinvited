@@ -10,7 +10,7 @@ export default function EventPlanCard({ plan, onUpgrade }: EventPlanCardProps) {
   const limited = plan.guest_limit !== null;
   const used = limited ? Math.min(plan.guest_count / Math.max(plan.guest_limit ?? 1, 1), 1) : 0;
   const nearLimit = limited && used >= 0.8;
-  const unlocked = plan.source === 'account_pro' || plan.source === 'planner';
+  const unlocked = plan.source === 'planner';
   // A planner's pass covers everything except invitations sent by bidden.
   const canAddSending = plan.source === 'planner' && !plan.auto_send;
   const canAddMore = plan.source === 'planner' && plan.auto_send && plan.invites_left !== null;

@@ -10,7 +10,7 @@ host. There is no override on purpose: --flush deletes every customer's data.
 
 Creates:
     - 1 superuser (platform admin, accessible via Django /admin and super-admin app)
-    - 3 organizer accounts (1 pro, 2 free)
+    - 3 organizer accounts
     - 2-3 events per organizer
     - 5-10 invitations per event (no image generation — fast)
 
@@ -33,17 +33,14 @@ SUPERUSER_EMAIL = 'admin@youareinvited.com'
 ORGANIZERS = [
     {
         'email': 'sara@example.com',
-        'plan': 'pro',
         'watermark_override': True,
     },
     {
         'email': 'james@example.com',
-        'plan': 'free',
         'watermark_override': False,
     },
     {
         'email': 'amira@example.com',
-        'plan': 'free',
         'watermark_override': False,
     },
 ]
@@ -154,7 +151,6 @@ class Command(BaseCommand):
         self.stdout.write(f'  {verb} superuser: {SUPERUSER_EMAIL}')
 
         profile = UserProfile.objects.get_or_create(user=superuser)[0]
-        profile.plan = 'pro'
         profile.watermark_override = True
         profile.save()
 
@@ -171,12 +167,11 @@ class Command(BaseCommand):
                 user.set_password(organizer_password)
                 user.save()
                 new_organizers.append(org['email'])
-                self.stdout.write(f'  Created organizer: {org["email"]} ({org["plan"]})')
+                self.stdout.write(f'  Created organizer: {org["email"]}')
             else:
                 self.stdout.write(f'  Organizer already exists: {org["email"]}')
 
             profile = UserProfile.objects.get_or_create(user=user)[0]
-            profile.plan = org['plan']
             profile.watermark_override = org['watermark_override']
             profile.save()
 
@@ -232,5 +227,5 @@ class Command(BaseCommand):
         self.stdout.write('')
         self.stdout.write(f'  Organizer logins (password for new ones: {organizer_password}):')
         for org in ORGANIZERS:
-            note = '' if org['email'] in new_organizers else ', password unchanged'
-            self.stdout.write(f'    {org["email"]}  ({org["plan"]}{note})')
+            note = '' if org['email'] in new_organizers else '  (password unchanged)'
+            self.stdout.write(f'    {org["email"]}{note}')

@@ -230,7 +230,6 @@ export interface AuthUser {
   username: string;
   display_name: string;
   avatar_initial: string;
-  plan: 'free' | 'pro';
   brand_name: string;
   brand_logo_url: string | null;
   show_event_branding: boolean;
@@ -1075,7 +1074,7 @@ export const reminderService = {
 // ── Plans & payments (Paystack) ───────────────────────────────
 
 export interface EventPlan {
-  source: 'free' | 'paid' | 'account_pro' | 'planner';
+  source: 'free' | 'paid' | 'planner';
   is_paid: boolean;
   tier: string | null;
   tier_name: string;

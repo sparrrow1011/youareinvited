@@ -57,7 +57,6 @@ def _user_payload(user):
         'username': user.username,
         'display_name': display_name,
         'avatar_initial': (username_base[:1] or 'U').upper(),
-        'plan': profile.plan if profile else 'free',
         'brand_name': profile.brand_name if profile else '',
         'brand_logo_url': _brand_logo_url(profile),
         'show_event_branding': profile.show_branding_on_event_surfaces if profile else False,

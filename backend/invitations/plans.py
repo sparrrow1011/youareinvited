@@ -1,17 +1,15 @@
 """
 What each event is allowed to do, based on its plan.
 
-Four ways an event gets its plan, in order:
-  1. The owner has account-level Pro (set by staff): every paid feature,
-     no guest limit, nothing to buy.
-  2. A planner with an active planner pass covers it (roadmap 2.6): no
+Three ways an event gets its plan, in order:
+  1. A planner with an active planner pass covers it (roadmap 2.6): no
      watermark, and a reminder for the first PLANNER_REMINDER_LIMIT guests who
      haven't answered, while the pass lasts and they still run the event. Guests
      come from the planner's monthly allowance, not a per-event limit.
      Invitations sent by the app are bought per event, as a PlanTier.
-  3. The event has a paid PlanTier (plus any extra guests bought, see
+  2. The event has a paid PlanTier (plus any extra guests bought, see
      guest_packs.py; those raise the guest limit, not the messages we send).
-  4. Otherwise it's free: FREE_GUEST_LIMIT guests, watermark, no auto-send.
+  3. Otherwise it's free: FREE_GUEST_LIMIT guests, watermark, no auto-send.
 
 Every message the app sends costs real money, so paid tiers allow one
 invitation and one reminder per guest, up to the guest limit (allowance.py).
@@ -21,7 +19,7 @@ the watermark, and the per-event `features['gallery']` flag turns the
 gallery on.
 
 All feature checks should go through `event_plan()` rather than reading
-`profile.plan` or `event.features` directly.
+`event.features` directly.
 """
 
 from dataclasses import dataclass
@@ -32,7 +30,6 @@ from .models import FREE_GUEST_LIMIT, Invitation, PlannerEvent, PlanTier
 
 SOURCE_FREE = 'free'
 SOURCE_PAID = 'paid'
-SOURCE_ACCOUNT_PRO = 'account_pro'
 SOURCE_PLANNER = 'planner'
 
 # A pass covers up to 10 events for one price, so its reminders are capped.
@@ -51,9 +48,9 @@ class EventPlan:
     auto_send: bool
     gallery: bool
     auto_reminders: bool = False
-    # Messages the app may send for this event; None = no limit.
-    invite_limit: int | None = 0
-    reminder_limit: int | None = 0
+    # Messages the app may send for this event.
+    invite_limit: int = 0
+    reminder_limit: int = 0
 
     @property
     def is_paid(self) -> bool:
@@ -122,12 +119,6 @@ def event_plan(event) -> EventPlan:
     profile = _profile(event)
     watermark_override = bool(profile and profile.watermark_override)
     gallery_flag = bool((event.features or {}).get('gallery'))
-
-    if profile and profile.plan == 'pro':
-        return EventPlan(
-            SOURCE_ACCOUNT_PRO, None, None, watermark=False, auto_send=True, gallery=True,
-            auto_reminders=True, invite_limit=None, reminder_limit=None,
-        )
 
     tiers = event_tiers(event)
     tier = tiers[0] if tiers else None
@@ -271,8 +262,6 @@ def upgrade_price_kobo(event, tier: PlanTier) -> int:
 def upgrade_problem(event, tier: PlanTier) -> tuple[str, str] | None:
     """Why this event can't buy `tier`, as (code, message), or None if it can."""
     plan, current = event_plan(event), event_tiers(event)
-    if plan.source == SOURCE_ACCOUNT_PRO:
-        return 'already_unlocked', 'Your account already includes every paid feature.'
     if current:
         if any(covers(t, tier) for t in current):
             return 'already_on_tier', 'This event is already on this plan or a bigger one.'
@@ -288,7 +277,7 @@ def upgrade_problem(event, tier: PlanTier) -> tuple[str, str] | None:
     return None
 
 
-_SOURCE_NAMES = {SOURCE_ACCOUNT_PRO: 'Pro', SOURCE_PLANNER: 'Planner plan'}
+_SOURCE_NAMES = {SOURCE_PLANNER: 'Planner plan'}
 
 
 def plan_summary(event) -> dict:
@@ -306,8 +295,8 @@ def plan_summary(event) -> dict:
         'watermark': plan.watermark,
         'auto_send': plan.auto_send,
         'auto_reminders': plan.auto_reminders,
-        # Invitations the app can still send for this event; None = no limit.
-        'invites_left': None if plan.invite_limit is None else max(plan.invite_limit - event.auto_invites_used, 0),
+        # Invitations the app can still send for this event.
+        'invites_left': max(plan.invite_limit - event.auto_invites_used, 0),
         'gallery': plan.gallery,
         'multiple_gates': plan.multiple_gates,
         'extra_guests': event.extra_guests if plan.source == SOURCE_PAID else 0,

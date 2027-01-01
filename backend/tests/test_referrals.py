@@ -357,12 +357,10 @@ def test_the_planner_is_never_called_the_host(planner, client_event, user):
     assert 'Ada%20invited' in read()['whatsapp_share_url']
 
 
-def test_brand_is_looked_up_once_for_a_whole_guest_list(planner, client_event, user):
+def test_planner_is_looked_up_once_for_a_whole_guest_list(planner, client_event, user):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
-    user.profile.plan = 'pro'  # nothing else looks up the planner's cover here
-    user.profile.save()
     show_brand(planner, client_event)
     for i in range(6):
         invitation = Invitation(event=client_event, name=f'Guest {i}')

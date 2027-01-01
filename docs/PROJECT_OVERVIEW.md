@@ -64,7 +64,6 @@ The core data model is:
 - `User`
   - organizer account
 - `UserProfile`
-  - plan (`free` or `pro`)
   - watermark override
 - `Event`
   - event name, date, description
@@ -124,7 +123,7 @@ It is responsible for:
 - Security pages require a separate security password in the web app.
 - QR codes point to the security check-in flow, not just the guest invitation page.
 - The backend can place dynamic guest data onto an uploaded invitation design.
-- Free/pro plan data exists at the user profile level, and watermark behavior is tied to that profile.
+- Plans are bought per event, or as a planner plan that covers several events. Free events carry a watermark unless staff remove it for that user.
 
 ## Outputs the program generates
 

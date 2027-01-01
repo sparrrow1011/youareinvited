@@ -18,13 +18,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,7 +31,6 @@ interface UserTableProps {
 export default function UserTable({ users, onUserUpdated }: UserTableProps) {
   const [search, setSearch] = useState('');
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
-  const [plan, setPlan] = useState<'free' | 'pro'>('free');
   const [watermark, setWatermark] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -49,7 +41,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
 
   const openEdit = (user: AdminUser) => {
     setEditingUser(user);
-    setPlan(user.plan);
     setWatermark(user.watermark_override);
     setSaveError('');
   };
@@ -60,7 +51,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
     setSaveError('');
     try {
       const updated = await usersApi.update(editingUser.id, {
-        plan,
         watermark_override: watermark,
       });
       onUserUpdated(updated);
@@ -110,11 +100,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
                     })}
                   </p>
                 </div>
-                {user.plan === 'pro' ? (
-                  <Badge className="shrink-0 bg-[#e94560] text-white hover:bg-[#e94560]">Pro</Badge>
-                ) : (
-                  <Badge variant="secondary" className="shrink-0">Free</Badge>
-                )}
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -164,7 +149,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
           <TableHeader>
             <TableRow className="bg-gray-50">
               <TableHead className="font-semibold text-gray-700">Email</TableHead>
-              <TableHead className="font-semibold text-gray-700">Plan</TableHead>
               <TableHead className="font-semibold text-gray-700">Watermark</TableHead>
               <TableHead className="font-semibold text-gray-700">Events</TableHead>
               <TableHead className="font-semibold text-gray-700">Invitations</TableHead>
@@ -175,7 +159,7 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-400 py-12">
+                <TableCell colSpan={6} className="text-center text-gray-400 py-12">
                   No users found.
                 </TableCell>
               </TableRow>
@@ -183,13 +167,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
               filtered.map((user) => (
                 <TableRow key={user.id} className="hover:bg-gray-50">
                   <TableCell className="font-medium text-gray-900">{user.email}</TableCell>
-                  <TableCell>
-                    {user.plan === 'pro' ? (
-                      <Badge className="bg-[#e94560] text-white hover:bg-[#e94560]">Pro</Badge>
-                    ) : (
-                      <Badge variant="secondary">Free</Badge>
-                    )}
-                  </TableCell>
                   <TableCell>
                     {user.watermark_override ? (
                       <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
@@ -243,19 +220,6 @@ export default function UserTable({ users, onUserUpdated }: UserTableProps) {
           </DialogHeader>
 
           <div className="space-y-5 py-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Plan</label>
-              <Select value={plan} onValueChange={(v) => setPlan(v as 'free' | 'pro')}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="free">Free</SelectItem>
-                  <SelectItem value="pro">Pro</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-700">Watermark Override</p>

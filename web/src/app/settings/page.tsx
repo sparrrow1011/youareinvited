@@ -34,10 +34,6 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
-const getPlanLabel = (plan?: AccountSettings['plan']) => (
-  plan === 'pro' ? 'Pro Organizer' : 'Free Organizer'
-);
-
 const SECTIONS = [
   { id: 'brand', label: 'Brand', icon: 'palette' },
   { id: 'profile', label: 'Profile', icon: 'person' },
@@ -148,9 +144,9 @@ export default function SettingsPage() {
   const organizerBrandLogoUrl = brandLogoUrl;
   const organizerDisplayName = settings?.display_name || 'Organizer';
   const organizerIdentityName = organizerBrandName || organizerDisplayName;
-  const organizerIdentityMeta = organizerBrandName
-    ? `${organizerDisplayName} · ${getPlanLabel(settings?.plan)}`
-    : getPlanLabel(settings?.plan);
+  const organizerIdentityMeta = organizerBrandName && organizerDisplayName !== 'Organizer'
+    ? `${organizerDisplayName} · Organizer`
+    : 'Organizer';
   const invitationAssetsReady = settings?.media_storage !== 'unconfigured';
 
   const handleBrandLogoChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -582,12 +578,10 @@ export default function SettingsPage() {
               </header>
               <div className="ba-st-plan">
                 <div className="ba-st-plan-card">
-                  <p className="ba-st-plan-k">Active plan</p>
-                  <p className="ba-st-plan-name">{getPlanLabel(settings.plan)}</p>
+                  <p className="ba-st-plan-k">How plans work</p>
+                  <p className="ba-st-plan-name">Pay per event</p>
                   <p className="ba-st-plan-text">
-                    {settings.plan === 'pro'
-                      ? 'Every event you create includes all paid features, with no guest limit.'
-                      : 'You pay per event. Free events allow 50 guests and carry a watermark; upgrade any event from its page.'}
+                    Free events allow 50 guests and carry a watermark. Upgrade any event from its page. Planner plans are on the Planner page.
                   </p>
                 </div>
                 <div className="ba-st-tile">
