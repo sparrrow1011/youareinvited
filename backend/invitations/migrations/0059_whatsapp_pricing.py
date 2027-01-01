@@ -24,6 +24,8 @@ def seed(apps, schema_editor):
     PlanTier = apps.get_model('invitations', 'PlanTier')
     for tier in TIERS:
         PlanTier.objects.get_or_create(code=tier['code'], defaults=tier)
+    # Undoing this keeps plans that were sold but takes them off sale.
+    PlanTier.objects.filter(code__in=[t['code'] for t in TIERS]).update(is_active=True)
     PlanTier.objects.filter(code__in=OLD).update(is_active=False)
     MessageLog = apps.get_model('invitations', 'MessageLog')
     MessageLog.objects.filter(reminder__isnull=False).update(is_reminder=True)
@@ -31,11 +33,11 @@ def seed(apps, schema_editor):
 
 
 def count_sent(Event, MessageLog):
-    """Messages sent before plans had limits count too. When an SMS was sent in
-    place of a WhatsApp message, only the SMS counts."""
+    """Guests messaged before plans had limits count too. Each counts once: hosts
+    could message the same guest again then, and that mustn't use up a plan."""
     sent = MessageLog.objects.exclude(status='failed').exclude(fallback_sent=True).order_by()
     for is_reminder, field in ((False, 'auto_invites_used'), (True, 'auto_reminders_used')):
-        rows = sent.filter(is_reminder=is_reminder).values_list('event_id').annotate(n=Count('pk'))
+        rows = sent.filter(is_reminder=is_reminder).values_list('event_id').annotate(n=Count('invitation', distinct=True))
         for event_id, n in rows:
             Event.objects.filter(pk=event_id, **{f'{field}__lt': n}).update(**{field: n})
 

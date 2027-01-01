@@ -392,11 +392,19 @@ def sms_length(text: str) -> int:
     return len(text) + sum(ch in GSM7_DOUBLE for ch in text)
 
 
+def _own_sms(template: str, invitation: Invitation) -> str:
+    """One of our own short texts. Very long names are cut to keep it within the limit."""
+    text = gsm_safe(render(template, invitation))
+    if sms_length(text) > MAX_SMS_CHARS:
+        text = gsm_safe(invite_message.render(template, invitation, default='', max_name=60))
+    return text
+
+
 def sms_text(message_template: str, invitation: Invitation) -> str:
     """The host's own message, or our short one when theirs is too long for an SMS."""
     text = gsm_safe(render((message_template or '').strip() or DEFAULT_SMS_TEMPLATE, invitation))
     if sms_length(text) > MAX_SMS_CHARS:
-        text = gsm_safe(render(DEFAULT_SMS_TEMPLATE, invitation))
+        text = _own_sms(DEFAULT_SMS_TEMPLATE, invitation)
     return text
 
 
@@ -488,7 +496,7 @@ def reminder_sms_text(invitation: Invitation) -> str:
     template = REMINDER_NOT_RESPONDED_SMS if invitation.first_viewed_at else REMINDER_NOT_OPENED_SMS
     event_date = invitation.event.date
     date_text = event_date.strftime('%a %-d %b') if hasattr(event_date, 'strftime') else str(event_date)
-    return gsm_safe(render(template.replace('{date}', date_text), invitation))
+    return _own_sms(template.replace('{date}', date_text), invitation)
 
 
 def send_reminder(invitation: Invitation, reminder, channel: str) -> list[MessageLog]:

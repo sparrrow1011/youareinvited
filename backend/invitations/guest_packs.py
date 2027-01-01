@@ -51,10 +51,14 @@ def _month_start_at() -> datetime:
 
 def event_pack_price(event) -> int | None:
     """What 100 more guests cost on this event's tier, or None if it doesn't sell them."""
-    tier = event.plan_tier
-    if tier is None or tier.guest_limit is None or not tier.extra_pack_price_kobo:
+    from .plans import event_tiers
+
+    tiers = event_tiers(event)
+    if not tiers or any(tier.guest_limit is None for tier in tiers):
         return None
-    return tier.extra_pack_price_kobo
+    largest = max(tier.guest_limit for tier in tiers)
+    prices = [t.extra_pack_price_kobo for t in tiers if t.guest_limit == largest and t.extra_pack_price_kobo]
+    return min(prices, default=None)
 
 
 def planner_extra(profile: UserProfile) -> int:

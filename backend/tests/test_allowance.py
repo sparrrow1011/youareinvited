@@ -198,6 +198,15 @@ def test_sms_symbols_that_take_double_space_are_counted_twice(event):
     assert text.startswith("Hi Guest 1, you're invited to")
 
 
+def test_very_long_names_still_fit_in_three_sms_parts(event):
+    event.name = '^' * 200
+    ada = guest(event, 1)
+    ada.name = '{' * 200
+    for text in (messaging.sms_text('x' * 500, ada), messaging.reminder_sms_text(ada)):
+        assert messaging.sms_length(text) <= messaging.MAX_SMS_CHARS
+        assert ada.get_invitation_url() in text
+
+
 # The send button ---------------------------------------------------------------
 
 
@@ -422,6 +431,15 @@ def test_the_biggest_plans_sell_extra_guests():
     assert set(selling.values_list('code', flat=True)) == {'self-1000', 'send-1000'}
 
 
+def test_extra_guests_are_sold_when_the_second_plan_is_the_bigger_one(event):
+    from invitations.guest_packs import event_pack_price
+
+    event.plan_tier = tier('send-500')
+    assert event_pack_price(event) is None
+    event.second_tier = tier('self-1000')
+    assert event_pack_price(event) == 4_000_00
+
+
 def test_extra_guests_do_not_bring_more_paid_messages(event):
     event.extra_guests = 100
     event.save()
@@ -478,7 +496,17 @@ def test_messages_sent_before_the_limits_are_counted(event, provider):
     log(2, 'sent', channel='sms')
     log(3, 'delivered', fallback_text='Hi', fallback_sent=True)  # arrived after its SMS went out
     log(3, 'sent', channel='sms')
+    log(0, 'sent')  # the same guest again: still one
+    log(0, 'sent', reminder=reminder)
     log(0, 'sent', reminder=reminder)
     for _ in range(2):  # running it again changes nothing
         migration.seed(apps, None)
         assert used(event) == (3, 1)
+
+
+def test_undoing_and_redoing_the_migration_puts_sold_plans_back_on_sale(event):
+    migration = importlib.import_module('invitations.migrations.0059_whatsapp_pricing')
+    migration.unseed(apps, None)
+    assert not tier('send-100').is_active  # kept, as the event is on it
+    migration.seed(apps, None)
+    assert PlanTier.objects.filter(is_active=True).count() == 7
