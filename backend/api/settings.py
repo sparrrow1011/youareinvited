@@ -441,6 +441,9 @@ TWILIO_WHATSAPP_NUMBER = config('TWILIO_WHATSAPP_NUMBER', default='').strip()  #
 TWILIO_WHATSAPP_TEMPLATE_SID = config('TWILIO_WHATSAPP_TEMPLATE_SID', default='').strip()
 # Without it, reminders go by SMS.
 TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID = config('TWILIO_WHATSAPP_REMINDER_TEMPLATE_SID', default='').strip()
+# Who gets an email when the Twilio balance drops below this (see balance_alerts.py).
+ALERT_EMAILS = config('ALERT_EMAILS', default='', cast=split_csv)
+TWILIO_LOW_BALANCE = config('TWILIO_LOW_BALANCE', default='').strip() or '20'
 # Which provider sends automatic WhatsApp messages: 'termii', 'meta' or 'twilio'.
 WHATSAPP_PROVIDER = (config('WHATSAPP_PROVIDER', default='').strip() or 'termii').lower()
 

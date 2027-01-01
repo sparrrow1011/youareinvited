@@ -8,6 +8,13 @@ DATABASE_TASKS = {'default': {'BACKEND': 'django_tasks.backends.database.Databas
 def run_jobs_inline(settings):
     """Run background jobs inline by default. Tests of the queue itself use DATABASE_TASKS."""
     settings.TASKS = IMMEDIATE_TASKS
+
+
+@pytest.fixture(autouse=True)
+def no_live_whatsapp(settings):
+    """Keep a developer's own .env from pointing tests at the real Twilio or Meta."""
+    settings.WHATSAPP_PROVIDER = 'termii'
+
 from django.contrib.auth.models import User
 
 
