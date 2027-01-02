@@ -170,7 +170,7 @@ export default function NavBar() {
       <header className="bd-nav">
         <div className="bd-nav-in">
           <Link href="/" className="bd-nav-logo" aria-label="bidden, home">
-            <Wordmark clipId="bwm-nav" className="bd-wm" />
+            <Wordmark className="bd-wm" />
           </Link>
           <nav aria-label="Main" className="bd-nav-links">
             {NAV_LINKS.map(({ label, href }) => (
@@ -196,7 +196,7 @@ export default function NavBar() {
       <div className={`bd-bm${open ? ' is-open' : ''}`} data-show={showBar ? '1' : '0'}>
         <div className="bd-bar">
           <Link href="/" className="bd-nav-logo" aria-label="bidden, home">
-            <Wordmark clipId="bwm-bar" className="bd-wm" />
+            <Wordmark className="bd-wm" />
           </Link>
           <MenuButton open={open} onOpen={openMenu} />
         </div>

@@ -83,7 +83,7 @@ export default function VerifyEmailPage() {
     <div className="ba-solo">
       <header className="ba-solo-top">
         <Link href="/" aria-label="bidden home">
-          <Wordmark clipId="wm-verify" className="h-7 w-[100px]" />
+          <Wordmark className="h-7 w-[100px]" />
         </Link>
       </header>
       <main className="ba-solo-main">

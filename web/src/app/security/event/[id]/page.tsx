@@ -171,7 +171,7 @@ export default function SecurityPinPage() {
             </div>
           ) : (
             <span role="img" aria-label="bidden" className="inline-flex">
-              <Wordmark clipId="wm-gate" className="h-7 w-auto text-[#2b1c24]" />
+              <Wordmark className="h-7 w-auto text-[#2b1c24]" />
             </span>
           )}
         </div>

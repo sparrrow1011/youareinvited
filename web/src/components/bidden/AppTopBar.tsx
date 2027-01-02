@@ -73,7 +73,7 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
     <header className="ba-top">
       <div className="ba-top-in">
         <Link href="/dashboard" aria-label="bidden home" className="ba-top-logo">
-          <Wordmark clipId="wm-topbar" className="h-7 w-auto" />
+          <Wordmark className="h-7 w-auto" />
         </Link>
 
         <nav className="ba-top-nav" aria-label="Main">
