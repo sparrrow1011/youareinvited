@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from invitations import paystack
 from invitations.billing import fulfill_payment
+from invitations.guest_packs import month_start, planner_extra
 from invitations.models import (
     AsoEbi, AsoEbiOrder, Event, Gift, GiftPage, Payment, PayoutAccount, PlannerPlan, PlanTier, Refund, UserProfile,
 )
@@ -191,6 +192,206 @@ def test_failed_refund_frees_the_amount(boss, upgrade, refunds):
     data = as_user(boss).get('/api/superadmin/payments/').data['results'][0]
     assert data['refunded_kobo'] == 0
     assert data['refunds'][0]['status'] == 'failed'
+
+
+def refund_all(boss, payment):
+    response = as_user(boss).post(f'/api/superadmin/payments/{payment.id}/refund/', {'reason': 'x'}, format='json')
+    assert response.status_code == 201
+    return Refund.objects.filter(payment=payment).order_by('-created_at').first()
+
+
+def webhook(refund, status):
+    apply_refund_webhook(f'refund.{status}', {'id': int(refund.paystack_refund_id), 'status': status})
+    refund.refresh_from_db()
+
+
+def buy_pass(host, code, reference):
+    plan = PlannerPlan.objects.get(code=code)
+    payment = Payment.objects.create(
+        user=host, kind=Payment.Kind.PLANNER_PASS, planner_plan=plan, amount_kobo=plan.price_kobo, reference=reference,
+    )
+    fulfill_payment(reference, {'status': 'success', 'amount': plan.price_kobo, 'currency': 'NGN', 'id': reference})
+    return payment
+
+
+def close_to(a, b):
+    return abs(a - b) < timedelta(minutes=1)
+
+
+def test_failed_refund_gives_the_upgrade_back(boss, upgrade, refunds):
+    event = Event.objects.filter(pk=upgrade.event_id)
+    refund = refund_all(boss, upgrade)
+    assert event.get().plan_tier is None
+    for _ in range(2):  # webhooks can repeat
+        webhook(refund, 'failed')
+        assert event.get().plan_tier_id == upgrade.tier_id
+        assert refund.undid_purchase is False
+
+    # Trying again takes it back again, and a late repeat of the first failure changes nothing.
+    second = refund_all(boss, upgrade)
+    webhook(refund, 'failed')
+    assert event.get().plan_tier is None
+    webhook(second, 'processed')
+    assert event.get().plan_tier is None
+
+
+def test_failed_refund_never_lowers_a_better_plan(boss, upgrade, refunds):
+    refund = refund_all(boss, upgrade)
+    grand = PlanTier.objects.get(code='grand')
+    Event.objects.filter(pk=upgrade.event_id).update(plan_tier=grand)
+    webhook(refund, 'failed')
+    assert Event.objects.get(pk=upgrade.event_id).plan_tier_id == grand.id
+
+
+def test_failed_refund_of_the_earlier_upgrade_gives_it_back(boss, upgrade, refunds):
+    """Both upgrades refunded, then the first refund fails: that tier is still paid for."""
+    event = Event.objects.get(pk=upgrade.event_id)
+    grand = PlanTier.objects.get(code='grand')
+    second = Payment.objects.create(
+        user=upgrade.user, event=event, event_name=event.name, tier=grand, previous_tier=upgrade.tier,
+        amount_kobo=grand.price_kobo - upgrade.tier.price_kobo, reference='bid_up2',
+    )
+    fulfill_payment(second.reference, {'status': 'success', 'amount': second.amount_kobo, 'currency': 'NGN', 'id': 3})
+    first_refund = refund_all(boss, upgrade)
+    refund_all(boss, second)
+    assert Event.objects.get(pk=event.pk).plan_tier is None
+    webhook(first_refund, 'failed')
+    assert Event.objects.get(pk=event.pk).plan_tier_id == upgrade.tier_id
+
+
+def test_refund_that_goes_through_after_failing_takes_the_upgrade_back(boss, upgrade, refunds):
+    refund = refund_all(boss, upgrade)
+    webhook(refund, 'failed')
+    webhook(refund, 'processed')
+    assert refund.undid_purchase is True
+    assert Event.objects.get(pk=upgrade.event_id).plan_tier is None
+
+
+def test_refund_that_fails_at_once_leaves_the_upgrade(boss, upgrade, monkeypatch):
+    monkeypatch.setattr(paystack, 'create_refund', lambda **kw: {'id': 9, 'status': 'failed'})
+    assert refund_all(boss, upgrade).undid_purchase is False
+    assert Event.objects.get(pk=upgrade.event_id).plan_tier_id == upgrade.tier_id
+
+
+def test_failed_refund_gives_back_only_the_pass_time_that_was_left(boss, host, refunds):
+    profile = UserProfile.objects.get(user=host)
+    payment = buy_pass(host, 'planner-monthly', 'bid_pass')
+    left = timedelta(days=12)
+    UserProfile.objects.filter(pk=profile.pk).update(planner_until=timezone.now() + left)
+    refund = refund_all(boss, payment)
+    profile.refresh_from_db()
+    assert not profile.planner_active()
+
+    # Paystack took two days to say no: they are not lost.
+    UserProfile.objects.filter(pk=profile.pk).update(planner_until=timezone.now() - timedelta(days=2))
+    for _ in range(2):
+        webhook(refund, 'failed')
+        profile.refresh_from_db()
+        assert close_to(profile.planner_until, timezone.now() + left)
+
+
+def test_failed_refund_adds_to_a_pass_bought_meanwhile(boss, host, refunds):
+    profile = UserProfile.objects.get(user=host)
+    first = buy_pass(host, 'planner-monthly', 'bid_pass')
+    refund = refund_all(boss, first)
+    small = PlannerPlan.objects.create(code='small', name='Small', days=10, price_kobo=1_000_00, event_limit=1)
+    buy_pass(host, small.code, 'bid_small')
+    webhook(refund, 'failed')
+    profile.refresh_from_db()
+    assert close_to(profile.planner_until, timezone.now() + timedelta(days=10 + first.planner_plan.days))
+    assert profile.planner_plan_id == first.planner_plan_id  # the one that covers more events
+
+
+def tier(code, **extra):
+    return PlanTier.objects.create(code=code, name=code, **extra)
+
+
+def test_failed_refund_gives_back_one_of_two_plans(boss, host, refunds):
+    """Neither plan includes the other, so the event holds both."""
+    event = Event.objects.create(owner=host, name='Both', date=timezone.localdate() + timedelta(days=30))
+    many = tier('many', guest_limit=900, price_kobo=900_000, auto_send=False, auto_reminders=True)
+    sends = tier('sends', guest_limit=90, price_kobo=800_000, auto_send=True, auto_reminders=True)
+    payments = []
+    for n, plan in enumerate((many, sends)):
+        payment = Payment.objects.create(
+            user=host, event=event, event_name=event.name, tier=plan, amount_kobo=plan.price_kobo, reference=f'bid_b{n}',
+        )
+        fulfill_payment(payment.reference, {
+            'status': 'success', 'amount': plan.price_kobo, 'currency': 'NGN', 'id': 50 + n})
+        payments.append(payment)
+    event.refresh_from_db()
+    assert (event.plan_tier, event.second_tier) == (many, sends)
+    for payment, left in zip(payments, (sends, many)):
+        refund = refund_all(boss, payment)
+        event.refresh_from_db()
+        assert (event.plan_tier, event.second_tier) == (left, None)
+        webhook(refund, 'failed')
+        event.refresh_from_db()
+        assert (event.plan_tier, event.second_tier) == (many, sends)
+
+
+def buy_pack(host, reference, event=None, guests=200):
+    payment = Payment.objects.create(
+        user=host, kind=Payment.Kind.GUEST_PACK, event=event, event_name=event.name if event else '',
+        guests=guests, amount_kobo=500_000, reference=reference,
+    )
+    fulfill_payment(reference, {'status': 'success', 'amount': 500_000, 'currency': 'NGN', 'id': reference})
+    payment.refresh_from_db()
+    return payment
+
+
+def test_failed_refund_gives_an_events_extra_guests_back_once(boss, upgrade, refunds):
+    event = upgrade.event
+    payment = buy_pack(upgrade.user, 'bid_pack', event)
+    refund = refund_all(boss, payment)
+    event.refresh_from_db()
+    assert event.extra_guests == 0
+    for _ in range(2):
+        webhook(refund, 'failed')
+        event.refresh_from_db()
+        assert event.extra_guests == 200
+    webhook(refund, 'processed')
+    event.refresh_from_db()
+    assert event.extra_guests == 0
+
+
+def test_partial_refund_that_fails_adds_no_guests(boss, upgrade, refunds):
+    """Two part refunds never took the guests away, so there is nothing to return."""
+    event = upgrade.event
+    payment = buy_pack(upgrade.user, 'bid_pack', event)
+    for amount in (200_000, 300_000):
+        response = as_user(boss).post(
+            f'/api/superadmin/payments/{payment.id}/refund/', {'reason': 'x', 'amount_kobo': amount}, format='json')
+        assert response.status_code == 201, response.data
+    assert sorted(Refund.objects.values_list('amount_kobo', flat=True)) == [200_000, 300_000]
+    webhook(Refund.objects.get(amount_kobo=300_000), 'failed')
+    event.refresh_from_db()
+    assert event.extra_guests == 200
+
+
+@pytest.mark.parametrize('month_ended', [False, True])
+def test_failed_refund_gives_a_planners_guests_back_this_month(boss, host, refunds, month_ended):
+    payment = buy_pack(host, 'bid_pack')
+    refund = refund_all(boss, payment)
+    profile = UserProfile.objects.get(user=host)
+    assert planner_extra(profile) == 0
+    if month_ended:
+        last_month = (month_start() - timedelta(days=1)).replace(day=1)
+        UserProfile.objects.filter(pk=profile.pk).update(planner_extra_month=last_month)
+    webhook(refund, 'failed')
+    profile.refresh_from_db()
+    assert planner_extra(profile) == 200
+
+
+def test_pack_of_a_deleted_event_never_touches_the_planners_guests(boss, upgrade, refunds):
+    host = upgrade.user
+    payment = buy_pack(host, 'bid_pack', upgrade.event)
+    buy_pack(host, 'bid_mine', guests=100)
+    Payment.objects.filter(pk=payment.pk).update(event=None)  # what deleting the event does
+    refund = refund_all(boss, payment)
+    assert planner_extra(UserProfile.objects.get(user=host)) == 100
+    webhook(refund, 'failed')
+    assert planner_extra(UserProfile.objects.get(user=host)) == 100
 
 
 # ── guest payments and payouts ────────────────────────────────────────────
