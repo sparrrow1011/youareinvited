@@ -7,6 +7,7 @@ import {
   type CardPrintLayout,
   type CardPrintList,
 } from '@/lib/api';
+import Select from '@/components/Select';
 
 const LAYOUTS: { id: CardPrintLayout; title: string; text: string; icon: string }[] = [
   { id: 'a5', title: 'One card per A5 page', text: 'For a print shop', icon: 'description' },
@@ -157,16 +158,15 @@ export default function PrintCardsPanel({
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="flex-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">
           Guests
-          <select
+          <Select
             value={tag}
-            onChange={(e) => setTag(e.target.value)}
-            className="mt-2 block w-full rounded-xl border border-outline-variant/30 bg-surface px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-on-surface"
-          >
-            <option value="">All guests ({guestCount})</option>
-            {data?.tags.map((name) => (
-              <option key={name} value={name}>Tagged: {name}</option>
-            ))}
-          </select>
+            onChange={setTag}
+            options={[
+              { value: '', label: `All guests (${guestCount})` },
+              ...(data?.tags ?? []).map((name) => ({ value: name, label: `Tagged: ${name}` })),
+            ]}
+            className="mt-2 flex w-full rounded-xl border border-outline-variant/30 bg-surface px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-on-surface"
+          />
         </label>
         <button
           type="button"

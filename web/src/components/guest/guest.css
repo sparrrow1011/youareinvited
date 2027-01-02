@@ -73,7 +73,7 @@
 .gp-card-arch { position: absolute; inset: auto 18px 18px; height: 60%; border: 1px solid rgb(232 201 122 / .55); border-radius: 100px 100px 4px 4px; }
 .gp-card-ct { position: absolute; inset: auto 0 44px; padding: 0 22px; }
 .gp-card-ct p { font-size: 9px; letter-spacing: .3em; text-transform: uppercase; opacity: .85; }
-.gp-card-ct h1 { margin: 8px 0 6px; font: 300 26px/1.05 var(--font-newsreader), 'Newsreader', serif; overflow-wrap: anywhere; }
+.gp-card-ct .gp-card-name { margin: 8px 0 6px; letter-spacing: normal; text-transform: none; opacity: 1; font: 300 26px/1.05 var(--font-newsreader), 'Newsreader', serif; overflow-wrap: anywhere; }
 .gp-card-ct small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
 
 /* ═════ intro ═════ */

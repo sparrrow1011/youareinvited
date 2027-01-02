@@ -20,6 +20,8 @@ import AsoEbiList from '@/components/AsoEbiList';
 import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
 import { greetingName } from '@/lib/greeting';
+import { usePageTitle } from '@/lib/usePageTitle';
+import Select from '@/components/Select';
 
 // Theme names for the guest page theme choice (kept here so the theme code isn't loaded).
 const THEME_NAMES: Record<string, string> = {
@@ -327,6 +329,8 @@ export default function CelebrationPage() {
     );
   }
 
+  usePageTitle(celebration?.name);
+
   if (!celebration) {
     return (
       <main className="min-h-screen bg-lp-background flex items-center justify-center">
@@ -452,36 +456,36 @@ export default function CelebrationPage() {
                 Each guest gets one page with a tab for every event they&apos;re invited to. Choose which event&apos;s theme
                 and card dress that page.
               </p>
-              <select
+              <Select
                 id="celebration-look"
                 value={celebration.look_event ?? ''}
-                onChange={(e) => setLookEvent(e.target.value)}
-                className="mt-3 w-full rounded-full border border-outline-variant/30 bg-white px-4 py-2 text-sm sm:w-auto"
-              >
-                <option value="">The first event with a theme</option>
-                {events.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.name}{event.theme ? ` · ${THEME_NAMES[event.theme] ?? event.theme}` : ' · no theme yet'}
-                  </option>
-                ))}
-              </select>
+                onChange={setLookEvent}
+                options={[
+                  { value: '', label: 'The first event with a theme' },
+                  ...events.map((event) => ({
+                    value: event.id,
+                    label: event.name,
+                    hint: event.theme ? `${THEME_NAMES[event.theme] ?? event.theme} theme` : 'No theme yet',
+                  })),
+                ]}
+                className="mt-3 flex w-full rounded-full border border-outline-variant/30 bg-white px-4 py-2 text-sm sm:inline-flex sm:w-auto"
+              />
             </div>
           )}
 
           {isOwner && addableEvents.length > 0 && (
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
               <label htmlFor="add-existing-event" className="text-sm text-on-surface-variant">Add an event you already have:</label>
-              <select
+              <Select
                 id="add-existing-event"
                 value={addEventId}
-                onChange={(e) => setAddEventId(e.target.value)}
+                onChange={setAddEventId}
+                options={[
+                  { value: '', label: 'Choose an event' },
+                  ...addableEvents.map((event) => ({ value: event.id, label: event.name, hint: formatDate(event.date) })),
+                ]}
                 className="rounded-full border border-outline-variant/30 bg-white px-4 py-2 text-sm"
-              >
-                <option value="">Choose an event</option>
-                {addableEvents.map((event) => (
-                  <option key={event.id} value={event.id}>{event.name} · {formatDate(event.date)}</option>
-                ))}
-              </select>
+              />
               <button
                 type="button"
                 onClick={addEvent}
@@ -734,19 +738,16 @@ export default function CelebrationPage() {
                   <span>{member.name} <span className="text-on-surface-variant">· {member.email}</span></span>
                   <span className="flex items-center gap-3">
                     {team.can_manage_team ? (
-                      <select
+                      <Select
                         value={member.role}
                         aria-label={`Role for ${member.name}`}
-                        onChange={async (e) => {
-                          await celebrationService.changeRole(id, member.id, e.target.value as MemberRole);
+                        onChange={async (v) => {
+                          await celebrationService.changeRole(id, member.id, v as MemberRole);
                           setTeam(await celebrationService.team(id));
                         }}
+                        options={(['co_host', 'planner', 'usher'] as MemberRole[]).map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
                         className="rounded-full border border-outline-variant/30 bg-white px-3 py-1 text-sm"
-                      >
-                        {(['co_host', 'planner', 'usher'] as MemberRole[]).map((role) => (
-                          <option key={role} value={role}>{ROLE_LABELS[role]}</option>
-                        ))}
-                      </select>
+                      />
                     ) : (
                       <span className="font-semibold">{ROLE_LABELS[member.role]}</span>
                     )}
@@ -773,15 +774,12 @@ export default function CelebrationPage() {
                 <form onSubmit={createInvite} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
                   <label className="text-sm">
                     <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Role</span>
-                    <select
+                    <Select
                       value={inviteRole}
-                      onChange={(e) => setInviteRole(e.target.value as MemberRole)}
+                      onChange={(v) => setInviteRole(v as MemberRole)}
+                      options={(['co_host', 'planner', 'usher'] as MemberRole[]).map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
                       className="rounded-full border border-outline-variant/30 bg-white px-4 py-2 text-sm"
-                    >
-                      {(['co_host', 'planner', 'usher'] as MemberRole[]).map((role) => (
-                        <option key={role} value={role}>{ROLE_LABELS[role]}</option>
-                      ))}
-                    </select>
+                    />
                   </label>
                   <label className="flex-1 text-sm">
                     <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Who it&apos;s for (optional)</span>

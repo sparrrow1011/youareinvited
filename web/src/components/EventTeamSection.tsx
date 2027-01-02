@@ -14,6 +14,7 @@ import {
 import './bidden/guestpage.css';
 import './bidden/sharing.css';
 import './bidden/team.css';
+import Select from '@/components/Select';
 
 interface EventTeamSectionProps {
   event: Event;
@@ -167,19 +168,18 @@ export default function EventTeamSection({ event, currentUserId, onLeft }: Event
               {isOwner ? (
                 <div className="ba-tm-ctrls">
                   <label htmlFor={`role-${member.id}`} className="sr-only">Role for {member.name}</label>
-                  <select
+                  <Select
                     id={`role-${member.id}`}
                     value={member.role}
                     disabled={busy !== null}
-                    onChange={(e) => run(`role-${member.id}`, async () => {
-                      await teamService.changeRole(event.id, member.id, e.target.value as MemberRole);
+                    onChange={(v) => run(`role-${member.id}`, async () => {
+                      await teamService.changeRole(event.id, member.id, v as MemberRole);
                       await load();
-                      setNotice(`${member.name} is now ${ROLE_LABELS[e.target.value as MemberRole].toLowerCase()}.`);
+                      setNotice(`${member.name} is now ${ROLE_LABELS[v as MemberRole].toLowerCase()}.`);
                     }, 'Could not change the role.')}
+                    options={MEMBER_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
                     className="ba-in ba-tm-select"
-                  >
-                    {MEMBER_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-                  </select>
+                  />
                   <button
                     type="button"
                     disabled={busy !== null}

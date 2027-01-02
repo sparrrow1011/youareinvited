@@ -9,11 +9,9 @@
 .ba-app .ba-g-seg button em { font: italic 400 1rem/1 var(--serif); letter-spacing: 0; text-transform: none; color: var(--accent); }
 .ba-app .ba-g-seg button[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
 .ba-app .ba-g-seg button[aria-pressed='true'] em { color: var(--mint); }
-.ba-app .ba-g-search { flex: 1 1 220px; min-width: 200px; height: 44px; }
+.ba-app .ba-g-search { flex: 1 1 300px; min-width: 280px; height: 44px; }
 .ba-app .ba-g-select { position: relative; display: inline-flex; align-items: center; }
-.ba-app .ba-g-select select { appearance: none; height: 44px; padding: 0 38px 0 16px; border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font: 300 0.875rem/1 var(--sans); color: var(--ink); cursor: pointer; }
-.ba-app .ba-g-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ba-app .ba-g-select .material-symbols-outlined { position: absolute; right: 12px; pointer-events: none; font-size: 18px; color: var(--plum); }
+.ba-app .ba-g-select .ba-g-sel { height: 44px; padding: 0 12px 0 16px; border: 0; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font: 300 0.875rem/1 var(--sans); color: var(--ink); }
 
 /* ── bulk bar ── */
 .ba-app .ba-g-bulk { position: sticky; top: 80px; z-index: 20; display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 10px 10px 20px; border-radius: 18px; background: var(--ink); color: var(--cream); font-size: 0.9375rem; box-shadow: 0 20px 40px -24px rgb(43 28 36 / 0.6); }
@@ -73,7 +71,7 @@
 
 @media (max-width: 700px) {
   .ba-app .ba-g-select { flex: 1 1 calc(50% - 5px); }
-  .ba-app .ba-g-select select { width: 100%; }
+  .ba-app .ba-g-select .ba-g-sel { width: 100%; }
   .ba-app .ba-g-bulk { flex-wrap: wrap; padding: 12px; }
   .ba-app .ba-g-bulk > span { flex-basis: 100%; padding-left: 6px; }
   .ba-app .ba-g-bulk-ghost { margin-left: 0; }

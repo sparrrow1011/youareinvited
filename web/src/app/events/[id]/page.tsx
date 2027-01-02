@@ -34,6 +34,7 @@ import EventHomeSection from '@/components/EventHomeSection';
 import AsoEbiList from '@/components/AsoEbiList';
 import GiftPageCard from '@/components/GiftPageCard';
 import GuestConsentDialog from '@/components/GuestConsentDialog';
+import { usePageTitle } from '@/lib/usePageTitle';
 
 /** Tabs in the order an event is planned. `step` is the checklist step that ticks the tab. */
 const EVENT_TABS = [
@@ -972,6 +973,7 @@ export default function EventPage() {
 
   const activeEventTab = EVENT_TABS.find((tab) => tab.id === activeTab) ?? EVENT_TABS[0];
 
+  usePageTitle(event ? activeEventTab.label : null, event?.name);
   if (loading) {
     return (
       <div className="ba-ev min-h-screen">

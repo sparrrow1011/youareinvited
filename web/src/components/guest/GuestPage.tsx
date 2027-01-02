@@ -486,7 +486,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         <div className="gp-card-arch" />
         <div className="gp-card-ct">
           <p>{over ? 'Thank you' : 'You are invited'}</p>
-          <h1>{pageName}</h1>
+          <p className="gp-card-name">{pageName}</p>
           <small>{celebration ? `${celebration.tabs.length} events` : dressShortDate}</small>
         </div>
       </div>

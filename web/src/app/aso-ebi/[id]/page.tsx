@@ -13,6 +13,8 @@ import {
   type AsoEbiSettings,
   type PayoutAccountInfo,
 } from '@/lib/api';
+import { usePageTitle } from '@/lib/usePageTitle';
+import Select from '@/components/Select';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -159,6 +161,8 @@ export default function AsoEbiPage() {
       </main>
     );
   }
+  usePageTitle(aso ? 'Aso-ebi' : null, aso?.target.name);
+
   if (!aso) {
     return <main className="mx-auto max-w-5xl px-4 py-16 text-on-surface-variant">Loading…</main>;
   }
@@ -507,11 +511,16 @@ export default function AsoEbiPage() {
                 </label>
                 <label className="text-sm">
                   <span className={labelClass}>Paid?</span>
-                  <select value={newOrder.method} onChange={(e) => setNewOrder({ ...newOrder, method: e.target.value as '' | 'transfer' | 'cash' })} className={inputClass}>
-                    <option value="">Not yet</option>
-                    <option value="transfer">Yes, by transfer</option>
-                    <option value="cash">Yes, in cash</option>
-                  </select>
+                  <Select
+                    value={newOrder.method}
+                    onChange={(v) => setNewOrder({ ...newOrder, method: v as '' | 'transfer' | 'cash' })}
+                    options={[
+                      { value: '', label: 'Not yet' },
+                      { value: 'transfer', label: 'Yes, by transfer' },
+                      { value: 'cash', label: 'Yes, in cash' },
+                    ]}
+                    className={`flex ${inputClass}`}
+                  />
                 </label>
               </div>
               <div className="mt-3 flex flex-wrap gap-3">
@@ -731,10 +740,12 @@ export default function AsoEbiPage() {
                 <form onSubmit={savePayout} className="mt-4 grid gap-3 sm:grid-cols-[2fr_2fr_auto] sm:items-end">
                   <label className="text-sm">
                     <span className={labelClass}>Bank</span>
-                    <select value={payoutForm.bank_code} onChange={(e) => setPayoutForm({ ...payoutForm, bank_code: e.target.value })} className={inputClass}>
-                      <option value="">Choose your bank</option>
-                      {banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
-                    </select>
+                    <Select
+                      value={payoutForm.bank_code}
+                      onChange={(v) => setPayoutForm({ ...payoutForm, bank_code: v })}
+                      options={[{ value: '', label: 'Choose your bank' }, ...banks.map((bank) => ({ value: bank.code, label: bank.name }))]}
+                      className={`flex ${inputClass}`}
+                    />
                   </label>
                   <label className="text-sm">
                     <span className={labelClass}>Account number</span>

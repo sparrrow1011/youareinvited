@@ -116,7 +116,14 @@ export default function GiftWallPage() {
   if (off || !wall) {
     return (
       <main className="gp gw gw-msg" data-look="bidden">
-        <p role="status">{off ? 'This gift wall is off. Ask the hosts for the current link.' : 'Opening the gift wall…'}</p>
+        {off ? (
+          <div>
+            <h1 className="wall-off-h">This gift wall is off</h1>
+            <p role="status">Ask the hosts for the current link.</p>
+          </div>
+        ) : (
+          <p role="status">Opening the gift wall…</p>
+        )}
       </main>
     );
   }

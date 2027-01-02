@@ -140,7 +140,14 @@ export default function PhotoWallPage() {
   if (off || !wall) {
     return (
       <main className="gp pw pw-msg" data-look="bidden">
-        <p role="status">{off ? 'This photo wall is off. Ask the hosts for the current link.' : 'Opening the photo wall…'}</p>
+        {off ? (
+          <div>
+            <h1 className="wall-off-h">This photo wall is off</h1>
+            <p role="status">Ask the hosts for the current link.</p>
+          </div>
+        ) : (
+          <p role="status">Opening the photo wall…</p>
+        )}
       </main>
     );
   }

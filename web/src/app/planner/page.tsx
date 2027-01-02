@@ -18,6 +18,7 @@ import {
 import ReferralCard from '@/components/ReferralCard';
 import AppTopBar from '@/components/bidden/AppTopBar';
 import '@/components/bidden/home.css';
+import Select from '@/components/Select';
 
 const DATE = new Intl.DateTimeFormat('en-NG', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const LONG_DATE = new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -221,18 +222,14 @@ function EventRow({
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-xs text-on-surface-variant">
-            <span className="sr-only">Client for {event.name}</span>
-            <select
+            <Select
+              aria-label={`Client for ${event.name}`}
               value={event.client?.id ?? ''}
-              onChange={(e) => change({ client: e.target.value || null })}
+              onChange={(v) => change({ client: v || null })}
               disabled={busy}
+              options={[{ value: '', label: 'No client' }, ...clients.map((client) => ({ value: client.id, label: client.name }))]}
               className="rounded-full border border-outline-variant/30 bg-white px-3 py-2 text-xs"
-            >
-              <option value="">No client</option>
-              {clients.map((client) => (
-                <option key={client.id} value={client.id}>{client.name}</option>
-              ))}
-            </select>
+            />
           </label>
           {event.can_cover && !past && (event.covered || pass.active) && (
             <button

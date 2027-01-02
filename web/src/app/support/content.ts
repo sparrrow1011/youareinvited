@@ -1,7 +1,7 @@
 export const FAQ_ITEMS = [
   {
     question: 'Why is my CSV import failing?',
-    answer: 'Use the downloaded template and make sure your file includes the exact columns: name, seat_number, and tag. Save as standard CSV with one guest per row.',
+    answer: 'Use the downloaded template. Your file needs the headings name, seat_number and tag, and can also have phone_number and party_size. Save it as standard CSV with one guest per row.',
   },
   {
     question: 'Why are invitation images not generating?',
@@ -32,8 +32,8 @@ export const GUIDE_CARDS = [
     icon: 'upload_file',
     steps: [
       'Download the guest import template from an event page.',
-      'Fill the columns exactly as name, seat_number, and tag.',
-      'Remove blank rows before saving the file as CSV.',
+      'Keep the headings name, seat_number and tag. Add phone_number and party_size if you want them.',
+      'Give every guest a name, then save the file as CSV.',
       'Import the file, review the preview, then confirm the bulk upload.',
     ],
   },
