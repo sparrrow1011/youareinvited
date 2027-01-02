@@ -174,7 +174,7 @@ export default function InvitationCard({ id, embedded = false }: InvitationCardP
             </div>
           ) : (
             <span role="img" aria-label="bidden" className="inline-flex">
-              <Wordmark clipId="wm-preview" className="h-6 w-[85px] text-on-surface" />
+              <Wordmark className="h-6 w-[85px] text-on-surface" />
             </span>
           )}
         </header>

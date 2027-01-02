@@ -27,7 +27,7 @@ function ArtPanel() {
     <aside className="au-art">
       <div className="au-art-top">
         <Link href="/" className="au-logo" aria-label="bidden, home">
-          <Wordmark clipId="bwm-signup" accent="#73F2DD" />
+          <Wordmark accent="#73F2DD" />
         </Link>
         <BackLink />
       </div>

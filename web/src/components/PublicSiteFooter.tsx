@@ -47,7 +47,7 @@ export default function PublicSiteFooter({ id, className = '' }: PublicSiteFoote
       <div className="bd-ft-top">
         <div className="bd-ft-brand">
           <Link href="/" className="bd-ft-logo" aria-label="bidden, home">
-            <Wordmark clipId="bwm-ft" className="bd-wm" />
+            <Wordmark className="bd-wm" />
           </Link>
           <p>Sealed by hand. Opened online.</p>
         </div>
@@ -72,7 +72,7 @@ export default function PublicSiteFooter({ id, className = '' }: PublicSiteFoote
           <Link href="/cookies">Cookies</Link>
         </nav>
       </div>
-      <Wordmark clipId="bwm-ft-giant" className="bd-ft-giant" accent="rgba(0,107,95,.12)" />
+      <Wordmark className="bd-ft-giant" accent="#006B5F" />
     </footer>
   );
 }

@@ -171,7 +171,7 @@ export default function EventPhotosPage() {
 
   const top = (
     <header className="ba-solo-top">
-      <span aria-label="bidden" role="img"><Wordmark clipId="wm-guest-photos" className="h-7 w-[100px]" /></span>
+      <span aria-label="bidden" role="img"><Wordmark className="h-7 w-[100px]" /></span>
     </header>
   );
 

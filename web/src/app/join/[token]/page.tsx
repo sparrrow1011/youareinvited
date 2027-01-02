@@ -74,7 +74,7 @@ export default function JoinEventPage() {
     <div className="ba-solo">
       <header className="ba-solo-top">
         <Link href="/" aria-label="bidden home">
-          <Wordmark clipId="wm-join" className="h-7 w-[100px]" />
+          <Wordmark className="h-7 w-[100px]" />
         </Link>
       </header>
 
