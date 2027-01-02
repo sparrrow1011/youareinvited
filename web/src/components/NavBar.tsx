@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Wordmark from '@/components/bidden/Wordmark';
+import { hasSession } from '@/lib/auth';
 
 /*
  * The one bidden nav. Styles: public/bidden/shell.css. The static homepage
@@ -65,6 +66,14 @@ export default function NavBar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [showBar, setShowBar] = useState(false);
+  // Signed-in visitors get Dashboard in place of "Log in". Read after mount:
+  // the sign-in cookies only exist in the browser.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => setSignedIn(hasSession()), []);
+  const startHref = signedIn ? '/events/new' : '/signup';
+  const moreLinks = signedIn
+    ? MORE_LINKS.map((link) => (link.href === '/login' ? { label: 'Dashboard', href: '/dashboard' } : link))
+    : MORE_LINKS;
   const cardRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -171,10 +180,10 @@ export default function NavBar() {
             ))}
           </nav>
           <div className="bd-nav-end">
-            <Link href="/login" className="bd-nav-login">
-              Log in
+            <Link href={signedIn ? '/dashboard' : '/login'} className="bd-nav-login">
+              {signedIn ? 'Dashboard' : 'Log in'}
             </Link>
-            <Link href="/signup" className="bd-pill">
+            <Link href={startHref} className="bd-pill">
               Create an event
               <Arrow />
             </Link>
@@ -204,13 +213,13 @@ export default function NavBar() {
             ))}
           </ul>
           <ul className="bd-card-more">
-            {MORE_LINKS.map(({ label, href }) => (
+            {moreLinks.map(({ label, href }) => (
               <li key={href}>
                 <Link href={href}>{label}</Link>
               </li>
             ))}
           </ul>
-          <Link href="/signup" className="bd-pill bd-pill-wide">
+          <Link href={startHref} className="bd-pill bd-pill-wide">
             Create an event
             <Arrow />
           </Link>
