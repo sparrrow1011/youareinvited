@@ -597,8 +597,13 @@ export const eventService = {
   mealsExport: async (eventId: string): Promise<Blob> =>
     (await api.get(`/events/${eventId}/meals/export/`, { responseType: 'blob' })).data,
 
-  photosDownloadUrl: (eventId: string): string =>
-    buildApiUrl(`/events/${eventId}/photos-download/`),
+  /** One set of album photos as a zip, counted from 1. Null after the last set. */
+  photosZip: async (eventId: string, part: number): Promise<Blob | null> => {
+    const res = await api.get(`/events/${eventId}/photos-download/`, {
+      params: { part }, responseType: 'blob', validateStatus: (status) => status === 200 || status === 404,
+    });
+    return res.status === 404 ? null : res.data;
+  },
 
   photoQrUrl: (eventId: string): string =>
     buildApiUrl(`/events/${eventId}/photo-qr/`),

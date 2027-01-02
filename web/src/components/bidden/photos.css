@@ -7,6 +7,7 @@
 .ba-app .ba-ph-hd { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 22px; }
 .ba-app .ba-ph-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .ba-app .ba-ph-dl { height: 44px; }
+.ba-app .ba-ph-dl:disabled { opacity: 0.6; cursor: default; }
 .ba-app .ba-ph-err { margin: 0 0 16px; }
 
 /* grid: the shared PhotoGallery inside a bidden frame */

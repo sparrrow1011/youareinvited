@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { photoWallService, type Event, type EventPhoto, type PhotoWallSettings } from '@/lib/api';
+import { eventService, photoWallService, type Event, type EventPhoto, type PhotoWallSettings } from '@/lib/api';
 import { supportEmail } from '@/lib/site';
 import PhotoGallery from '@/components/PhotoGallery';
 import PhotoWallCard from '@/components/PhotoWallCard';
 import Dialog from '@/components/Dialog';
 import './bidden/sharing.css';
 import './bidden/photos.css';
+
+/** Photos in each zip: PHOTOS_PER_ZIP in backend/invitations/views.py. */
+const PER_ZIP = 25;
 
 export interface EventPhotosSectionProps {
   event: Event;
@@ -18,7 +21,6 @@ export interface EventPhotosSectionProps {
   venueQrBlobUrl: string | null;
   onToggleVenueQr: (open: boolean) => void;
   onDeletePhoto: (photoId: string) => Promise<void>;
-  downloadAllUrl: string;
   /** Loads the album again quietly, to pick up photos guests just added. */
   onRefresh: () => void;
   onPhotoChange: (photo: EventPhoto) => void;
@@ -45,13 +47,16 @@ export default function EventPhotosSection({
   venueQrBlobUrl,
   onToggleVenueQr,
   onDeletePhoto,
-  downloadAllUrl,
   onRefresh,
   onPhotoChange,
   onUpgrade,
 }: EventPhotosSectionProps) {
   const [wall, setWall] = useState<PhotoWallSettings | null>(null);
   const [wallError, setWallError] = useState('');
+  // The zip being downloaded, and where to carry on after one fails.
+  const [zip, setZip] = useState(0);
+  const [nextZip, setNextZip] = useState(1);
+  const [zipError, setZipError] = useState('');
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
   const hasAlbum = Boolean(event.features?.gallery);
@@ -76,6 +81,36 @@ export default function EventPhotosSection({
     }, 15_000);
     return () => window.clearInterval(timer);
   }, [event.id, wallOn]);
+
+  const zips = Math.ceil(photos.length / PER_ZIP);
+
+  // A big album comes as several zips, one after another.
+  const downloadAll = async () => {
+    setZipError('');
+    const name = event.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'event';
+    let part = nextZip;
+    try {
+      for (; ; part += 1) {
+        setZip(part);
+        const blob = await eventService.photosZip(event.id, part);
+        if (!blob) break;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${name}-photos${zips > 1 || part > 1 ? `-${part}` : ''}.zip`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+      setNextZip(1);
+    } catch {
+      setNextZip(part);
+      setZipError(part > 1
+        ? 'The download stopped partway. Press the button to carry on with the rest.'
+        : 'Could not download the photos. Please try again.');
+    } finally {
+      setZip(0);
+    }
+  };
 
   const setOnWall = async (photo: EventPhoto, state: 'shown' | 'hidden') => {
     setWallError('');
@@ -133,6 +168,7 @@ export default function EventPhotosSection({
               {count > 0
                 ? `${count} photo${count !== 1 ? 's' : ''} from your guests. Tap one to see it full size.`
                 : 'Photos your guests add from the venue QR show up here.'}
+              {zips > 1 && ` They download as ${zips} zip files.`}
             </p>
           </div>
           <div className="ba-ph-acts">
@@ -141,15 +177,16 @@ export default function EventPhotosSection({
               Venue QR
             </button>
             {count > 0 && (
-              <a href={downloadAllUrl} download className="fx-pill ba-sh-btn ba-ph-dl">
+              <button type="button" onClick={downloadAll} disabled={zip > 0} className="fx-pill ba-sh-btn ba-ph-dl">
                 <span className="material-symbols-outlined" aria-hidden="true">download</span>
-                Download all
-              </a>
+                {zip === 0 && (nextZip > 1 ? 'Download the rest' : 'Download all')}
+                {zip > 0 && (zips > 1 ? `Downloading ${Math.min(zip, zips)} of ${zips}` : 'Downloading…')}
+              </button>
             )}
           </div>
         </header>
 
-        {(error || wallError) && <p className="ba-sh-err ba-ph-err" role="alert">{error || wallError}</p>}
+        {(error || wallError || zipError) && <p className="ba-sh-err ba-ph-err" role="alert">{error || wallError || zipError}</p>}
 
         {loading ? (
           <div className="ba-ph-skel" role="status" aria-label="Loading photos">
