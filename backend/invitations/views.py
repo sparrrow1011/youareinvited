@@ -2,6 +2,7 @@ import csv
 import io
 import logging
 import tempfile
+import uuid
 import zipfile
 from PIL import Image as PilImage
 from collections import Counter, defaultdict
@@ -1424,17 +1425,21 @@ class EventViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get'], url_path='photos-download')
     def photos_download(self, request, pk=None):
-        """GET /api/events/{id}/photos-download/?part=1 — a zip of the album, PHOTOS_PER_ZIP
-        photos at a time (hosts only). 404 after the last part. The server is small: a
-        whole album at once could run it out of memory or time."""
+        """GET /api/events/{id}/photos-download/?photos=<id>,<id> — a zip of those photos (hosts
+        only), at most PHOTOS_PER_ZIP. The server is small: a whole album at once could run
+        it out of memory or time. The page names the photos, so one deleted during a long
+        download can't make another be skipped. 404 if none of them are left."""
         event = self.get_object()
         try:
-            part = max(int(request.query_params.get('part', 1)), 1)
+            ids = [uuid.UUID(value) for value in request.query_params.get('photos', '').split(',')]
         except ValueError:
-            part = 1
-        # Oldest first, so photos added meanwhile go to the end and no part changes.
-        start = (part - 1) * PHOTOS_PER_ZIP
-        photos = list(event.photos.order_by('uploaded_at', 'id')[start:start + PHOTOS_PER_ZIP])
+            ids = []
+        if not 1 <= len(ids) <= PHOTOS_PER_ZIP:
+            return Response(
+                {'detail': f'Choose 1 to {PHOTOS_PER_ZIP} photos to download.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        photos = list(event.photos.filter(pk__in=ids).order_by('uploaded_at', 'id'))
         if not photos:
             return Response(
                 {'detail': 'No photos to download.'},
@@ -1454,7 +1459,7 @@ class EventViewSet(viewsets.ModelViewSet):
 
         event_slug = slugify(event.name) or str(event.id)
         return FileResponse(
-            out, as_attachment=True, filename=f'{event_slug}-photos-{part}.zip', content_type='application/zip',
+            out, as_attachment=True, filename=f'{event_slug}-photos.zip', content_type='application/zip',
         )
 
     @action(detail=True, methods=['get'], url_path='wishes')

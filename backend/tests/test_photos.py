@@ -251,7 +251,7 @@ def test_non_owner_cannot_delete_photo(api_client, other_user, event, checked_in
 def test_owner_can_download_zip(auth_client, event, checked_in_invitation):
     image = _make_jpeg()
     photo = EventPhoto.objects.create(event=event, uploaded_by=checked_in_invitation, image=image)
-    response = auth_client.get(f'/api/events/{event.id}/photos-download/')
+    response = auth_client.get(f'/api/events/{event.id}/photos-download/', {'photos': str(photo.id)})
     assert response.status_code == 200
     assert response['Content-Type'] == 'application/zip'
     assert 'attachment' in response['Content-Disposition']
@@ -267,32 +267,33 @@ def test_owner_can_download_zip(auth_client, event, checked_in_invitation):
 
 @pytest.mark.django_db
 @override_settings(DEFAULT_FILE_STORAGE='django.core.files.storage.InMemoryStorage')
-def test_big_album_downloads_in_parts(auth_client, event, checked_in_invitation, monkeypatch):
+def test_host_downloads_the_photos_they_name(auth_client, user, event, checked_in_invitation, monkeypatch):
     import zipfile
     monkeypatch.setattr('invitations.views.PHOTOS_PER_ZIP', 2)
     photos = [
         EventPhoto.objects.create(event=event, uploaded_by=checked_in_invitation, image=_make_jpeg())
         for _ in range(3)
     ]
+    other = Event.objects.create(owner=user, name='Other', date='2026-10-01', features={'gallery': True})
+    elsewhere = EventPhoto.objects.create(event=other, image=_make_jpeg())
+    ids = [str(p.id) for p in photos]
 
-    def names(part):
-        response = auth_client.get(f'/api/events/{event.id}/photos-download/', {'part': part})
-        if response.status_code == 404:
-            return None
-        with zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content))) as z:
+    def get(*wanted):
+        return auth_client.get(f'/api/events/{event.id}/photos-download/', {'photos': ','.join(wanted)})
+
+    def names(*wanted):
+        with zipfile.ZipFile(io.BytesIO(b''.join(get(*wanted).streaming_content))) as z:
             return [name.split('.')[0] for name in z.namelist()]
 
-    ids = [str(p.id) for p in photos]
-    assert names(1) == ids[:2]
-    assert names(2) == ids[2:]
-    assert names(3) is None
-    assert names('x') == ids[:2]
-
-
-@pytest.mark.django_db
-def test_download_empty_album_returns_404(auth_client, event):
-    response = auth_client.get(f'/api/events/{event.id}/photos-download/')
-    assert response.status_code == 404
+    assert names(*ids[:2]) == ids[:2]
+    photos[0].delete()  # while the rest downloads
+    assert names(*ids[1:]) == ids[1:]
+    assert names(ids[1], str(elsewhere.id)) == ids[1:2]  # only this event's photos
+    assert get(ids[0]).status_code == 404
+    assert get(str(elsewhere.id)).status_code == 404
+    assert get(*ids).status_code == 400
+    assert get('x').status_code == 400
+    assert get().status_code == 400
 
 
 @pytest.mark.django_db
