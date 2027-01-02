@@ -62,6 +62,10 @@ def event_photo_upload_path(instance, filename):
     return f"{_safe_username(owner)}/{slugify(instance.event.name)}/photos/{instance.id}.{ext}"
 
 
+def event_photo_screen_path(instance, filename):
+    return f"{_safe_username(instance.event.owner)}/{slugify(instance.event.name)}/photos/screen/{instance.id}.jpg"
+
+
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     brand_name = models.CharField(max_length=120, blank=True, default='')
@@ -283,6 +287,13 @@ class Event(models.Model):
     # The host's thank-you, shown on the guest page from the day after (B5).
     # Blank = a short default message.
     thank_you_message = models.TextField(max_length=1500, blank=True, default='')
+    # The live photo wall on a screen at the venue (see photo_wall.py).
+    photo_wall_on = models.BooleanField(default=False, db_default=False)
+    photo_wall_review = models.BooleanField(
+        default=False, db_default=False, help_text='A photo shows only after the hosts approve it.',
+    )
+    # The screen's secret link.
+    photo_wall_key = models.CharField(max_length=48, blank=True, default='', db_default='', db_index=True)
     # The guestbook on the guest page (see wishes.py). Events made before it
     # existed have it off (the database default filled them in); new ones have it on.
     wishes_mode = models.CharField(
@@ -660,6 +671,11 @@ class Invitation(models.Model):
 
 
 class EventPhoto(models.Model):
+    class WallState(models.TextChoices):
+        AUTO = '', 'Not checked'
+        SHOWN = 'shown', 'Shown by a host'
+        HIDDEN = 'hidden', 'Hidden by a host'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     event = models.ForeignKey(
         Event, on_delete=models.CASCADE, related_name='photos'
@@ -672,6 +688,11 @@ class EventPhoto(models.Model):
         related_name='uploaded_photos',
     )
     image = models.ImageField(upload_to=event_photo_upload_path)
+    # A smaller copy for the photo wall, made when the wall is on.
+    screen_image = models.ImageField(upload_to=event_photo_screen_path, blank=True, default='', db_default='')
+    wall_state = models.CharField(
+        max_length=8, choices=WallState.choices, blank=True, default=WallState.AUTO, db_default='',
+    )
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

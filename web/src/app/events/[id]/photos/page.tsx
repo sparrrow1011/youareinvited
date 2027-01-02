@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import jsQR from 'jsqr';
-import { eventService, EventPhoto } from '@/lib/api';
+import { eventService, invitationService, EventPhoto } from '@/lib/api';
+import { rememberInvite, rememberedInvite } from '@/lib/rememberedInvite';
 import { extractInvitationId } from '@/lib/qr';
 import PhotoGallery from '@/components/PhotoGallery';
 import Wordmark from '@/components/bidden/Wordmark';
@@ -34,6 +35,8 @@ export default function EventPhotosPage() {
   const scanLoopRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
+  const [onWall, setOnWall] = useState(false);
+
   // Photos state
   const [photos, setPhotos] = useState<EventPhoto[]>([]);
 
@@ -42,6 +45,11 @@ export default function EventPhotosPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // The phone that opened the invitation already knows whose it is.
+  useEffect(() => {
+    setInvitationId((known) => known ?? rememberedInvite(eventId));
+  }, [eventId]);
 
   // ── Verify invitation and load photos ────────────────────────────────────
   useEffect(() => {
@@ -53,6 +61,10 @@ export default function EventPhotosPage() {
       .listPhotos(eventId, invitationId)
       .then((data) => {
         setPhotos(data);
+        rememberInvite(eventId, invitationId);
+        invitationService.getById(invitationId)
+          .then((invitation) => setOnWall(Boolean(invitation.event_photo_wall_on)))
+          .catch(() => undefined);
       })
       .catch((err) => {
         const status = err?.response?.status;
@@ -275,6 +287,7 @@ export default function EventPhotosPage() {
               )}
             </button>
 
+            {onWall && <p className="ba-gph-wall">Photos you add can also show on the big screen here, with your name.</p>}
             {uploadError && <p className="ba-solo-err" role="alert">{uploadError}</p>}
 
             {photos.length > 0 && (

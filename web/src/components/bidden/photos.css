@@ -81,3 +81,17 @@
   .ba-app .ba-ph-acts { width: 100%; }
   .ba-app .ba-ph-acts > * { flex: 1; justify-content: center; }
 }
+
+/* photo wall */
+.ba-app .ba-pw-col { display: grid; gap: 20px; min-width: 0; }
+.ba-app .ba-pw { padding: 24px 22px; }
+.ba-app .ba-pw-row { display: flex; min-height: 44px; margin-top: 10px; }
+.ba-app .ba-pw-row .ba-toggle { flex: none; }
+.ba-app .ba-pw-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 10px; }
+.ba-app .ba-pw-acts .ba-sh-btn { height: 44px; }
+.ba-app .ba-pw-new { min-height: 44px; }
+.ba-app .ba-ph-grid .ba-pw-set { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 2px; border: 0; background: none; cursor: pointer; font: 400 0.75rem/1 var(--sans); color: var(--plum); }
+.ba-app .ba-ph-grid .ba-pw-set b { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); }
+.ba-app .ba-ph-grid .ba-pw-set.is-off b { color: var(--accent); }
+/* One column: the wall's switch comes before the album, the how-to stays after it. */
+@media (max-width: 1100px) { .ba-app .ba-pw-col { display: contents; } .ba-app .ba-pw { order: -1; } }

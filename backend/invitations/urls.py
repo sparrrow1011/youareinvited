@@ -12,6 +12,7 @@ from . import messaging_views
 from . import guest_packs, planner
 from . import referrals
 from . import signups
+from . import photo_wall
 from . import wallet
 
 router = DefaultRouter()
@@ -51,6 +52,7 @@ urlpatterns = [
     path('aso-ebi-orders/<uuid:order_id>/pay/', asoebi.public_pay),
     path('aso-ebi-orders/<uuid:order_id>/verify/', asoebi.public_verify),
     path('gift-wall/<str:key>/', gift_wall.public_wall),
+    path('photo-wall/<str:key>/', photo_wall.public_wall),
     path('gift-shop/<uuid:page_id>/', gifts.public_gift_page),
     path('gift-shop/<uuid:page_id>/gifts/', gifts.public_give),
     path('gifts/<uuid:gift_id>/', gifts.public_gift),

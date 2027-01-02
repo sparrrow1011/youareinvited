@@ -80,7 +80,9 @@ def _erase_gifts_and_orders(events, celebrations, phone, *, guest=None, invitati
 
 
 def _erase_photos(photos) -> None:
-    files = [('default', name) for name in photos.values_list('image', flat=True) if name]
+    files = [
+        ('default', name) for names in photos.values_list('image', 'screen_image') for name in names if name
+    ]
     photos.delete()
     delete_when_committed(files)
 

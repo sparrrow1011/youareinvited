@@ -8,6 +8,7 @@ import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import HostYourOwn from './HostYourOwn';
+import { rememberInvite } from '@/lib/rememberedInvite';
 import GuestWishes from './GuestWishes';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import { greetingName } from '@/lib/greeting';
@@ -162,6 +163,10 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     // Only on first render: once it has started, it counts as seen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!preview) rememberInvite(invitation.event, invitation.id);
+  }, [preview, invitation.event, invitation.id]);
 
   useEffect(() => {
     if (!preview || replayReveal <= 0) return;
@@ -522,6 +527,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           <Icon name="add_a_photo" />
           {uploadingPhoto ? 'Uploading…' : over ? 'Add your photos' : 'Add a photo'}
         </label>
+        {invitation.event_photo_wall_on && (
+          <p className="gp-small">Photos you add can also show on the big screen at the venue, with your name.</p>
+        )}
         {uploadError && <p className="gp-err" role="alert">{uploadError}</p>}
       </div>
     </section>

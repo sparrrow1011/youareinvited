@@ -112,7 +112,7 @@ const isAuthFreePath = (url?: string): boolean => {
 
 // Guest pages work without an account. Someone who once signed in on this
 // browser and whose session has expired should still see them, not the login.
-const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
+const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/', '/photo-wall/'];
 
 const onGuestPage = (): boolean =>
   typeof window !== 'undefined' && (
@@ -631,6 +631,8 @@ export interface Invitation {
   event_thank_you_message?: string;
   /** True from the day after the event: the guest page becomes a thank-you. */
   event_is_over?: boolean;
+  /** Photos the guest adds also show on a screen at the venue. */
+  event_photo_wall_on?: boolean;
   /** The wishes guestbook: hidden from the page when off. */
   event_wishes_mode?: WishesMode;
   event_occasion?: Occasion | '';
@@ -685,7 +687,50 @@ export interface EventPhoto {
   image_url: string;
   uploaded_at: string;
   uploaded_by_name?: string | null;
+  /** Hosts only. '' = not checked yet. */
+  wall_state?: '' | 'shown' | 'hidden';
 }
+
+// Live photo wall ----------------------------------------------------------------
+
+/** The photo wall as its hosts see it. */
+export interface PhotoWallSettings {
+  /** False when the event's plan has no photo album. */
+  available: boolean;
+  on: boolean;
+  review: boolean;
+  /** The screen's secret link. Empty while it is off. */
+  key: string;
+  waiting: number;
+}
+
+export interface WallPhoto {
+  id: string;
+  image_url: string;
+  by: string;
+}
+
+/** What the screen at the venue shows. */
+export interface PhotoWall {
+  event: string;
+  name: string;
+  hashtag: string;
+  occasion: Occasion | '';
+  look: string;
+  colourway: string;
+  count: number;
+  photos: WallPhoto[];
+}
+
+export const photoWallService = {
+  wall: async (key: string): Promise<PhotoWall> => (await api.get(`/photo-wall/${key}/`)).data,
+  settings: async (eventId: string): Promise<PhotoWallSettings> => (await api.get(`/events/${eventId}/photo-wall/`)).data,
+  update: async (eventId: string, data: { on?: boolean; review?: boolean; new_link?: boolean }): Promise<PhotoWallSettings> =>
+    (await api.patch(`/events/${eventId}/photo-wall/`, data)).data,
+  setPhoto: async (eventId: string, photoId: string, state: 'shown' | 'hidden'): Promise<void> => {
+    await api.patch(`/events/${eventId}/photos/${photoId}/`, { wall_state: state });
+  },
+};
 
 export interface InvitationCreate {
   name: string;

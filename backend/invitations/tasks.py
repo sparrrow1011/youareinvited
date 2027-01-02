@@ -219,6 +219,16 @@ def delete_files(*, files: list) -> dict:
 
 
 @task()
+def prepare_photo_wall(*, event_id: str) -> dict:
+    """Screen copies of the photos added before the host turned the wall on."""
+    from .models import EventPhoto
+    from .photo_wall import make_copy
+
+    photos = EventPhoto.objects.filter(event_id=event_id, screen_image='').select_related('event__owner')
+    return {'made': sum(make_copy(photo) for photo in photos.iterator())}
+
+
+@task()
 def refresh_event_cards(*, event_id: str) -> dict:
     """
     Redraw the cards an event already has, e.g. without the watermark after
