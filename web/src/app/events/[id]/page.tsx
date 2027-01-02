@@ -19,6 +19,7 @@ import EventDesignSection from '@/components/EventDesignSection';
 import PrintCardsPanel from '@/components/PrintCardsPanel';
 import FormField from '@/components/FormField';
 import EventGuestAppSection from '@/components/EventGuestAppSection';
+import EventMealsSection from '@/components/EventMealsSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
 import EventPhotosSection from '@/components/EventPhotosSection';
 import EventWishesSection from '@/components/EventWishesSection';
@@ -41,6 +42,7 @@ const EVENT_TABS = [
   { id: 'guests', label: 'Guests', step: 'send', description: 'Guest list, imports, sending and invitation previews.' },
   { id: 'reminders', label: 'Reminders', step: 'reminders', description: "One automatic WhatsApp or SMS reminder to guests who haven't replied." },
   { id: 'sharing', label: 'Gate & sharing', step: 'gate', description: 'Gate PIN, gates and arrivals, and the WhatsApp message.' },
+  { id: 'meals', label: 'Meals', step: null, description: 'The menu guests choose from, and the counts for your caterer.' },
   { id: 'photos', label: 'Photos', step: null, description: 'Guest photo gallery, venue QR, and album download.' },
   { id: 'wishes', label: 'Wishes', step: null, description: 'The guestbook: messages your guests leave on their page.' },
   { id: 'aso_ebi', label: 'Aso-ebi', step: null, description: 'Fabric orders, payments and the collection list.' },
@@ -1228,6 +1230,10 @@ export default function EventPage() {
 
           {activeTab === 'reminders' && event && (
             <EventRemindersSection event={event} onUpgrade={() => openUpgrade('Automatic RSVP reminders come with a paid plan.')} />
+          )}
+
+          {activeTab === 'meals' && event && (
+            <EventMealsSection event={event} onSaved={setEvent} />
           )}
 
           {activeTab === 'aso_ebi' && event && (

@@ -125,6 +125,18 @@
 .gp-qty { display: flex; align-items: center; gap: 12px; }
 .gp-qty button { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--t-line); display: grid; place-items: center; color: var(--t-ink); }
 .gp-qty span { font: 400 22px/1 var(--t-display); color: var(--t-ink); min-width: 1ch; text-align: center; }
+.gp-meals { display: grid; gap: 8px; margin: 18px 0 0; }
+.gp-meals-hd { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.gp-meals-hd b, .gp-meal-t b { font-size: 14px; font-weight: 600; color: var(--t-ink); }
+.gp-meals-hd small, .gp-meal-t small { font-size: 12px; }
+.gp-meal { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border-radius: calc(var(--t-radius) * .7); box-shadow: inset 0 0 0 1px var(--t-line); text-align: left; }
+.gp-meal.on { box-shadow: inset 0 0 0 2px var(--t-accent); }
+.gp-meal > .ms { flex: none; color: var(--t-accent); }
+.gp-meal-t { min-width: 0; overflow-wrap: anywhere; }
+.gp-meal-t small { display: block; margin-top: 2px; line-height: 1.4; }
+.gp-meal .gp-qty { flex: none; }
+.gp-meal .gp-qty button:disabled { opacity: .35; }
+.gp-meals .gp-err { margin: 2px 0 0; }
 .gp-more { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 10px 0 0; padding: 12px 14px; border-radius: calc(var(--t-radius) * .7); box-shadow: inset 0 0 0 1px var(--t-line); font-size: 14px; text-align: left; }
 .gp-more .ms { transition: transform .2s; }
 .gp-more[aria-expanded=true] .ms { transform: rotate(180deg); }

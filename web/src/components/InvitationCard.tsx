@@ -129,6 +129,10 @@ export default function InvitationCard({ id, embedded = false }: InvitationCardP
   const rsvpDetails = [
     ['RSVP status', rsvpStatus],
     ['People attending', invitation.rsvp_guest_count ? String(invitation.rsvp_guest_count) : ''],
+    ['Meals', (invitation.event_meal_menu || [])
+      .filter((dish) => invitation.meal_choices?.[dish.id])
+      .map((dish) => `${invitation.meal_choices?.[dish.id]} × ${dish.name}`)
+      .join(', ')],
     ['Meal preference', invitation.meal_preference],
     ['Allergies', invitation.allergies],
     ['Needs parking info', invitation.needs_parking ? 'Yes' : 'No'],

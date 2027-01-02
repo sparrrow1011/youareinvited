@@ -44,6 +44,7 @@ from . import members
 from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
+from . import meals
 from . import privacy
 from . import photo_wall, wallet, wishes
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
@@ -478,6 +479,13 @@ class InvitationViewSet(viewsets.ModelViewSet):
                 {'guest_count': [f'This invitation admits {admits} {"person" if admits == 1 else "people"}.']},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        choices = serializer.validated_data.get('meal_choices')
+        if not serializer.validated_data['attending']:
+            choices = None  # keep what they chose, in case they change their mind
+        elif choices is not None:
+            choices = meals.check_choices(
+                choices, invitation.event.meal_menu, serializer.validated_data['guest_count'],
+            )
         invitation.record_rsvp(
             attending=serializer.validated_data['attending'],
             guest_count=serializer.validated_data['guest_count'],
@@ -486,6 +494,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
             needs_parking=serializer.validated_data.get('needs_parking'),
             needs_hotel_info=serializer.validated_data.get('needs_hotel_info'),
             note=serializer.validated_data.get('note'),
+            meal_choices=choices,
         )
         return Response(self.get_serializer(invitation).data)
 
@@ -1103,6 +1112,15 @@ class EventViewSet(viewsets.ModelViewSet):
             return
         event_id = str(event.id)
         transaction.on_commit(lambda: jobs.refresh_event_cards.enqueue(event_id=event_id))
+
+    @action(detail=True, methods=['get'])
+    def meals(self, request, pk=None):
+        """GET /api/events/{id}/meals/ — what guests chose from the menu."""
+        return meals.summary_response(self.get_object())
+
+    @action(detail=True, methods=['get'], url_path='meals/export')
+    def meals_export(self, request, pk=None):
+        return meals.export_response(self.get_object())
 
     @action(detail=True, methods=['get', 'post'], url_path='card-prints')
     def card_prints(self, request, pk=None):

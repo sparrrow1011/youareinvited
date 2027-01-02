@@ -287,6 +287,8 @@ class Event(models.Model):
     # The host's thank-you, shown on the guest page from the day after (B5).
     # Blank = a short default message.
     thank_you_message = models.TextField(max_length=1500, blank=True, default='')
+    # Dishes guests choose from: [{id, name, description}] (see meals.py). Empty = guests type a meal.
+    meal_menu = models.JSONField(null=True, blank=True)
     # The live photo wall on a screen at the venue (see photo_wall.py).
     photo_wall_on = models.BooleanField(default=False, db_default=False)
     photo_wall_review = models.BooleanField(
@@ -384,6 +386,8 @@ class Invitation(models.Model):
     # invitation's CheckIns. Can go above party_size (offline gates); that is flagged.
     arrived_count = models.PositiveSmallIntegerField(default=0)
     meal_preference = models.CharField(max_length=120, blank=True, default='')
+    # {dish id: how many} from the event's menu, for the whole party.
+    meal_choices = models.JSONField(null=True, blank=True)
     allergies = models.CharField(max_length=500, blank=True, default='')
     # Allergies are health data, so the guest agrees to share them (NDPA).
     allergies_consent_at = models.DateTimeField(null=True, blank=True)
@@ -475,6 +479,7 @@ class Invitation(models.Model):
         needs_parking: bool | None = None,
         needs_hotel_info: bool | None = None,
         note: str | None = None,
+        meal_choices: dict | None = None,
     ):
         """Save a reply. A detail left as None keeps what is saved.
         The caller checks the guest agreed to share any allergies."""
@@ -486,6 +491,12 @@ class Invitation(models.Model):
             'rsvp_note': note,
         }
         details = {field: value for field, value in details.items() if value is not None}
+        if meal_choices is not None:
+            details['meal_choices'] = meal_choices or None
+            if meal_choices:
+                details['meal_preference'] = ''  # the dishes replace what they typed before
+        elif attending and sum((self.meal_choices or {}).values()) > guest_count:
+            details['meal_choices'] = None  # fewer people than meals: they choose again
         if allergies is not None:
             same = allergies == self.allergies
             details['allergies_consent_at'] = (
@@ -502,6 +513,7 @@ class Invitation(models.Model):
             'rsvp_responded_at',
             'rsvp_guest_count',
             'meal_preference',
+            'meal_choices',
             'allergies',
             'allergies_consent_at',
             'needs_parking',
