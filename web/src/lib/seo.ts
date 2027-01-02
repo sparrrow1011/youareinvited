@@ -24,6 +24,7 @@ export const publicRoutes = [
   { path: '/features', priority: 0.9 },
   { path: '/how-it-works', priority: 0.85 },
   { path: '/templates', priority: 0.85 },
+  { path: '/pricing', priority: 0.85 },
   { path: '/guest-experience', priority: 0.8 },
   { path: '/faq', priority: 0.7 },
   { path: '/support', priority: 0.65 },

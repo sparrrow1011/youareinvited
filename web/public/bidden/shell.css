@@ -52,6 +52,12 @@ html:has(.bd-bm[data-show="1"]) .bd-nav .bd-menu-btn { opacity: 0; visibility: h
 .bd-nav.is-hero .bd-pill:hover, .bd-nav.is-hero .bd-menu-btn:hover { background: #fff; }
 .bd-nav a:focus-visible, .bd-nav button:focus-visible, .bd-bm a:focus-visible, .bd-bm button:focus-visible,
 .bd-close:focus-visible, .bd-ft a:focus-visible { outline: 2px solid var(--pd, #006b5f); outline-offset: 3px; }
+/* Five links only just fit beside the button here. */
+@media (min-width: 900px) and (max-width: 1040px) {
+  .bd-nav-in { gap: 14px; }
+  .bd-nav-links { gap: 0; }
+  .bd-nav-links a, .bd-nav-login { padding-inline: 8px; font-size: 1rem; white-space: nowrap; }
+}
 @media (max-width: 899px) {
   .bd-nav-in { height: 68px; }
   .bd-nav-logo { height: 24px; }
