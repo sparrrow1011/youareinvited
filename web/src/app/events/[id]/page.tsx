@@ -1401,37 +1401,37 @@ export default function EventPage() {
         onClose={closeCsvImport}
         labelledBy="csv-import-dialog-title"
         busy={csvImporting || generatingImages}
-        backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
-        panelClassName="w-full max-w-lg rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
+        backdropClassName="ba-dlg-back"
+        panelClassName="bidden fx ba-app ba-dlg is-wide"
       >
-        <div className="flex items-center justify-between mb-6">
-          <h2 id="csv-import-dialog-title" className="font-headline text-2xl font-light">Import Guests</h2>
+        <div className="ba-dlg-hd">
+          <div>
+            <p className="ba-kicker">Guest list</p>
+            <h2 id="csv-import-dialog-title" className="ba-dlg-h">Import <em>guests</em></h2>
+          </div>
           <button
             type="button"
             onClick={closeCsvImport}
             disabled={csvImporting || generatingImages}
             aria-label="Close CSV import dialog"
-            className="text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+            className="ba-icon-btn"
           >
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
 
         {csvResult ? (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3 p-4 bg-brand-container/20 rounded-2xl" role="status" aria-live="polite">
-              <span className="material-symbols-outlined text-brand" aria-hidden="true" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-              <p className="text-brand font-semibold text-sm">{csvResult.created} guests imported successfully</p>
-            </div>
+          <div>
+            <p className="ba-dlg-note" role="status" aria-live="polite">{csvResult.created} guests imported successfully</p>
 
             {generatingImages && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <p id="image-generation-label" className="text-on-surface font-medium">Generating invitation cards</p>
-                  <p className="text-on-surface-variant text-xs" aria-hidden="true">{imageProgress.done} / {imageProgress.total}</p>
-                </div>
+              <>
+                <p className="ba-dlg-row">
+                  <b id="image-generation-label">Making invitation cards</b>
+                  <span aria-hidden="true">{imageProgress.done} / {imageProgress.total}</span>
+                </p>
                 <div
-                  className="w-full bg-surface-container rounded-full h-2 overflow-hidden"
+                  className="ba-bar"
                   role="progressbar"
                   aria-labelledby="image-generation-label"
                   aria-valuemin={0}
@@ -1439,102 +1439,74 @@ export default function EventPage() {
                   aria-valuenow={imageProgress.done}
                   aria-valuetext={`${imageProgress.done} of ${imageProgress.total} invitation cards generated`}
                 >
-                  <div
-                    className="h-full bg-brand transition-all duration-300"
-                    style={{ width: `${imageProgress.total > 0 ? (imageProgress.done / imageProgress.total) * 100 : 0}%` }}
-                  />
+                  <i style={{ width: `${imageProgress.total > 0 ? (imageProgress.done / imageProgress.total) * 100 : 0}%` }} />
                 </div>
-              </div>
+              </>
             )}
 
             {imageFailures > 0 && (
-              <div className="p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container" role="alert">
+              <p className="ba-dlg-err" role="alert">
                 {imageFailures} invitation card{imageFailures === 1 ? '' : 's'} couldn&apos;t be generated. Open those guests and regenerate their cards, or try the import again.
-              </div>
+              </p>
             )}
 
             {csvResult.errors.length > 0 && (
-              <div className="p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container space-y-1" role="alert" aria-live="assertive">
+              <div className="ba-dlg-err" role="alert" aria-live="assertive">
                 {csvResult.errors.map((e, i) => <p key={i}>{e}</p>)}
               </div>
             )}
 
             {(csvResult.warnings?.length ?? 0) > 0 && (
-              <div className="p-4 bg-surface-container rounded-2xl text-sm text-on-surface-variant space-y-1" role="status">
+              <div className="ba-dlg-help" role="status">
                 {csvResult.warnings?.map((w, i) => <p key={i}>{w}</p>)}
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={closeCsvImport}
-              disabled={generatingImages}
-              className="w-full py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {generatingImages ? 'Generating…' : 'Done'}
+            <button type="button" onClick={closeCsvImport} disabled={generatingImages} className="fx-pill ba-dlg-full">
+              {generatingImages ? 'Making cards…' : 'Done'}
             </button>
           </div>
         ) : (
-          <div className="space-y-5">
-            <div className="p-4 bg-surface-container rounded-2xl text-xs text-on-surface-variant">
-              CSV must have columns: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">name</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">seat_number</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">tag</code>. Optional: <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">phone_number</code>, <code className="bg-surface-container-high px-1.5 py-0.5 rounded-md font-mono">party_size</code>
-            </div>
+          <div>
+            <p className="ba-dlg-help">
+              Your file needs these columns: <code>name</code>, <code>seat_number</code>, <code>tag</code>. You can also add <code>phone_number</code> and <code>party_size</code>.
+            </p>
 
             {csvFile && (
-              <div className="flex items-center justify-between rounded-2xl bg-surface-container-low px-4 py-3 text-sm">
-                <span className="truncate text-on-surface">{csvFile.name}</span>
-                <span className="shrink-0 text-on-surface-variant">
-                  {csvRowCount} guest{csvRowCount !== 1 ? 's' : ''} ready
-                </span>
-              </div>
+              <p className="ba-dlg-row">
+                <b>{csvFile.name}</b>
+                <span>{csvRowCount} guest{csvRowCount !== 1 ? 's' : ''} ready</span>
+              </p>
             )}
 
             {csvPreview.length > 0 && (
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-on-surface-variant mb-3">Preview — first {csvPreview.length} rows</p>
-                <div className="rounded-2xl overflow-hidden border border-outline-variant/20 overflow-x-auto overscroll-contain">
-                  <table className="w-full min-w-[360px] text-xs">
+              <>
+                <p className="ba-dlg-lbl">Preview: first {csvPreview.length} rows</p>
+                <div className="ba-dlg-scroll">
+                  <table className="ba-dlg-table">
                     <thead>
-                      <tr className="bg-surface-container">
-                        {['Name', 'Seat', 'Tag'].map((h) => (
-                          <th key={h} className="text-left px-4 py-3 text-on-surface-variant font-semibold uppercase tracking-widest">{h}</th>
-                        ))}
-                      </tr>
+                      <tr>{['Name', 'Seat', 'Tag'].map((h) => <th key={h}>{h}</th>)}</tr>
                     </thead>
-                    <tbody className="divide-y divide-outline-variant/10">
+                    <tbody>
                       {csvPreview.map((row, i) => (
                         <tr key={i}>
-                          <td className="px-4 py-3 text-on-surface">{row.name}</td>
-                          <td className="px-4 py-3 text-on-surface-variant">{row.seat_number}</td>
-                          <td className="px-4 py-3">
-                            <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container">{row.tag}</span>
-                          </td>
+                          <td>{row.name}</td>
+                          <td>{row.seat_number}</td>
+                          <td>{row.tag}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={handleCsvImport}
-                disabled={!csvFile || csvImporting}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {csvImporting && <span className="material-symbols-outlined text-[18px] animate-spin" aria-hidden="true">progress_activity</span>}
-                {csvImporting
-                  ? `Importing ${csvRowCount} guest${csvRowCount !== 1 ? 's' : ''}...`
-                  : 'Import All'}
+            <div className="ba-dlg-acts is-apart">
+              <button type="button" onClick={handleCsvImport} disabled={!csvFile || csvImporting} className="fx-pill">
+                {csvImporting && <span className="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>}
+                {csvImporting ? 'Importing…' : 'Import all'}
               </button>
-              <button
-                type="button"
-                onClick={closeCsvImport}
-                disabled={csvImporting}
-                className="flex-1 py-3 bg-surface-container rounded-full text-sm font-medium text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-50"
-              >
+              <button type="button" onClick={closeCsvImport} disabled={csvImporting} className="ba-ghost">
                 Cancel
               </button>
             </div>
@@ -1553,17 +1525,20 @@ export default function EventPage() {
         onClose={() => setShowZoneEditor(false)}
         labelledBy="zone-editor-dialog-title"
         busy={savingTemplate}
-        backdropClassName="z-50 flex items-start justify-center bg-on-lp-background/60 p-4 backdrop-blur-sm sm:p-8"
-        panelClassName="w-full max-w-4xl rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
+        backdropClassName="ba-dlg-back"
+        panelClassName="bidden fx ba-app ba-dlg is-xl"
       >
-        <div className="flex items-center justify-between mb-6">
-          <h2 id="zone-editor-dialog-title" className="font-headline text-2xl font-light">Mark Template Zones</h2>
+        <div className="ba-dlg-hd">
+          <div>
+            <p className="ba-kicker">Invitation card</p>
+            <h2 id="zone-editor-dialog-title" className="ba-dlg-h">Mark your <em>card</em></h2>
+          </div>
           <button
             type="button"
             onClick={() => setShowZoneEditor(false)}
             disabled={savingTemplate}
             aria-label="Close template zone editor"
-            className="text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+            className="ba-icon-btn"
           >
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -1580,10 +1555,7 @@ export default function EventPage() {
           />
         )}
         {savingTemplate && (
-          <p className="text-brand text-sm mt-3 flex items-center gap-2" role="status" aria-live="polite">
-            <span className="w-4 h-4 rounded-full border-2 border-brand border-t-transparent animate-spin" aria-hidden="true" />
-            Saving template…
-          </p>
+          <p className="ba-dlg-note" role="status" aria-live="polite">Saving your card…</p>
         )}
         </Dialog>
       )}
