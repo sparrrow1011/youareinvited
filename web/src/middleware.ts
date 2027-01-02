@@ -29,7 +29,16 @@ const PUBLIC_API_PATTERNS = [
   /^\/api\/signup-prompts\/$/,
 ];
 
-const isPublicAsset = (pathname: string): boolean => {
+// The pages that need an account: a signed-out visitor is sent to log in.
+// Any other address goes through, so a made-up one gets the 404 page
+// (app/not-found.tsx) instead of a login form. Add new private pages here.
+const PRIVATE_SECTIONS = new Set([
+  'dashboard', 'events', 'planner', 'settings', 'analytics', 'celebrations', 'aso-ebi', 'gifts', 'home-page',
+]);
+
+const isPrivatePage = (pathname: string): boolean => PRIVATE_SECTIONS.has(pathname.split('/')[1] ?? '');
+
+const isPublicAsset =(pathname: string): boolean => {
   if (pathname.startsWith('/_next/')) return true;
   if (pathname.startsWith('/api/auth/')) return true;
   if (pathname === '/favicon.ico') return true;
@@ -91,6 +100,10 @@ export function middleware(req: NextRequest) {
   }
 
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix)) || GUEST_PHOTOS.test(pathname)) {
+    return addSecurityHeaders(NextResponse.next());
+  }
+
+  if (!pathname.startsWith('/security/') && !isPrivatePage(pathname)) {
     return addSecurityHeaders(NextResponse.next());
   }
 

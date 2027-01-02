@@ -1346,7 +1346,7 @@ export default function EventPage() {
         </div>
         <form onSubmit={handleSave} className="ba-dlg-form">
           {[
-            { label: 'Full name', key: 'name', placeholder: 'e.g. Sarah Al-Rashid', required: true, type: 'text' },
+            { label: 'Full name', key: 'name', placeholder: 'e.g. Adaeze Nwosu', required: true, type: 'text' },
             { label: 'Phone number', key: 'phone_number', placeholder: 'e.g. 0803 123 4567', required: false, type: 'tel' },
             { label: 'Seat number', key: 'seat_number', placeholder: 'e.g. A-12', required: false, type: 'text', half: true },
             { label: 'Admits (people)', key: 'party_size', placeholder: '1', required: true, type: 'number', half: true },
