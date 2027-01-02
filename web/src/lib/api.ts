@@ -597,10 +597,10 @@ export const eventService = {
   mealsExport: async (eventId: string): Promise<Blob> =>
     (await api.get(`/events/${eventId}/meals/export/`, { responseType: 'blob' })).data,
 
-  /** One set of album photos as a zip, counted from 1. Null after the last set. */
-  photosZip: async (eventId: string, part: number): Promise<Blob | null> => {
+  /** These album photos as a zip. Null if they have all been deleted. */
+  photosZip: async (eventId: string, photoIds: string[]): Promise<Blob | null> => {
     const res = await api.get(`/events/${eventId}/photos-download/`, {
-      params: { part }, responseType: 'blob', validateStatus: (status) => status === 200 || status === 404,
+      params: { photos: photoIds.join(',') }, responseType: 'blob', validateStatus: (status) => status === 200 || status === 404,
     });
     return res.status === 404 ? null : res.data;
   },

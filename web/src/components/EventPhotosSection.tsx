@@ -53,9 +53,10 @@ export default function EventPhotosSection({
 }: EventPhotosSectionProps) {
   const [wall, setWall] = useState<PhotoWallSettings | null>(null);
   const [wallError, setWallError] = useState('');
-  // The zip being downloaded, and where to carry on after one fails.
-  const [zip, setZip] = useState(0);
-  const [nextZip, setNextZip] = useState(1);
+  // The zip being downloaded, and what the host already has if one fails.
+  const [zip, setZip] = useState({ part: 0, of: 0 });
+  const got = useRef(new Set<string>());
+  const [partway, setPartway] = useState(false);
   const [zipError, setZipError] = useState('');
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
@@ -87,28 +88,39 @@ export default function EventPhotosSection({
   // A big album comes as several zips, one after another.
   const downloadAll = async () => {
     setZipError('');
+    setZip({ part: 1, of: 1 });
     const name = event.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'event';
-    let part = nextZip;
     try {
-      for (; ; part += 1) {
-        setZip(part);
-        const blob = await eventService.photosZip(event.id, part);
-        if (!blob) break;
+      for (; ;) {
+        // Look again each time: photos come and go while a big album downloads.
+        const left = (await eventService.listPhotosAsOwner(event.id))
+          .filter((photo) => !got.current.has(photo.id))
+          .sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at))
+          .map((photo) => photo.id);
+        if (!left.length) break;
+        const part = Math.ceil(got.current.size / PER_ZIP) + 1;
+        const of = part - 1 + Math.ceil(left.length / PER_ZIP);
+        setZip({ part, of });
+        const ids = left.slice(0, PER_ZIP);
+        const blob = await eventService.photosZip(event.id, ids);
+        if (!blob) continue; // all deleted just now
+        ids.forEach((id) => got.current.add(id));
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${name}-photos${zips > 1 || part > 1 ? `-${part}` : ''}.zip`;
+        link.download = `${name}-photos${of > 1 ? `-${part}` : ''}.zip`;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-      setNextZip(1);
+      got.current.clear();
+      setPartway(false);
     } catch {
-      setNextZip(part);
-      setZipError(part > 1
+      setPartway(got.current.size > 0);
+      setZipError(got.current.size > 0
         ? 'The download stopped partway. Press the button to carry on with the rest.'
         : 'Could not download the photos. Please try again.');
     } finally {
-      setZip(0);
+      setZip({ part: 0, of: 0 });
     }
   };
 
@@ -177,10 +189,10 @@ export default function EventPhotosSection({
               Venue QR
             </button>
             {count > 0 && (
-              <button type="button" onClick={downloadAll} disabled={zip > 0} className="fx-pill ba-sh-btn ba-ph-dl">
+              <button type="button" onClick={downloadAll} disabled={zip.part > 0} className="fx-pill ba-sh-btn ba-ph-dl">
                 <span className="material-symbols-outlined" aria-hidden="true">download</span>
-                {zip === 0 && (nextZip > 1 ? 'Download the rest' : 'Download all')}
-                {zip > 0 && (zips > 1 ? `Downloading ${Math.min(zip, zips)} of ${zips}` : 'Downloading…')}
+                {zip.part === 0 && (partway ? 'Download the rest' : 'Download all')}
+                {zip.part > 0 && (zip.of > 1 ? `Downloading ${zip.part} of ${zip.of}` : 'Downloading…')}
               </button>
             )}
           </div>
