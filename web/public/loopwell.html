@@ -71,7 +71,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .hl .m{display:block;overflow:hidden;padding-bottom:.16em;margin-bottom:-.16em;white-space:nowrap}
 .hl .m>span{display:block;will-change:transform}
 .hl .m.it{font-style:italic;font-size:1.25em;line-height:.93;letter-spacing:-.012em}
-.cl{margin-top:calc(27*var(--u));font-size:var(--text-body);font-weight:var(--w-text);line-height:var(--leading-body)}
+.cl{margin-top:calc(27*var(--u));font-size:var(--text-body);font-weight:var(--w-text);line-height:var(--leading-body);max-width:19em}
 .lk{margin-top:calc(28*var(--u));font-size:var(--text-label);font-weight:var(--w-caps);letter-spacing:var(--track-caps);line-height:1.2;display:inline-flex;align-items:center;gap:.75em;white-space:nowrap}
 .lk svg{width:1.55em;height:.8em}
 
@@ -96,7 +96,8 @@ svg.i *{vector-effect:non-scaling-stroke}
 .nr .hx{display:none}
 .pt .hl{font-size:calc(42*var(--u));margin-top:calc(9*var(--u))}
 .pt .cl{margin-top:calc(15*var(--u))}
-.pt .lk{margin-top:calc(5*var(--u))}
+.pt .lk{margin-top:calc(13*var(--u))}
+#hCopy{text-wrap:balance}
 .pt .comp{right:20px;top:auto;bottom:calc(204*var(--u))}
 .nr .cv{max-width:7.6em;margin-left:auto}
 .pt .brow{left:20px;right:20px;bottom:calc(36*var(--u))}
@@ -107,6 +108,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .nogl .hero{opacity:1}
+#hero .bd-nav.is-hero{color:inherit} /* menu follows the slide's text colour */
 
 /* ───── 01 Inside: the invite, taken apart ───── */
 .ins{position:relative;height:330vh;height:330svh;background:#f6f3ee;color:#4a2f3a}
@@ -127,19 +129,19 @@ svg.i *{vector-effect:non-scaling-stroke}
 .ins-paper{width:calc(350*var(--u));aspect-ratio:1100/1375;display:block;filter:drop-shadow(0 calc(22*var(--u)) calc(26*var(--u)) rgba(40,15,25,.22))}
 .ins-shadow{position:absolute;left:0;top:0;width:calc(620*var(--u));height:calc(56*var(--u));border-radius:50%;background:radial-gradient(closest-side,rgba(40,15,25,.26),transparent);will-change:transform}
 .ins-rib{width:calc(560*var(--u));height:calc(30*var(--u));border-radius:calc(15*var(--u));transform-origin:100% 50%;
-  background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 calc(5*var(--u)),rgba(0,0,0,.07) calc(5*var(--u)) calc(7.5*var(--u))),#a63c51;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 calc(5*var(--u)),rgba(0,0,0,.07) calc(5*var(--u)) calc(7.5*var(--u))),#d4512f;
   box-shadow:inset 0 calc(4*var(--u)) 0 rgba(255,255,255,.16),inset 0 calc(-4*var(--u)) 0 rgba(0,0,0,.14),0 calc(10*var(--u)) calc(16*var(--u)) calc(-8*var(--u)) rgba(40,15,25,.4)}
 /* digital card, everything in its own em */
 .ins-dc{font-size:calc(14.4*var(--u));width:18em;height:26.5em;background:#fffaf4;border-radius:1.3em;overflow:hidden;color:#2b1c24;text-align:center;box-shadow:0 2em 3em -1.4em rgba(40,15,25,.42)}
-.ins-dc .hd{height:11.2em;padding-top:1.1em;background:#ecd2d8}
+.ins-dc .hd{height:11.2em;padding-top:1.1em;background:#cfe0d6}
 .ins-dc .url{display:inline-block;font-size:.6em;font-weight:400;background:rgba(255,255,255,.75);border-radius:2em;padding:.55em 1.2em .4em;color:rgba(43,28,36,.62)}
-.ins-dc .eb{margin-top:1.5em;font-size:.6em;letter-spacing:.2em;font-weight:600;color:#8e2f43}
+.ins-dc .eb{margin-top:1.5em;font-size:.6em;letter-spacing:.2em;font-weight:600;color:#0e4a3a}
 .ins-dc .ti{font-family:var(--font-display);font-size:1.95em;line-height:1.05;margin-top:.3em;letter-spacing:-.01em}
 .ins-dc .me{font-size:.66em;margin-top:.9em;color:rgba(43,28,36,.62)}
 .ins-dc .bd{padding:1.1em 1.3em 0}
 .ins-dc .row{display:flex;justify-content:space-between;align-items:baseline;font-size:.68em;padding:.6em 0 .45em;border-bottom:1px solid rgba(43,28,36,.1)}
 .ins-dc .row b{font-family:var(--font-display);font-style:italic;font-weight:400;font-size:1.4em}
-.ins-dc .cta{position:absolute;left:1.3em;right:1.3em;bottom:1.7em;height:2.5em;border-radius:2em;background:#8e2f43;color:#fff;font-size:.7em;font-weight:600;display:flex;align-items:center;justify-content:center;padding-top:.15em}
+.ins-dc .cta{position:absolute;left:1.3em;right:1.3em;bottom:1.7em;height:2.5em;border-radius:2em;background:#0e4a3a;color:#fff;font-size:.7em;font-weight:600;display:flex;align-items:center;justify-content:center;padding-top:.15em}
 .ins-qr{font-size:calc(14.4*var(--u));width:16em;height:22em;border-radius:.6em;background:#fff;padding:1.6em 1.75em;box-shadow:0 1.5em 2.5em -1em rgba(40,15,25,.3);text-align:center}
 .ins-qr .qr{display:grid;grid-template-columns:repeat(21,1fr)}
 .ins-qr .qr i{aspect-ratio:1;display:block}
@@ -152,7 +154,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .ins-chip .n{margin-top:.55em;font-family:var(--font-display);font-size:2em;line-height:1}
 .ins-chip .n i{font-size:.5em;opacity:.7;margin-left:.3em}
 .ins-chip .bar{margin-top:.75em;height:.4em;border-radius:1em;background:rgba(255,243,230,.18);overflow:hidden}
-.ins-chip .bar b{display:block;height:100%;width:79%;border-radius:inherit;background:#73f2dd;transform-origin:0 50%}
+.ins-chip .bar b{display:block;height:100%;width:75%;border-radius:inherit;background:#73f2dd;transform-origin:0 50%}
 .ins.up .ins-paper{width:calc(196*var(--u))}
 .ins.up .ins-dc,.ins.up .ins-qr,.ins.up .ins-chip{font-size:calc(7.9*var(--u))}
 .ins.up .ins-rib{width:calc(300*var(--u));height:calc(17*var(--u))}
@@ -174,14 +176,21 @@ svg.i *{vector-effect:non-scaling-stroke}
 @media (prefers-reduced-motion: reduce){.ins{height:auto}.ins-pin{position:relative;height:100vh;height:100svh}.ins-petal{animation:none;transform:rotate(var(--r))}}
 .ins.up .ins-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
 
-/* ───── 02 Three hands: desk to door ───── */
-.tri{position:relative;height:440vh;height:440svh;background:#f6f3ee;color:#fff3e6}
+/* beads in place of petals */
+.ng-bead{width:calc(34*var(--u))!important;height:calc(34*var(--u))!important;border-radius:50%!important;background:radial-gradient(circle at 34% 30%,#ffc2a8 0 9%,#e65a38 24%,#c8401f 62%,#8a1f10)!important;box-shadow:0 calc(8*var(--u)) calc(10*var(--u)) calc(-3*var(--u)) rgba(40,15,10,.4)}
+.ng-bead.gold{background:radial-gradient(circle at 34% 30%,#fff3c9 0 9%,#e5b453 24%,#c8912c 62%,#7d5512)!important}
+
+.liv-pt.ng-bead{width:calc(20*var(--u))!important;height:calc(20*var(--u))!important}
+.liv.up .liv-pt.ng-bead{width:calc(12*var(--u))!important;height:calc(12*var(--u))!important}
+
+/* ───── 02 The weekend: trad, church, party ───── */
+.tri{position:relative;height:440vh;height:440svh;background:#f6f3ee;color:#4a1d10}
 .tri-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;clip-path:circle(0 at 50% 62%)}
-.tri-bg{position:absolute;inset:0;background:#7568a2}
+.tri-bg{position:absolute;inset:0;background:#f0c36a}
 .tri-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
 .tri.up .tri-f{width:calc(390*var(--u));height:calc(844*var(--u))}
 .tri-track{position:absolute;inset:0;will-change:transform}
-.tri-gw{position:absolute;left:calc(440*var(--u));top:calc(36*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(220*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(255,243,230,.12);white-space:nowrap;pointer-events:none;will-change:transform}
+.tri-gw{position:absolute;left:calc(440*var(--u));top:calc(36*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(220*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(74,29,16,.09);white-space:nowrap;pointer-events:none;will-change:transform}
 .tri.up .tri-gw{left:calc(30*var(--u));top:calc(250*var(--u));font-size:calc(140*var(--u))}
 .tri-copy{position:absolute;left:calc(58*var(--u));top:calc(170*var(--u))}
 .tri-copy .hl{margin-top:calc(24*var(--u));font-size:calc(56*var(--u))}
@@ -189,46 +198,21 @@ svg.i *{vector-effect:non-scaling-stroke}
 .tri.up .tri-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
 .tri.up .tri-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
 .tri-o{position:absolute;left:0;top:0;will-change:transform,opacity}
-.tri-card{width:calc(187*var(--u))}
-.tri-card img{display:block;width:100%;aspect-ratio:1100/1375;filter:drop-shadow(0 calc(16*var(--u)) calc(18*var(--u)) rgba(30,18,50,.35))}
-.tri-card span{position:absolute;left:50%;bottom:calc(-6*var(--u));transform:translateX(-50%);background:#fff3e6;color:#3b2f5c;border-radius:2em;padding:.55em 1.1em .4em;font-size:max(.75rem,calc(13*var(--u)));font-weight:600;letter-spacing:.06em;white-space:nowrap;box-shadow:0 .5em 1em -.4em rgba(30,18,50,.5)}
-#triC1 span{bottom:auto;top:calc(-10*var(--u))}
-.tri-phone{width:calc(209*var(--u));height:calc(418*var(--u));border-radius:calc(34*var(--u));background:#2b1c24;padding:calc(7*var(--u));box-shadow:0 calc(30*var(--u)) calc(44*var(--u)) calc(-18*var(--u)) rgba(30,18,50,.6)}
-.tri-scr{position:relative;width:100%;height:100%;border-radius:calc(27*var(--u));overflow:hidden;background:#1d1520}
-.tri-dc{position:absolute;inset:0;font-size:calc(10.8*var(--u));background:#fffaf4;color:#2b1c24;text-align:center;will-change:transform}
-.tri-dc .hd{height:15em;padding-top:2.6em;background:#ddd6ee}
-.tri-dc .url{display:inline-block;font-size:.66em;background:rgba(255,255,255,.75);border-radius:2em;padding:.55em 1.2em .4em;color:rgba(43,28,36,.62)}
-.tri-dc .eb{margin-top:1.6em;font-size:.66em;letter-spacing:.2em;font-weight:600;color:#5b3fa0}
-.tri-dc .ti{font-family:var(--font-display);font-size:2.1em;line-height:1.05;margin-top:.3em;letter-spacing:-.01em}
-.tri-dc .me{font-size:.74em;margin-top:.9em;color:rgba(43,28,36,.62)}
-.tri-dc .bd{padding:1.4em 1.4em 0}
-.tri-dc .q{font-size:.74em;font-weight:600;letter-spacing:.04em}
-.tri-dc .ch{display:flex;gap:.6em;margin-top:.9em}
-.tri-dc .ch span{flex:1;border:1px solid rgba(91,63,160,.35);border-radius:2em;padding:.75em .2em .6em;font-size:.72em;color:#5b3fa0}
-.tri-dc .ch .on{background:#5b3fa0;border-color:#5b3fa0;color:#fff}
-.tri-dc .row{display:flex;justify-content:space-between;align-items:baseline;font-size:.76em;padding:.7em 0 .5em;border-bottom:1px solid rgba(43,28,36,.1);margin-top:.6em}
-.tri-dc .row b{font-family:var(--font-display);font-style:italic;font-weight:400;font-size:1.4em}
-.tri-dc .cta{position:absolute;left:1.4em;right:1.4em;bottom:2em;height:2.9em;border-radius:2em;background:#5b3fa0;color:#fff;font-size:.78em;font-weight:600;display:flex;align-items:center;justify-content:center;padding-top:.15em}
-.tri-qr{width:calc(187*var(--u));background:#fff;border-radius:calc(12*var(--u));padding:calc(16*var(--u));box-shadow:0 calc(20*var(--u)) calc(30*var(--u)) calc(-12*var(--u)) rgba(30,18,50,.5);overflow:hidden}
-.tri-qr .qr{display:grid;grid-template-columns:repeat(21,1fr)}
-.tri-qr .qr i{aspect-ratio:1;display:block}
-.tri-scan{position:absolute;left:0;right:0;top:0;height:calc(26*var(--u));background:linear-gradient(rgba(91,63,160,0),rgba(91,63,160,.45));border-bottom:2px solid #5b3fa0;opacity:0}
-.tri-seal{width:calc(124*var(--u));height:calc(124*var(--u));border-radius:50%;background:#5b3fa0;color:#fff3e6;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 calc(6*var(--u)) rgba(255,255,255,.16),0 calc(14*var(--u)) calc(24*var(--u)) calc(-8*var(--u)) rgba(30,18,50,.55)}
-.tri-seal b{font-family:var(--font-display);font-style:italic;font-weight:400;font-size:calc(25*var(--u))}
-.tri-seal span{font-size:calc(9*var(--u));letter-spacing:.2em;font-weight:600;margin-top:.4em}
-.tri.up .tri-card{width:calc(150*var(--u))}
-.tri.up #triC1 span{bottom:auto;top:calc(-10*var(--u))}
-.tri-phone{width:calc(176*var(--u));height:calc(352*var(--u));border-radius:calc(29*var(--u));padding:calc(6*var(--u))}
-.tri.up .tri-scr{border-radius:calc(23*var(--u))}
-.tri.up .tri-dc{font-size:calc(9.1*var(--u))}
-.tri.up .tri-qr{width:calc(170*var(--u))}
-.tri.up .tri-seal{width:calc(108*var(--u));height:calc(108*var(--u))}
-.tri.up .tri-seal b{font-size:calc(22*var(--u))}
-.tri-rib{height:calc(24*var(--u));border-radius:calc(12*var(--u));transform-origin:0 50%;
-  background:repeating-linear-gradient(90deg,rgba(255,255,255,.2) 0 calc(5*var(--u)),rgba(0,0,0,.06) calc(5*var(--u)) calc(7.5*var(--u))),#c4aef0;
-  box-shadow:inset 0 calc(4*var(--u)) 0 rgba(255,255,255,.2),inset 0 calc(-4*var(--u)) 0 rgba(0,0,0,.12),0 calc(10*var(--u)) calc(16*var(--u)) calc(-8*var(--u)) rgba(30,18,50,.45)}
+.tri-card{width:calc(284*var(--u))}
+.tri-card img{display:block;width:100%;aspect-ratio:1100/1375;filter:drop-shadow(0 calc(18*var(--u)) calc(18*var(--u)) rgba(74,29,16,.35))}
+.tri-copy .cl{max-width:15em}
+.tri.up .tri-copy .cl{display:none}
+.tri.up .tri-card{width:calc(300*var(--u))}
+.tri-rib{height:calc(40*var(--u));transform-origin:0 50%;
+  background:
+    repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 1px,transparent 1px calc(3*var(--u))),
+    linear-gradient(#0a3328 0 10%,#d9a441 10% 14%,#0f4a3a 14% 28%,#d9a441 28% 31%,#7a1f2c 31% 69%,#d9a441 69% 72%,#0f4a3a 72% 86%,#d9a441 86% 90%,#0a3328 90%);
+  box-shadow:0 calc(10*var(--u)) calc(16*var(--u)) calc(-8*var(--u)) rgba(74,29,16,.5)}
+.tri-rib::after{content:'';position:absolute;inset:31% 0;background:conic-gradient(from 45deg at 50% 50%,#d9a441 25%,transparent 0 50%,#d9a441 0 75%,transparent 0) 0 50%/calc(22*var(--u)) 100%;opacity:.8}
 .tri-stop{position:absolute;width:calc(250*var(--u))}
-.tri-stop .lbl{display:flex;gap:.9em}
+.tri-stop{text-align:center;text-wrap:balance}
+.tri-stop .lbl{display:flex;justify-content:center}
+.tri-stop .ev{margin-top:calc(8*var(--u));font-family:var(--font-display);font-size:max(1.5rem,calc(32*var(--u)));line-height:1.1}
 .tri-stop p:last-child{margin-top:calc(10*var(--u));font-size:max(1rem,calc(17*var(--u)));line-height:1.4}
 .tri.up .tri-stop{width:calc(350*var(--u));text-align:center}
 .tri.up .tri-stop .lbl{justify-content:center}
@@ -240,24 +224,24 @@ svg.i *{vector-effect:non-scaling-stroke}
 @media (prefers-reduced-motion: reduce){.tri-petal{animation:none;transform:rotate(var(--r))}}
 
 /* ───── 03 Live: watch it fill ───── */
-.liv{position:relative;height:250vh;height:250svh;background:#f7d3d2;color:#4a2f3a}
+.liv{position:relative;height:250vh;height:250svh;background:#1d1420;color:#fff3e6}
 .liv-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip}
 .liv-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
 .liv.up .liv-f{width:calc(390*var(--u));height:calc(844*var(--u))}
-.liv-gw{position:absolute;left:calc(560*var(--u));top:calc(20*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(240*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(74,47,58,.07);white-space:nowrap;pointer-events:none;will-change:transform}
+.liv-gw{position:absolute;left:calc(560*var(--u));top:calc(20*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(240*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(255,243,230,.09);white-space:nowrap;pointer-events:none;will-change:transform}
 .liv.up .liv-gw{left:calc(10*var(--u));top:calc(230*var(--u));font-size:calc(130*var(--u))}
 .liv-copy{position:absolute;left:calc(58*var(--u));top:calc(190*var(--u))}
 .liv-copy .hl{margin-top:calc(24*var(--u))}
 .liv-pts{list-style:none;margin-top:calc(34*var(--u));font-size:max(1rem,calc(18*var(--u)));line-height:1.9}
 .liv-pts li{display:flex;align-items:center;gap:.8em}
-.liv-pts li::before{content:'';width:.45em;height:.45em;border-radius:50%;background:#d9567a;flex:none}
+.liv-pts li::before{content:'';width:.45em;height:.45em;border-radius:50%;background:#e65a38;flex:none}
 .liv.up .liv-copy{left:20px;top:calc(70*var(--u))}
 .liv.up .liv-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
 .liv.up .liv-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
 .liv.up .liv-pts{position:absolute;top:calc(650*var(--u));left:0;width:calc(350*var(--u));margin:0;display:grid;grid-template-columns:1fr 1fr;gap:calc(4*var(--u)) calc(14*var(--u));font-size:max(.875rem,calc(14*var(--u)));line-height:1.35}
 .liv-stats{position:absolute;left:calc(580*var(--u));top:calc(200*var(--u));display:flex;gap:calc(84*var(--u))}
 .liv-stats .n{font-family:var(--font-display);font-size:calc(92*var(--u));line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.liv-stats .n.it{font-style:italic;color:#b04a60}
+.liv-stats .n.it{font-style:italic;color:#ffd166}
 .liv-stats .lbl{margin-top:calc(12*var(--u))}
 .liv.up .liv-stats{left:20px;right:20px;top:calc(270*var(--u));gap:0;justify-content:space-between}
 .liv.up .liv-stats .n{font-size:calc(46*var(--u))}
@@ -267,12 +251,12 @@ svg.i *{vector-effect:non-scaling-stroke}
 .liv-chart{position:absolute;left:calc(580*var(--u));top:calc(400*var(--u));width:calc(780*var(--u));height:calc(300*var(--u))}
 .liv.up .liv-chart{left:20px;top:calc(380*var(--u));width:calc(350*var(--u));height:calc(135*var(--u))}
 .liv-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.liv-ax{position:absolute;left:0;right:0;top:calc(100% + 14*var(--u));display:flex;justify-content:space-between;font-size:max(.6875rem,calc(12*var(--u)));letter-spacing:.14em;font-weight:600;opacity:.55}
-.liv-peak{position:absolute;white-space:nowrap;font-family:var(--font-display);font-style:italic;font-size:max(1rem,calc(22*var(--u)));transform:translate(calc(18*var(--u)),-110%);opacity:0}
-.liv-dot{position:absolute;width:calc(14*var(--u));height:calc(14*var(--u));min-width:8px;min-height:8px;border-radius:50%;background:#4a2f3a;transform:translate(-50%,-50%) scale(0)}
+.liv-ax{position:absolute;left:0;right:0;top:calc(100% + 14*var(--u));display:flex;justify-content:space-between;font-size:max(.6875rem,calc(12*var(--u)));letter-spacing:.14em;font-weight:600;opacity:.75}
+.liv-peak{position:absolute;white-space:nowrap;font-family:var(--font-display);font-style:italic;font-size:max(1rem,calc(22*var(--u)));transform:translate(-50%,-190%);opacity:0}
+.liv-dot{position:absolute;width:calc(14*var(--u));height:calc(14*var(--u));min-width:8px;min-height:8px;border-radius:50%;background:#fff3e6;transform:translate(-50%,-50%) scale(0)}
 .liv-pt{position:absolute;width:calc(22*var(--u));height:calc(28*var(--u));min-width:10px;min-height:13px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;opacity:0;will-change:transform,opacity}
-.liv-pill{position:absolute;left:calc(1150*var(--u));top:calc(440*var(--u));background:#4a2f3a;color:#fff3e6;border-radius:2em;padding:.75em 1.3em .6em;font-size:max(.8125rem,calc(15*var(--u)));font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:.6em;overflow:hidden;box-shadow:0 1em 1.6em -.9em rgba(74,47,58,.6)}
-.liv-pill::before{content:'';width:.55em;height:.55em;border-radius:50%;background:#73f2dd;flex:none;animation:livPulse 1.6s ease-in-out infinite}
+.liv-pill{position:absolute;left:calc(1150*var(--u));top:calc(440*var(--u));background:#fff3e6;color:#2b1c24;border-radius:2em;padding:.75em 1.3em .6em;font-size:max(.8125rem,calc(15*var(--u)));font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:.6em;overflow:hidden;box-shadow:0 1em 1.6em -.9em rgba(74,47,58,.6)}
+.liv-pill::before{content:'';width:.55em;height:.55em;border-radius:50%;background:#00806f;flex:none;animation:livPulse 1.6s ease-in-out infinite}
 .liv-pill .w{display:inline-block;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s}
 .liv-pill .w.out{transform:translateY(-120%);opacity:0;transition:none}
 .liv.up .liv-pill{left:20px;right:auto;top:calc(572*var(--u))}
@@ -307,56 +291,56 @@ svg.i *{vector-effect:non-scaling-stroke}
 .sea.up .sea-q{font-size:max(1.375rem,calc(27*var(--u)))}
 @media (prefers-reduced-motion: reduce){.sea-seal,.sea-cite{opacity:1}.sea-pt{animation:none;transform:rotate(var(--r))}}
 
-/* ───── 05 Kept long after the day ───── */
-.fv{position:relative;height:440vh;height:440svh;background:#c5cfea;color:#24304f}
+/* ───── 05 The souvenir shelf ───── */
+.fv{position:relative;height:440vh;height:440svh;background:#7c2b0c;color:#fff3e6}
 .fv-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip}
-.fv-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
+.fv-room{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0}
+.fv-f{position:absolute;left:50%;bottom:0;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translateX(-50%)}
 .fv.up .fv-f{width:calc(390*var(--u));height:calc(844*var(--u))}
-.fv-gw{position:absolute;left:calc(600*var(--u));top:calc(24*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(240*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(36,48,79,.08);white-space:nowrap;pointer-events:none}
-.fv.up .fv-gw{left:calc(0*var(--u));top:calc(250*var(--u));font-size:calc(130*var(--u))}
-.fv-copy{position:absolute;left:calc(58*var(--u));top:calc(210*var(--u))}
-.fv-copy .fv-pts{max-width:calc(400*var(--u))}
+.fv-gw{position:absolute;left:calc(500*var(--u));top:calc(24*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(220*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(255,243,230,.13);white-space:nowrap;pointer-events:none}
+.fv.up .fv-gw{display:none}
+.fv-copy{position:absolute;left:calc(58*var(--u));top:calc(168*var(--u))}
 .fv-copy .hl{margin-top:calc(24*var(--u))}
-.fv-copy .cl{margin-top:calc(24*var(--u));max-width:17em}
-.fv-pts{list-style:none;margin-top:calc(26*var(--u));font-size:max(1rem,calc(18*var(--u)));line-height:1.45;display:grid;gap:calc(10*var(--u))}
-.fv-pts li{display:flex;gap:.8em;align-items:baseline}
-.fv-pts li::before{content:'';width:.45em;height:.45em;border-radius:50%;background:#4f6aa8;flex:none;transform:translateY(-.12em)}
-.fv-copy .lk{margin-top:calc(34*var(--u))}
+.fv-copy .cl{margin-top:calc(24*var(--u));max-width:15em;text-wrap:balance}
+.fv-copy .lk{margin-top:calc(30*var(--u))}
 .fv-copy .lk svg{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .fv-copy .lk:hover svg{transform:translateX(4px)}
-.fv.up .fv-copy{left:20px;top:calc(70*var(--u));width:calc(350*var(--u))}
+.fv-eg{position:absolute;right:calc(58*var(--u));bottom:calc(30*var(--u));font-size:max(.8125rem,calc(14*var(--u)));opacity:.8}
+.fv.up .fv-copy{left:20px;right:20px;top:calc(56*var(--u))}
 .fv.up .fv-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
 .fv.up .fv-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
-.fv.up .fv-copy .cl{display:none}
-.fv.up .fv-pts{position:absolute;left:0;top:calc(600*var(--u));width:100%;font-size:max(.875rem,calc(14.5*var(--u)));gap:calc(4*var(--u))}
-.fv.up .fv-copy .lk{position:absolute;left:0;top:calc(735*var(--u));margin:0}
-@media (max-height:640px){.fv.up .fv-pts{display:none}.fv.up .fv-copy .lk{top:calc(640*var(--u))}}
+.fv.up .fv-copy .cl{margin-top:calc(10*var(--u));max-width:none;font-size:max(1rem,calc(16.5*var(--u)));line-height:1.35}
+.fv.up .fv-copy .lk{position:absolute;left:0;top:calc(674*var(--u));margin:0}
+.fv.up .fv-eg{right:20px;bottom:auto;top:calc(56*var(--u));font-size:.8125rem}
 .fv-fan{position:absolute;inset:0;perspective:calc(1800*var(--u))}
-.fv-shadow{position:absolute;left:0;top:0;width:calc(700*var(--u));height:calc(60*var(--u));border-radius:50%;background:radial-gradient(closest-side,rgba(20,30,60,.24),transparent);transform:translate(-50%,-50%)}
-.fv.up .fv-shadow{width:calc(380*var(--u));height:calc(40*var(--u))}
-.fv-card{position:absolute;left:0;top:0;width:calc(220*var(--u));aspect-ratio:1100/1375;transform-style:preserve-3d;will-change:transform}
-.fv.up .fv-card{width:calc(128*var(--u))}
-.fv-card>img,.fv-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.fv-card>img{display:block;width:100%;height:100%;filter:drop-shadow(0 calc(14*var(--u)) calc(16*var(--u)) rgba(20,30,60,.3))}
-.fv-back{position:absolute;left:0;right:0;top:50%;height:134%;transform:translateY(-50%) rotateY(180deg);font-size:calc(12.2*var(--u));background:#fffaf4;border-radius:1.2em;overflow:hidden;color:#24304f;text-align:center;box-shadow:0 1.8em 2.6em -1.2em rgba(20,30,60,.5)}
-.fv.up .fv-back{font-size:calc(7.1*var(--u))}
+.fv-card{position:absolute;left:0;top:0;width:calc(348*var(--u));aspect-ratio:4/5;transform-style:preserve-3d;will-change:transform}
+.fv.up .fv-card{width:calc(262*var(--u))}
+.fv-ob,.fv-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fv-ob{--k:1.5;position:absolute;max-width:none;height:auto;width:calc(var(--w)*var(--k)*var(--u));left:calc(50% - var(--l)*var(--k)*var(--u));top:calc(50% - var(--t)*var(--k)*var(--u));filter:drop-shadow(0 calc(5*var(--u)) calc(6*var(--u)) rgba(40,10,2,.45))}
+.fv.up .fv-ob{--k:1.747;filter:none} /* live shadows are slow to redraw on phones, and the photos already have one */
+.fv.up .fv-pin{touch-action:pan-y pinch-zoom}
+.fv-dots{display:none}
+.fv.up .fv-dots{position:absolute;right:20px;top:calc(734*var(--u));display:flex;gap:7px}
+.fv-dots i{width:7px;height:7px;border-radius:50%;background:#fff3e6;opacity:.35;transition:opacity .3s}
+.fv-dots i.on{opacity:1}
+.fv-back{position:absolute;left:0;right:0;top:50%;height:113%;transform:translateY(-50%) rotateY(180deg);font-size:calc(19*var(--u));background:#fffaf4;border-radius:1.2em;overflow:hidden;color:#24304f;text-align:center;box-shadow:0 1.8em 2.6em -1.2em rgba(20,30,60,.5)}
+.fv.up .fv-back{font-size:calc(14.3*var(--u))}
 .fv-back .hd{padding-top:1.1em;background:var(--t)}
 .fv-back .url{display:inline-block;font-size:.58em;background:rgba(255,255,255,.75);border-radius:2em;padding:.55em 1.2em .4em;color:rgba(36,48,79,.62)}
 .fv-back .eb{margin-top:1.3em;font-size:.56em;letter-spacing:.2em;font-weight:600;color:var(--a)}
 .fv-back .ti{font-family:var(--font-display);font-size:1.75em;line-height:1.05;margin-top:.3em;padding:0 .4em .75em;letter-spacing:-.01em}
 .fv-back .ph{display:grid;grid-template-columns:repeat(3,1fr);gap:.3em;padding:.9em 1em 0}
-.fv-back .ph i{aspect-ratio:1;border-radius:.35em;display:block;background:var(--t) center/cover no-repeat}
+.fv-back .ph img{width:100%;height:auto;aspect-ratio:9/10;object-fit:cover;border-radius:.35em;display:block;background:var(--t)}
 .fv-back .bd{padding:.5em 1.2em 0}
-.fv-back .row{display:flex;justify-content:space-between;align-items:baseline;font-size:.66em;padding:.65em 0 .45em;border-bottom:1px solid rgba(36,48,79,.1)}
+.fv-back .row{display:flex;justify-content:space-between;align-items:baseline;font-size:.66em;padding:.65em 0 .45em;}
 .fv-back .row b{font-family:var(--font-display);font-style:italic;font-weight:400;font-size:1.4em}
 .fv-back .cta{position:absolute;left:1.2em;right:1.2em;bottom:1.3em;height:2.5em;border-radius:2em;background:var(--a);color:#fff;font-size:.68em;font-weight:600;display:flex;align-items:center;justify-content:center;padding-top:.15em}
-.fv-pt{position:absolute;width:calc(40*var(--u));height:calc(50*var(--u));border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:insDrift 10s ease-in-out infinite alternate;pointer-events:none}
-@media (prefers-reduced-motion: reduce){.fv{height:auto}.fv-pin{position:relative;height:100vh;height:100svh}.fv-pt{animation:none;transform:rotate(var(--r))}}
+@media (prefers-reduced-motion: reduce){.fv{height:auto}.fv-pin{position:relative;height:100vh;height:100svh}}
 
 /* ───── 06 Your next event awaits ───── */
-.cta6{position:relative;height:280vh;height:280svh;background:#c5cfea;color:#fff3e6}
+.cta6{position:relative;height:280vh;height:280svh;background:#2a0d08;color:#fff3e6}
 .cta6-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;clip-path:circle(0 at 50% 55%)}
-.cta6-bg{position:absolute;inset:0;background:#a63c51}
+.cta6-bg{position:absolute;inset:0;background:#a81450}
 .cta6-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
 .cta6.up .cta6-f{width:calc(390*var(--u));height:calc(844*var(--u))}
 .cta6-gw{position:absolute;left:50%;top:calc(24*var(--u));transform:translateX(-50%);font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(270*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(255,243,230,.11);white-space:nowrap;pointer-events:none}
@@ -365,7 +349,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .cta6-copy .hl{margin-top:calc(24*var(--u))}
 .cta6-copy .cl{margin-top:calc(24*var(--u));max-width:16em}
 .cta6-btns{display:flex;align-items:center;gap:calc(30*var(--u));margin-top:calc(38*var(--u));flex-wrap:wrap}
-.cta6-go{display:inline-flex;align-items:center;gap:.8em;background:#fff3e6;color:#a63c51;border-radius:3em;padding:1.15em 1.9em 1em;font-size:var(--text-label);font-weight:var(--w-caps);letter-spacing:var(--track-caps);white-space:nowrap;box-shadow:0 1em 1.8em -1em rgba(60,10,25,.6);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.cta6-go{display:inline-flex;align-items:center;gap:.8em;background:#fff3e6;color:#8a0f43;border-radius:3em;padding:1.15em 1.9em 1em;font-size:var(--text-label);font-weight:var(--w-caps);letter-spacing:var(--track-caps);white-space:nowrap;box-shadow:0 1em 1.8em -1em rgba(60,10,25,.6);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .cta6-go svg,.cta6-btns .lk svg{width:1.55em;height:.8em;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .cta6-go:hover svg,.cta6-btns .lk:hover svg{transform:translateX(4px)}
 .cta6-go:hover{transform:translateY(-2px)}
@@ -396,7 +380,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .cta6-dc .row b{font-family:var(--font-display);font-style:italic;font-weight:400;font-size:1.4em}
 .cta6-dc .cta{position:absolute;left:1.25em;right:1.25em;bottom:1.5em;height:2.5em;border-radius:2em;background:var(--a,#8e2f43);color:#fff;font-size:.68em;font-weight:600;display:flex;align-items:center;justify-content:center;padding-top:.15em;transition:background .6s}
 .cta6-rib{width:calc(600*var(--u));height:calc(28*var(--u));border-radius:calc(14*var(--u));transform-origin:100% 50%;
-  background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 calc(5*var(--u)),rgba(0,0,0,.08) calc(5*var(--u)) calc(7.5*var(--u))),#c02a4e;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 calc(5*var(--u)),rgba(0,0,0,.08) calc(5*var(--u)) calc(7.5*var(--u))),#d99a25;
   box-shadow:inset 0 calc(4*var(--u)) 0 rgba(255,255,255,.16),inset 0 calc(-4*var(--u)) 0 rgba(0,0,0,.16),0 calc(10*var(--u)) calc(16*var(--u)) calc(-8*var(--u)) rgba(50,5,20,.5)}
 .cta6.up .cta6-rib{width:calc(330*var(--u));height:calc(17*var(--u))}
 .cta6-pt{position:absolute;width:calc(42*var(--u));height:calc(52*var(--u));border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:insDrift 10s ease-in-out infinite alternate;pointer-events:none}
@@ -441,15 +425,15 @@ svg.i *{vector-effect:non-scaling-stroke}
       </header>
 
       <div class="copy" id="hCopyBlock">
-        <p class="lbl" id="hLbl">01 - WEDDING INVITES</p>
-        <h1 class="hl" id="hHl" aria-live="polite"><span class="m"><span>SAVE</span></span><span class="m"><span>THE</span></span><span class="m it"><span>date.</span></span></h1>
-        <p class="cl" id="hCopy">A card they keep long after the day.</p>
+        <p class="lbl" id="hLbl">01 - TRADITIONAL WEDDINGS</p>
+        <h1 class="hl" id="hHl" aria-live="polite"><span class="m"><span>TWO</span></span><span class="m"><span>FAMILIES,</span></span><span class="m it"><span>one yes.</span></span></h1>
+        <p class="cl" id="hCopy">Both family names on the card. The colours of the day inside.</p>
         <a class="lk hit" id="hLink" href="#inside" data-glide="end">SEE WHAT'S INSIDE<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
       </div>
 
       <div class="comp" id="hCompBlock">
-        <p class="lbl">COMPOSITION</p>
-        <p class="cv" id="hComp">Ivory card with a wax seal</p>
+        <p class="lbl">MADE WITH</p>
+        <p class="cv" id="hComp">Handwoven aso-oke and coral beads</p>
       </div>
 
       <div class="brow">
@@ -471,32 +455,32 @@ svg.i *{vector-effect:non-scaling-stroke}
   <div class="ins-pin" id="insPin">
     <div class="ins-f" id="insF">
       <div class="ins-gw" id="insGw" aria-hidden="true">Inside</div>
-      <div class="ins-petal p1" aria-hidden="true" style="left:calc(128*var(--u));top:calc(104*var(--u));background:#c9566c;--r:-30deg"></div>
-      <div class="ins-petal p2" aria-hidden="true" style="left:calc(1350*var(--u));top:calc(560*var(--u));background:#e7b4bd;--r:40deg;scale:.8;animation-delay:-4s"></div>
-      <div class="ins-petal p3" aria-hidden="true" style="left:calc(470*var(--u));top:calc(790*var(--u));background:#a63c51;--r:10deg;scale:.65;animation-delay:-7s"></div>
+      <div class="ins-petal ng-bead p1" aria-hidden="true" style="left:calc(128*var(--u));top:calc(104*var(--u));--r:-30deg"></div>
+      <div class="ins-petal ng-bead gold p2" aria-hidden="true" style="left:calc(1180*var(--u));top:calc(770*var(--u));--r:40deg;scale:.8;animation-delay:-4s"></div>
+      <div class="ins-petal ng-bead p3" aria-hidden="true" style="left:calc(470*var(--u));top:calc(790*var(--u));--r:10deg;scale:.65;animation-delay:-7s"></div>
 
       <div class="ins-copy">
         <p class="lbl">WHAT'S INSIDE</p>
-        <h2 class="hl" id="insHl"><span class="m"><span>BUILT</span></span><span class="m"><span>INTO EVERY</span></span><span class="m it"><span>card.</span></span></h2>
-        <p class="cl">Four layers, sealed into one paper invite.</p>
+        <h2 class="hl" id="insHl"><span class="m"><span>EVERYTHING</span></span><span class="m"><span>AUNTY WILL</span></span><span class="m it"><span>ask you.</span></span></h2>
+        <p class="cl">The venue, the colours, the table. Answered before she calls.</p>
       </div>
 
       <div class="ins-shadow" id="insSh" aria-hidden="true"></div>
-      <div class="ins-obj ins-qr" id="insQr" aria-hidden="true"><div class="qr" id="insQrG"></div><p>SCAN AT THE DOOR</p><p>One code, one guest.</p></div>
+      <div class="ins-obj ins-qr" id="insQr" aria-hidden="true"><div class="qr" id="insQrG"></div><p>SCAN AT THE GATE</p><p>One code, one guest.</p></div>
       <div class="ins-obj ins-dc" id="insDc" aria-hidden="true">
-        <div class="hd"><span class="url">bidden.co/amara-daniel</span><p class="eb">DEAR IFEOLUWA</p><p class="ti">Amara &amp; Daniel</p><p class="me">Saturday, 18 July · The Glasshouse</p></div>
-        <div class="bd"><div class="row"><span>Your table</span><b>Table 4</b></div><div class="row"><span>Your seat</span><b>Seat 12</b></div><div class="row"><span>Plus one</span><b>Tomi</b></div></div>
+        <div class="hd"><span class="url">bidden.live/adaeze-tunde</span><p class="eb">DEAR IFEOLUWA</p><p class="ti">Adaeze &amp; Tunde</p><p class="me">Saturday, 17 April · Enugu</p></div>
+        <div class="bd"><div class="row"><span>Your table</span><b>Table 7</b></div><div class="row"><span>Aso-ebi</span><b>Emerald &amp; coral</b></div><div class="row"><span>Plus one</span><b>Tomi</b></div></div>
         <div class="cta">Confirm RSVP</div>
       </div>
-      <img class="ins-obj ins-paper" id="insPaper" src="/loopwell-invites/01-wedding.webp" alt="An ivory wedding invite tied with a burgundy ribbon and wax seal" decoding="async">
+      <img class="ins-obj ins-paper" id="insPaper" src="/loopwell-invites/ng-trad.webp" alt="A traditional wedding invite in an aso-oke wrap, tied with coral beads" decoding="async">
       <div class="ins-obj ins-rib" id="insRib" aria-hidden="true"></div>
-      <div class="ins-obj ins-chip" id="insChip" aria-hidden="true"><p class="t"><span>HOST INSIGHTS</span><span>LIVE</span></p><p class="n">196<i>of 248 replied</i></p><div class="bar"><b id="insBar"></b></div></div>
+      <div class="ins-obj ins-chip" id="insChip" aria-hidden="true"><p class="t"><span>HOST INSIGHTS</span><span>LIVE</span></p><p class="n">450<i>of 600 replied</i></p><div class="bar"><b id="insBar"></b></div></div>
 
       <ol class="ins-list" id="insList">
-        <li><p class="lbl"><span>01</span><span>DESIGN STUDIO</span></p><p>Upload your design and mark where the names go.</p></li>
-        <li><p class="lbl"><span>02</span><span>GUEST CONCIERGE</span></p><p>Every name, seat and plus-one from one CSV.</p></li>
-        <li><p class="lbl"><span>03</span><span>QR ON EVERY CARD</span></p><p>Unique to each guest, never duplicated.</p></li>
-        <li><p class="lbl"><span>04</span><span>HOST INSIGHTS</span></p><p>Opens, RSVPs and arrivals, as they happen.</p></li>
+        <li><p class="lbl"><span>01</span><span>YOUR CARD</span></p><p>Upload your own design, or start from a trad, owambe or naming theme.</p></li>
+        <li><p class="lbl"><span>02</span><span>THEIR OWN PAGE</span></p><p>On WhatsApp, with their table and the colours.</p></li>
+        <li><p class="lbl"><span>03</span><span>ONE CODE, ONE GUEST</span></p><p>A code that has been scanned won’t work again.</p></li>
+        <li><p class="lbl"><span>04</span><span>HOST INSIGHTS</span></p><p>See who has replied, and who still needs a call.</p></li>
       </ol>
     </div>
   </div>
@@ -506,33 +490,23 @@ svg.i *{vector-effect:non-scaling-stroke}
   <div class="tri-pin" id="triPin">
     <div class="tri-bg" id="triBg"></div>
     <div class="tri-f" id="triF">
-      <div class="tri-gw" id="triGw" aria-hidden="true">Journey</div>
-      <div class="tri-petal" aria-hidden="true" style="left:calc(760*var(--u));top:calc(110*var(--u));background:#c4aef0;--r:-20deg"></div>
-      <div class="tri-petal" aria-hidden="true" style="left:calc(1100*var(--u));top:calc(800*var(--u));background:#d9ccf4;--r:30deg;scale:.8;animation-delay:-5s"></div>
+      <div class="tri-gw" id="triGw" aria-hidden="true">Weekend</div>
+      <div class="tri-petal ng-bead" aria-hidden="true" style="left:calc(700*var(--u));top:calc(130*var(--u));--r:-20deg"></div>
+      <div class="tri-petal ng-bead gold" aria-hidden="true" style="left:calc(340*var(--u));top:calc(770*var(--u));--r:30deg;scale:.8;animation-delay:-5s"></div>
       <div class="tri-copy" id="triCopy">
-        <p class="lbl">FROM DESK TO DOOR</p>
-        <h2 class="hl" id="triHl"><span class="m"><span>ONE INVITE,</span></span><span class="m"><span>THREE</span></span><span class="m it"><span>hands.</span></span></h2>
+        <p class="lbl">ONE CELEBRATION</p>
+        <h2 class="hl" id="triHl"><span class="m"><span>ONE GUEST LIST,</span></span><span class="m"><span>THREE</span></span><span class="m it"><span>outfits.</span></span></h2>
+        <p class="cl">Group the trad, the church and the party. Each guest gets one link.</p>
       </div>
       <div class="tri-track" id="triTrack">
         <div class="tri-o tri-rib" id="triRib" aria-hidden="true"></div>
-
-        <div class="tri-o tri-card" id="triC0" aria-hidden="true"><img src="/loopwell-invites/04-engagement.webp" alt="" decoding="async"><span>Ade &amp; Kemi</span></div>
-        <div class="tri-o tri-card" id="triC1" aria-hidden="true"><img src="/loopwell-invites/04-engagement.webp" alt="" decoding="async"><span>Tomi</span></div>
-        <div class="tri-o tri-card" id="triC2"><img src="/loopwell-invites/04-engagement.webp" alt="A lilac engagement party invite" decoding="async"><span>Ifeoluwa O.</span></div>
-
-        <div class="tri-o tri-phone" id="triPhone" aria-hidden="true"><div class="tri-scr"><div class="tri-dc" id="triDc">
-          <div class="hd"><span class="url">bidden.co/hannah-lucas</span><p class="eb">ENGAGEMENT PARTY</p><p class="ti">Hannah &amp; Lucas</p><p class="me">Sat, 19 September · Rooftop</p></div>
-          <div class="bd"><p class="q">Will you be there, Ifeoluwa?</p><div class="ch"><span id="triYes">Joyfully accepts</span><span>Sadly declines</span></div><div class="row"><span>Your table</span><b>Table 4</b></div><div class="row"><span>Plus one</span><b>Tomi</b></div><div class="row"><span>Dress code</span><b>Lilac &amp; ivory</b></div></div>
-          <div class="cta">Save the date</div>
-        </div></div></div>
-
-        <div class="tri-o tri-qr" id="triQr" aria-hidden="true"><div class="qr" id="triQrG"></div><div class="tri-scan" id="triScan"></div></div>
-        <div class="tri-o tri-seal" id="triSeal" aria-hidden="true"><b>Verified</b><span>20:14 · GATE A</span></div>
-
+        <div class="tri-o tri-card" id="triC0"><img src="/loopwell-invites/ng-trad-kemi.webp" alt="Trad invite in an aso-oke wrap with coral beads" decoding="async"></div>
+        <div class="tri-o tri-card" id="triC1"><img src="/loopwell-invites/ng-white.webp" alt="Church wedding invite in lace with pearls and two gold rings" decoding="async"></div>
+        <div class="tri-o tri-card" id="triC2"><img src="/loopwell-invites/ng-party-kemi.webp" alt="Party invite with gold gele pleats and a fuchsia wrap" decoding="async"></div>
         <ol class="tri-list" style="list-style:none">
-          <li class="tri-stop" id="triS0"><p class="lbl"><span>01</span><span>HOST</span></p><p>Design once, import your guests. Every card gets its own name.</p></li>
-          <li class="tri-stop" id="triS1"><p class="lbl"><span>02</span><span>GUEST</span></p><p>A personal page on any phone. RSVP in one tap.</p></li>
-          <li class="tri-stop" id="triS2"><p class="lbl"><span>03</span><span>DOOR</span></p><p>Scanned, verified, welcomed. No paper lists.</p></li>
+          <li class="tri-stop" id="triS0"><p class="lbl"><span>FRIDAY</span></p><p class="ev">The trad</p><p>Ikeja, 11 am. Emerald and coral.</p></li>
+          <li class="tri-stop" id="triS1"><p class="lbl"><span>SATURDAY</span></p><p class="ev">The church</p><p>Lagos Island, 10 am. No white, please.</p></li>
+          <li class="tri-stop" id="triS2"><p class="lbl"><span>STILL SATURDAY</span></p><p class="ev">The party</p><p>Victoria Island, 2 pm. Fuchsia and gold.</p></li>
         </ol>
       </div>
       <div class="tri-dots" aria-hidden="true"><i id="triD0"></i><i id="triD1"></i><i id="triD2"></i></div>
@@ -543,33 +517,33 @@ svg.i *{vector-effect:non-scaling-stroke}
 <section id="live" class="liv" aria-labelledby="livHl">
   <div class="liv-pin" id="livPin">
     <div class="liv-f">
-      <div class="liv-gw" id="livGw" aria-hidden="true">Tonight</div>
+      <div class="liv-gw" id="livGw" aria-hidden="true">Gate</div>
       <div class="liv-copy">
-        <p class="lbl">THE HOST'S VIEW</p>
-        <h2 class="hl" id="livHl"><span class="m"><span>WATCH</span></span><span class="m"><span>IT FILL,</span></span><span class="m it"><span>live.</span></span></h2>
-        <ul class="liv-pts" id="livPts"><li>Check-ins by the minute</li><li>Every guest, searchable</li><li>A ping when the first one arrives</li><li>Share it with co-hosts</li></ul>
+        <p class="lbl">AT THE GATE</p>
+        <h2 class="hl" id="livHl"><span class="m"><span>NO NAME,</span></span><span class="m"><span>NO</span></span><span class="m it"><span>entry.</span></span></h2>
+        <ul class="liv-pts" id="livPts"><li>Each code gets in once</li><li>Search any name at the gate</li><li>Watch arrivals from your table</li><li>Share it with your gate team</li></ul>
       </div>
       <div class="liv-stats">
-        <div><p class="n" id="livN0">248</p><p class="lbl">INVITES SENT</p></div>
-        <div><p class="n" id="livN1">196</p><p class="lbl">CHECKED IN</p></div>
-        <div><p class="n it" id="livN2">79%</p><p class="lbl">ARRIVED</p></div>
+        <div><p class="n" id="livN0">600</p><p class="lbl">INVITED</p></div>
+        <div><p class="n" id="livN1">412</p><p class="lbl">INSIDE</p></div>
+        <div><p class="n it" id="livN2">69%</p><p class="lbl">ARRIVED</p></div>
       </div>
-      <div class="liv-chart" id="livChart" role="img" aria-label="Check-ins between 5 and 9 PM, peaking at 7:04 PM">
+      <div class="liv-chart" id="livChart" role="img" aria-label="Example check-ins between 2 and 6 PM, peaking at 4 PM">
         <svg viewBox="0 0 780 300" preserveAspectRatio="none" aria-hidden="true">
           <defs><clipPath id="livClip"><rect id="livClipR" x="-20" y="-40" width="0" height="360"/></clipPath>
-            <linearGradient id="livFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9567a" stop-opacity=".22"/><stop offset="1" stop-color="#d9567a" stop-opacity="0"/></linearGradient></defs>
-          <line x1="0" y1="290" x2="780" y2="290" stroke="#4a2f3a" stroke-opacity=".2" vector-effect="non-scaling-stroke"/>
+            <linearGradient id="livFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd166" stop-opacity=".22"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></linearGradient></defs>
+          <line x1="0" y1="290" x2="780" y2="290" stroke="#fff3e6" stroke-opacity=".3" vector-effect="non-scaling-stroke"/>
           <g clip-path="url(#livClip)">
             <path id="livArea" fill="url(#livFill)"/>
-            <path id="livLine" fill="none" stroke="#d66f88" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-            <path id="livKnit" fill="none" stroke="#f3a9ba" stroke-width="11" stroke-linecap="round" stroke-dasharray="3 4"/>
+            <path id="livLine" fill="none" stroke="#c8912c" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="livKnit" fill="none" stroke="#ffe0a0" stroke-width="11" stroke-linecap="round" stroke-dasharray="3 4"/>
           </g>
         </svg>
-        <div class="liv-ax" aria-hidden="true"><span>5 PM</span><span>6 PM</span><span>7 PM</span><span>8 PM</span><span>9 PM</span></div>
+        <div class="liv-ax" aria-hidden="true"><span>2 PM</span><span>3 PM</span><span>4 PM</span><span>5 PM</span><span>6 PM</span></div>
         <i class="liv-dot" id="livDot" aria-hidden="true"></i>
-        <span class="liv-peak" id="livPeak" aria-hidden="true">peak, 7:04 PM</span>
+        <span class="liv-peak" id="livPeak" aria-hidden="true">Peak, 4 PM. The invite said 2.</span>
       </div>
-      <p class="liv-pill" id="livPill" aria-hidden="true"><span class="w" id="livPillW">Live · Tobi O. just arrived</span></p>
+      <p class="liv-pill" id="livPill" aria-hidden="true"><span class="w" id="livPillW">Live · Aunty Bisi just arrived</span></p>
     </div>
   </div>
 </section>
@@ -596,36 +570,35 @@ svg.i *{vector-effect:non-scaling-stroke}
 
 <section id="forever" class="fv" aria-labelledby="fvHl">
   <div class="fv-pin" id="fvPin">
-    <div class="fv-f">
-      <div class="fv-gw" aria-hidden="true">Forever</div>
-      <i class="fv-pt" aria-hidden="true" style="left:calc(560*var(--u));top:calc(150*var(--u));background:#6a92e0;--r:-20deg;scale:.8"></i>
-      <i class="fv-pt" aria-hidden="true" style="left:calc(1340*var(--u));top:calc(620*var(--u));background:#9db6ec;--r:40deg;animation-delay:-5s"></i>
+    <picture><source media="(max-aspect-ratio: 7/10)" srcset="/keepsake/room-phone.webp"><img class="fv-room" id="fvRoom" src="/keepsake/room-desktop.webp" alt="" decoding="async" loading="lazy"></picture>
+    <div class="fv-f" id="fvF">
+      <div class="fv-gw" aria-hidden="true">Souvenir</div>
       <div class="fv-copy">
-        <p class="lbl">YOUR KEEPSAKE BOX</p>
-        <h2 class="hl" id="fvHl"><span class="m"><span>KEPT</span></span><span class="m"><span>LONG AFTER</span></span><span class="m it"><span>the day.</span></span></h2>
-        <p class="cl">Every invitation suite is saved, a memory your guests can open for years.</p>
-        <ul class="fv-pts"><li>A personal invite for every guest, made instantly</li><li>QR check-in, no paper and no queues</li><li>A live dashboard for the host</li></ul>
+        <p class="lbl">YOUR KEEPSAKE SHELF</p>
+        <h2 class="hl" id="fvHl"><span class="m"><span>THE COOLER</span></span><span class="m"><span>WILL</span></span><span class="m it"><span>crack.</span></span></h2>
+        <p class="cl">The photos won’t. Every guest’s pictures, in one place.</p>
         <a class="lk hit" href="/signup">CREATE AN EVENT<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
       </div>
+      <p class="fv-eg">Example events</p>
+      <div class="fv-dots" id="fvDots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="fv-fan" id="fvFan">
-        <div class="fv-shadow" id="fvSh" aria-hidden="true"></div>
-        <div class="fv-card" id="fvC0"><img src="/loopwell-invites/01-wedding.webp" alt="A wedding invite with a burgundy wax seal" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#8e2f43;--t:#ecd2d8"><div class="hd"><span class="url">bidden.co/amara-daniel</span><p class="eb">WEDDING · 18 JUL</p><p class="ti">Amara &amp; Daniel</p></div><div class="ph"><i style="background-image:url(/keepsake/wedding-1.webp)"></i><i style="background-image:url(/keepsake/wedding-2.webp)"></i><i style="background-image:url(/keepsake/wedding-3.webp)"></i><i style="background-image:url(/keepsake/wedding-4.webp)"></i><i style="background-image:url(/keepsake/wedding-5.webp)"></i><i style="background-image:url(/keepsake/wedding-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>312</b></div><div class="row"><span>Messages</span><b>88</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC0" data-x="500" data-y="621" data-h="206"><img class="fv-ob" style="--w:207.4;--l:100.0;--t:99.9" src="/keepsake/shelf-cooler.webp" width="1157" height="1149" alt="A fuchsia party cooler with a cracked rim, labelled With love from Mama Ronke at 60" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#a81450;--t:#f6d9e4"><div class="hd"><span class="url">bidden.live/mama-ronke-60</span><p class="eb">OWAMBE · 6 MAR</p><p class="ti">Mama Ronke at 60</p></div><div class="ph"><img src="/keepsake/ng-owambe-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>612 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
-        <div class="fv-card" id="fvC1"><img src="/loopwell-invites/02-birthday.webp" alt="A pink birthday invite" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#d9567a;--t:#f7dbe3"><div class="hd"><span class="url">bidden.co/mayas-30th</span><p class="eb">BIRTHDAY · 28 AUG</p><p class="ti">Maya’s 30th</p></div><div class="ph"><i style="background-image:url(/keepsake/birthday-1.webp)"></i><i style="background-image:url(/keepsake/birthday-2.webp)"></i><i style="background-image:url(/keepsake/birthday-3.webp)"></i><i style="background-image:url(/keepsake/birthday-4.webp)"></i><i style="background-image:url(/keepsake/birthday-5.webp)"></i><i style="background-image:url(/keepsake/birthday-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>184</b></div><div class="row"><span>Messages</span><b>46</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC1" data-x="690" data-y="605" data-h="214"><img class="fv-ob" style="--w:207.5;--l:103.8;--t:106.4" src="/keepsake/shelf-tray.webp" width="1124" height="1159" alt="A white enamel tray printed Thank you, Emeka and Folake" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#7d0f1c;--t:#efd9d6"><div class="hd"><span class="url">bidden.live/emeka-folake</span><p class="eb">INTRODUCTION · 6 MAR</p><p class="ti">Emeka &amp; Folake</p></div><div class="ph"><img src="/keepsake/ng-intro-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-intro-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-intro-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-intro-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-intro-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-intro-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>196 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
-        <div class="fv-card" id="fvC2"><img src="/loopwell-invites/03-baby-shower.webp" alt="A cream baby shower invite" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#7d9488;--t:#e1eae5"><div class="hd"><span class="url">bidden.co/baby-ellis</span><p class="eb">BABY SHOWER · 6 SEP</p><p class="ti">Baby Ellis</p></div><div class="ph"><i style="background-image:url(/keepsake/baby-shower-1.webp)"></i><i style="background-image:url(/keepsake/baby-shower-2.webp)"></i><i style="background-image:url(/keepsake/baby-shower-3.webp)"></i><i style="background-image:url(/keepsake/baby-shower-4.webp)"></i><i style="background-image:url(/keepsake/baby-shower-5.webp)"></i><i style="background-image:url(/keepsake/baby-shower-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>96</b></div><div class="row"><span>Messages</span><b>52</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC2" data-x="868" data-y="653" data-h="142"><img class="fv-ob" style="--w:187.7;--l:92.9;--t:69.4" src="/keepsake/shelf-aso-oke.webp" width="1196" height="905" alt="Folded aso-oke tied with coral beads, with a card for Adaeze and Tunde" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#0e4a3a;--t:#d6e5dc"><div class="hd"><span class="url">bidden.live/adaeze-tunde</span><p class="eb">TRAD · 17 APR</p><p class="ti">Adaeze &amp; Tunde</p></div><div class="ph"><img src="/keepsake/ng-trad-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-trad-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-trad-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-trad-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-trad-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-trad-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>428 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
-        <div class="fv-card" id="fvC3"><img src="/loopwell-invites/04-engagement.webp" alt="A lilac engagement invite" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#5b3fa0;--t:#ddd6ee"><div class="hd"><span class="url">bidden.co/hannah-lucas</span><p class="eb">ENGAGEMENT · 19 SEP</p><p class="ti">Hannah &amp; Lucas</p></div><div class="ph"><i style="background-image:url(/keepsake/engagement-1.webp)"></i><i style="background-image:url(/keepsake/engagement-2.webp)"></i><i style="background-image:url(/keepsake/engagement-3.webp)"></i><i style="background-image:url(/keepsake/engagement-4.webp)"></i><i style="background-image:url(/keepsake/engagement-5.webp)"></i><i style="background-image:url(/keepsake/engagement-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>140</b></div><div class="row"><span>Messages</span><b>37</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC3" data-x="1018" data-y="593" data-h="238"><img class="fv-ob" style="--w:168.3;--l:82.5;--t:118.3" src="/keepsake/shelf-fan.webp" width="858" height="1213" alt="A raffia hand fan that says Welcome Baby Adewale" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#0d5a3c;--t:#f3e3c8"><div class="hd"><span class="url">bidden.live/baby-adewale</span><p class="eb">NAMING · 23 JAN</p><p class="ti">Baby Adewale</p></div><div class="ph"><img src="/keepsake/ng-naming-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-naming-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-naming-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-naming-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-naming-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-naming-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>143 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
-        <div class="fv-card" id="fvC4"><img src="/loopwell-invites/05-graduation.webp" alt="A gold graduation invite" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#a67c1e;--t:#f3e6c4"><div class="hd"><span class="url">bidden.co/tobi-2026</span><p class="eb">GRADUATION · 22 OCT</p><p class="ti">Tobi’s Graduation</p></div><div class="ph"><i style="background-image:url(/keepsake/graduation-1.webp)"></i><i style="background-image:url(/keepsake/graduation-2.webp)"></i><i style="background-image:url(/keepsake/graduation-3.webp)"></i><i style="background-image:url(/keepsake/graduation-4.webp)"></i><i style="background-image:url(/keepsake/graduation-5.webp)"></i><i style="background-image:url(/keepsake/graduation-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>210</b></div><div class="row"><span>Messages</span><b>64</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC4" data-x="1146" data-y="638" data-h="172"><img class="fv-ob" style="--w:162.7;--l:73.1;--t:85.3" src="/keepsake/shelf-clock.webp" width="1069" height="1130" alt="A gold and pearl clock printed Kemi and David" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#566b3c;--t:#e6ead8"><div class="hd"><span class="url">bidden.live/kemi-david</span><p class="eb">WEDDING · 24 APR</p><p class="ti">Kemi &amp; David</p></div><div class="ph"><img src="/keepsake/ng-white-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-white-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-white-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-white-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-white-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-white-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>387 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
-        <div class="fv-card" id="fvC5"><img src="/loopwell-invites/06-christening.webp" alt="A pale blue christening invite" decoding="async" loading="lazy">
-          <div class="fv-back" aria-hidden="true" style="--a:#4f6aa8;--t:#dfe5f4"><div class="hd"><span class="url">bidden.co/noah-oliver</span><p class="eb">CHRISTENING · 8 NOV</p><p class="ti">Noah Oliver</p></div><div class="ph"><i style="background-image:url(/keepsake/christening-1.webp)"></i><i style="background-image:url(/keepsake/christening-2.webp)"></i><i style="background-image:url(/keepsake/christening-3.webp)"></i><i style="background-image:url(/keepsake/christening-4.webp)"></i><i style="background-image:url(/keepsake/christening-5.webp)"></i><i style="background-image:url(/keepsake/christening-6.webp)"></i></div><div class="bd"><div class="row"><span>Photos</span><b>126</b></div><div class="row"><span>Messages</span><b>31</b></div><div class="row"><span>Saved</span><b>for good</b></div></div><div class="cta">Open the memory</div></div>
+        <div class="fv-card" id="fvC5" data-x="1300" data-y="607" data-h="226"><img class="fv-ob" style="--w:193.3;--l:88.0;--t:112.3" src="/keepsake/shelf-portrait.webp" width="1036" height="1211" alt="A gold-framed birthday portrait of Alhaji Musa at 70" decoding="async" loading="lazy">
+          <div class="fv-back" aria-hidden="true" style="--a:#22368f;--t:#dbe0f3"><div class="hd"><span class="url">bidden.live/alhaji-musa-70</span><p class="eb">SEVENTY · 13 MAR</p><p class="ti">Alhaji Musa Bello</p></div><div class="ph"><img src="/keepsake/ng-jubilee-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-jubilee-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-jubilee-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-jubilee-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-jubilee-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-jubilee-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>254 photos</b></div></div><div class="cta">Add yours</div></div>
         </div>
       </div>
     </div>
@@ -637,13 +610,13 @@ svg.i *{vector-effect:non-scaling-stroke}
     <div class="cta6-bg"></div>
     <div class="cta6-f">
       <div class="cta6-gw" id="ctaGw" aria-hidden="true">Yours</div>
-      <i class="cta6-pt" aria-hidden="true" style="left:calc(640*var(--u));top:calc(170*var(--u));background:#e7b4bd;--r:-25deg;scale:.8"></i>
-      <i class="cta6-pt" aria-hidden="true" style="left:calc(1320*var(--u));top:calc(520*var(--u));background:#c02a4e;--r:30deg;animation-delay:-4s"></i>
-      <i class="cta6-pt" aria-hidden="true" style="left:calc(560*var(--u));top:calc(760*var(--u));background:#f2c9d0;--r:70deg;scale:.6;animation-delay:-7s"></i>
+      <i class="cta6-pt ng-bead gold" aria-hidden="true" style="left:calc(640*var(--u));top:calc(170*var(--u));--r:-25deg;scale:.8"></i>
+      <i class="cta6-pt ng-bead gold" aria-hidden="true" style="left:calc(1320*var(--u));top:calc(520*var(--u));--r:30deg;animation-delay:-4s"></i>
+      <i class="cta6-pt ng-bead gold" aria-hidden="true" style="left:calc(560*var(--u));top:calc(760*var(--u));--r:70deg;scale:.6;animation-delay:-7s"></i>
       <div class="cta6-copy" id="ctaCopy">
         <p class="lbl">YOUR TURN</p>
-        <h2 class="hl" id="ctaHl"><span class="m"><span>YOUR</span></span><span class="m"><span>NEXT EVENT</span></span><span class="m it"><span>awaits.</span></span></h2>
-        <p class="cl">Join the hosts who have taken their events from ordinary to extraordinary.</p>
+        <h2 class="hl" id="ctaHl"><span class="m"><span>SATURDAY</span></span><span class="m"><span>IS</span></span><span class="m it"><span>coming.</span></span></h2>
+        <p class="cl">Start with the occasion. Add your guests when the list settles.</p>
         <div class="cta6-btns">
           <a class="cta6-go" href="/signup">CREATE AN EVENT<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
           <a class="lk hit" href="/support">CONTACT SALES<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
@@ -651,10 +624,10 @@ svg.i *{vector-effect:non-scaling-stroke}
       </div>
       <div class="cta6-o cta6-shadow" id="ctaSh" aria-hidden="true"></div>
       <div class="cta6-o cta6-card" id="ctaCard" aria-hidden="true">
-        <img src="/loopwell-invites/01-wedding.webp" alt="" decoding="async" loading="lazy">
+        <img src="/loopwell-invites/ng-owambe.webp" alt="" decoding="async" loading="lazy">
         <div class="cta6-dc" id="ctaDc">
-          <div class="hd"><span class="url" id="ctaUrl">bidden.co/your-event</span><p class="eb" id="ctaEb">YOU'RE INVITED</p><p class="ti ph" id="ctaTi"><span id="ctaName">Your name</span><b></b></p><p class="me" id="ctaMe">Pick a date · Pick a place</p></div>
-          <div class="bd"><div class="row"><span>Occasion</span><b id="ctaOcc">Wedding</b></div><div class="row"><span>Guests</span><b id="ctaG">120</b></div><div class="row"><span>Seating</span><b>Assigned</b></div><div class="row"><span>Check-in</span><b>QR at the door</b></div></div>
+          <div class="hd"><span class="url" id="ctaUrl">bidden.live/your-event</span><p class="eb" id="ctaEb">YOU'RE INVITED</p><p class="ti ph" id="ctaTi"><span id="ctaName">Your name</span><b></b></p><p class="me" id="ctaMe">Pick a date · Pick a place</p></div>
+          <div class="bd"><div class="row"><span>Occasion</span><b id="ctaOcc">Owambe</b></div><div class="row"><span>Guests</span><b id="ctaG">600</b></div><div class="row"><span>Send by</span><b>WhatsApp</b></div><div class="row"><span>Check-in</span><b>QR at the gate</b></div></div>
           <div class="cta">Send invites</div>
         </div>
       </div>
@@ -682,13 +655,13 @@ svg.i *{vector-effect:non-scaling-stroke}
 
 /* ───────────── assets ───────────── */
 const IMG = {
-  rose: '/loopwell-invites/01-wedding.webp',
-  tulip: '/loopwell-invites/02-birthday.webp',
-  daisy: '/loopwell-invites/03-baby-shower.webp',
-  lavender: '/loopwell-invites/04-engagement.webp',
-  sunflower: '/loopwell-invites/05-graduation.webp',
-  bluebell: '/loopwell-invites/06-christening.webp',
-  petals: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261223_064051_54b177d1-366b-41a8-ba7b-2d6ddfffe44f.png&w=1600&q=85',
+  trad: '/loopwell-invites/ng-trad.webp',
+  white: '/loopwell-invites/ng-white.webp',
+  owambe: '/loopwell-invites/ng-owambe.webp',
+  naming: '/loopwell-invites/ng-naming.webp',
+  intro: '/loopwell-invites/ng-intro.webp',
+  jubilee: '/loopwell-invites/ng-jubilee.webp',
+  beads: '/loopwell-invites/ng-beads.webp',
   big: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261223_064051_f03bcdcf-77ec-44fe-b959-6f65a074b8d6.png&w=1600&q=85',
   knit: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261223_064051_59d0524d-6ae6-4775-b419-e06b74199218.png&w=512&q=85',
 };
@@ -717,14 +690,14 @@ function rng(seed) {
 /* ───────────── data ───────────── */
 const LIGHT = hex('#fff3e6'), DARK = hex('#4a2f3a'), BGC = hex('#f6f3ee');
 const SL = [
-  { key: 'rose', word: 'Wedding', label: 'WEDDING INVITES', lines: ['SAVE', 'THE', 'date.'], copy: 'A card they keep long after the day.', comp: 'Ivory card with a wax seal', bg: '#a63c51', dark: true, rib: '#c02a4e', cells: [0, 1, 2, 3], bow: [0.444, 0.644] },
-  { key: 'tulip', word: 'Birthday', label: 'BIRTHDAY INVITES', lines: ['ONE', 'MORE', 'year.'], copy: 'Bright cards for the ones who matter.', comp: 'Blush card with a satin bow', bg: '#f7d3d2', dark: false, rib: '#ec8fa4', cells: [4, 5, 4, 2], bow: [0.507, 0.716] },
-  { key: 'daisy', word: 'Baby', label: 'BABY SHOWER INVITES', lines: ['SMALL', 'FEET,', 'big news.'], copy: 'Soft paper for a gentle welcome.', comp: 'Deckled card with linen ribbon', bg: '#f3e6cf', dark: false, rib: '#aebb90', cells: [6, 7, 6, 7], bow: [0.527, 0.729] },
-  { key: 'lavender', word: 'Engaged', label: 'ENGAGEMENT INVITES', lines: ['WE', 'SAID', 'yes.'], copy: 'Ask them to celebrate the question.', comp: 'Vellum band with a violet seal', bg: '#7568a2', dark: true, rib: '#c4aef0', cells: [8, 9, 8, 9], bow: [0.509, 0.748] },
-  { key: 'sunflower', word: 'Graduate', label: 'GRADUATION INVITES', lines: ['CAPS', 'IN THE', 'air.'], copy: 'Gold edges for a hard-won day.', comp: 'Gilded card with a gold tassel', bg: '#f0d9a0', dark: false, rib: '#e3a433', cells: [10, 10, 10, 10], bow: [0.455, 0.662] },
-  { key: 'bluebell', word: 'Blessed', label: 'CHRISTENING INVITES', lines: ['A NAME', 'IN', 'blue.'], copy: 'Quiet cards for a first gathering.', comp: 'Pressed card with a blue ribbon', bg: '#c5cfea', dark: false, rib: '#6a92e0', cells: [11, 11, 11, 11], bow: [0.536, 0.735] },
+  { key: 'trad', word: 'Trad', label: 'TRADITIONAL WEDDINGS', lines: ['TWO', 'FAMILIES,', 'one yes.'], copy: 'Both family names on the card. The colours of the day inside.', comp: 'Handwoven aso-oke and coral beads', bg: '#0e4a3a', dark: true, rib: '#d9a441', cells: [0, 1, 2, 0], bow: [0.49, 0.848] },
+  { key: 'white', word: 'Church', label: 'WHITE WEDDINGS', lines: ['CHURCH', 'FIRST, THEN', 'the party.'], copy: 'Two venues and two times, on one invite.', comp: 'Corded lace, pearls and gold rings', bg: '#d9dfc6', dark: false, rib: '#b9c79f', cells: [3, 4, 3, 1], bow: [0.483, 0.822] },
+  { key: 'owambe', word: 'Owambe', label: 'OWAMBE INVITES', lines: ['GELE HIGH,', 'AGBADA', 'flowing.'], copy: 'Tell guests the colours. Give the gate the names.', comp: 'A gold gele and pleated fuchsia silk', bg: '#8f0f45', dark: true, rib: '#e0ae45', cells: [6, 5, 3, 6], bow: [0.467, 0.778] },
+  { key: 'naming', word: 'Naming', label: 'NAMING CEREMONIES', lines: ['EIGHT DAYS', 'OLD, MANY', 'names.'], copy: 'Every name, and what it means, on one card.', comp: 'Champagne cloth, emerald trim and beadwork', bg: '#f0c9a4', dark: false, rib: '#1f8a5b', cells: [8, 6, 8, 3], bow: [0.489, 0.646] },
+  { key: 'intro', word: 'Family', label: 'INTRODUCTIONS', lines: ['WE HAVE', 'COME TO', 'ask.'], copy: 'Kola, prayers and two families in one room.', comp: 'Red velvet and charcoal, joined by lace', bg: '#5b1420', dark: true, rib: '#c9b9a2', cells: [9, 4, 9, 6], bow: [0.507, 0.77] },
+  { key: 'jubilee', word: 'Seventy', label: 'MILESTONE BIRTHDAYS', lines: ['SEVENTY', 'YEARS OF', 'grace.'], copy: 'A card worthy of the person who raised you.', comp: 'Gold babban riga embroidery on royal blue', bg: '#2b3f9c', dark: true, rib: '#e3b04b', cells: [1, 3, 6, 1], bow: [0.484, 0.78] },
 ];
-const PD = { rose: '#ffb0c0', tulip: '#b83e62', daisy: '#5f6e3a', lavender: '#d6c4ff', sunflower: '#8a5a0c', bluebell: '#2f55b0' };
+const PD = { trad: '#f2b84b', white: '#7d5d14', owambe: '#ffd166', naming: '#0d5a3c', intro: '#ffb9a0', jubilee: '#ffd166' };
 SL.forEach((s) => {
   s.bgc = hex(s.bg);
   s.ribc = hex(s.rib);
@@ -736,14 +709,14 @@ SL.forEach((s) => {
   s.sha = s.dark ? 0.42 : 0.3;
 });
 
-// digital side of each invite (same people and details as /occasions)
+// digital side of each invite
 const DIG = [
-  { accent: '#8e2f43', eyebrow: 'Wedding Invitation', title: 'Amara & Daniel', meta: 'Saturday, 18 July · The Glasshouse', cta: 'Confirm RSVP & Seating', type: 'rsvp', slug: 'amara-daniel' },
-  { accent: '#d9567a', eyebrow: 'Birthday Celebration', title: 'Maya’s 30th', meta: 'Friday, 28 August · 7:30 PM', cta: 'View Countdown & Playlist', type: 'countdown', slug: 'mayas-30th' },
-  { accent: '#7d9488', eyebrow: 'Baby Shower', title: 'Celebrating Baby Ellis', meta: 'Sunday, 6 September · Garden Room', cta: 'Open Registry & Meal Train', type: 'registry', slug: 'baby-ellis' },
-  { accent: '#5b3fa0', eyebrow: 'Engagement Party', title: 'Hannah & Lucas', meta: 'Saturday, 19 September · Rooftop Terrace', cta: 'Save the Date & Map Pin', type: 'calendar', slug: 'hannah-lucas' },
-  { accent: '#a67c1e', eyebrow: 'Class of 2026', title: 'Tobi’s Graduation', meta: 'Thursday, 22 October · Great Hall', cta: 'Sign Video Guestbook', type: 'guestbook', slug: 'tobi-2026' },
-  { accent: '#4f6aa8', eyebrow: 'Christening Service', title: 'Noah Oliver', meta: 'Sunday, 8 November · St. Jude’s Church', cta: 'Venue Details & Dress Code', type: 'details', slug: 'noah-oliver' },
+  { accent: '#0e4a3a', eyebrow: 'Traditional Wedding', title: 'Adaeze & Tunde', meta: 'Saturday, 17 April · Enugu', cta: 'Confirm RSVP', type: 'rsvp', seat: 'Table 7 · Seat 12', slug: 'adaeze-tunde' },
+  { accent: '#566b3c', eyebrow: 'Wedding Invitation', title: 'Kemi & David', meta: 'Saturday, 24 April · Lagos', cta: 'See Both Venues', type: 'details', rows: [['Church', 'Lagos Island, 10 am'], ['Party', 'Victoria Island, 2 pm'], ['Dress code', 'Formal, no white'], ['Your table', 'Table 12']], slug: 'kemi-david' },
+  { accent: '#a81450', eyebrow: 'It’s an Owambe', title: 'Mama Ronke at 60', meta: 'Saturday, 6 March · Victoria Island', cta: 'See Aso-ebi Details', type: 'countdown', colours: ['Fuchsia & gold', '#a81450', '#d9a441'], slug: 'mama-ronke-60' },
+  { accent: '#0d5a3c', eyebrow: 'Naming Ceremony', title: 'Baby Adewale', meta: 'Saturday, 23 January · Ikeja', cta: 'Save the Date & Map Pin', type: 'calendar', slug: 'baby-adewale' },
+  { accent: '#7d0f1c', eyebrow: 'An Introduction', title: 'Emeka & Folake', meta: 'Saturday, 6 March · Ibadan', cta: 'Confirm RSVP', type: 'details', rows: [['His family', 'The Okafors'], ['Her family', 'The Adeyemis'], ['Time', '12 noon'], ['Colours', 'Wine & charcoal']], slug: 'emeka-folake' },
+  { accent: '#22368f', eyebrow: 'Seventy Years of Grace', title: 'Alhaji Musa Bello', meta: 'Saturday, 13 March · Kaduna', cta: 'Confirm RSVP', type: 'rsvp', seat: 'Table 2 · Family', slug: 'alhaji-musa-70' },
 ];
 SL.forEach((s, i) => (s.dig = DIG[i]));
 
@@ -1188,6 +1161,7 @@ function petal(sheet, cell, x, y, z, size, rx, ry, rz, bend, a, bias, pivot = 0.
   if (a <= 0.002 || !sheet) return;
   if (pSheet !== sheet || pn >= MAXP) flushPetals();
   pSheet = sheet;
+  if (sheet.rigid) { rx *= 0.35; ry *= 0.35; rz *= 0.35; bend = 0; curl = 0; baseDark = 0; size *= 0.86; } // beads hold their shape
   const c = cell % (sheet.cols * sheet.rows), col = c % sheet.cols, row = (c / sheet.cols) | 0;
   const ins = 0.004, o = pn * PF;
   PB[o] = x; PB[o + 1] = y; PB[o + 2] = z; PB[o + 3] = size;
@@ -1229,12 +1203,12 @@ function layout() {
   b.w = b.h * 0.8;
   L.pet = SL.map((s, i) => PBASE.map((p, j) => {
     let [x, y] = p;
-    if (i > 0 && j === 1) [x, y] = [26.2, 37.5];
+    if (j === 1) [x, y] = [26.2, 37.5];
     if (i % 2 === 1 && (j === 0 || j === 2 || j === 3)) x += 0.35 * (100 - 2 * x);
     const R = PR[i][j];
     x += R.ox; y += R.oy;
     let sz = PSIZE[j] * 1.32 * u;
-    if (pt) { y = 7 + y * 0.48; sz *= 0.78; }
+    if (pt) { y = 7 + y * 0.48; sz *= 0.78; if (j === 3) { x = 9; y = 39; } } // clear of the label under the card
     return { x: (x / 100) * W, y: (y / 100) * H, s: sz };
   }));
 }
@@ -1731,7 +1705,7 @@ function digitalTex(s) {
 
   // link pill
   x.font = S(500, 26); ls('0px');
-  const url = 'bidden.co/' + d.slug, uw = x.measureText(url).width + 92, ux = mid - uw / 2;
+  const url = 'bidden.live/' + d.slug, uw = x.measureText(url).width + 92, ux = mid - uw / 2;
   rr(ux, 54, uw, 64, 32); fill('rgba(255,255,255,.75)');
   x.beginPath(); x.arc(ux + 36, 82, 8, Math.PI, 0); stroke(MUTE, 3.5);
   rr(ux + 25, 82, 22, 18, 4); fill(MUTE);
@@ -1758,7 +1732,7 @@ function digitalTex(s) {
       txt('Sadly declines', 651, 767, S(500, 27), MUTE);
       rule(868);
       txt('YOUR SEAT', mid, 930, S(600, 22), MUTE, '0.2em');
-      txt('Table 4 · Seat 12', mid, 1010, N('italic', 62), INK);
+      txt(d.seat, mid, 1010, N('italic', 62), INK);
       break;
     case 'countdown': {
       txt('THE PARTY STARTS IN', mid, 664, S(600, 22), MUTE, '0.2em');
@@ -1769,30 +1743,19 @@ function digitalTex(s) {
         txt(k, bx + 86, 850, S(600, 20), MUTE, '0.18em');
       });
       rr(60, 930, 780, 112, 56); fill('#f4ece4');
-      x.beginPath(); x.arc(122, 986, 36, 0, TAU); fill(acc);
-      x.beginPath(); x.moveTo(112, 968); x.lineTo(138, 986); x.lineTo(112, 1004); x.closePath(); fill('#fff');
-      txt('Maya’s 30th mix', 184, 978, S(600, 28), INK, '0px', 'left');
-      txt('42 songs · added by guests', 184, 1016, S(500, 22), MUTE, '0px', 'left');
+      txt('Aso-ebi', 110, 996, S(500, 27), MUTE, '0px', 'left');
+      txt(d.colours[0], 680, 1000, N('italic', 42), INK, '0px', 'right');
+      d.colours.slice(1).forEach((k, j) => { x.beginPath(); x.arc(730 + j * 52, 986, 30, 0, TAU); fill(k); stroke('#fff', 4); });
       break;
     }
-    case 'registry':
-      txt('REGISTRY & MEAL TRAIN', mid, 664, S(600, 22), MUTE, '0.2em');
-      [['Cot & mattress', 0.8], ['Pram', 0.45], ['Meal train · 6 of 10 days', 0.6]].forEach(([k, p], j) => {
-        const y = 748 + j * 112;
-        txt(k, 60, y, S(600, 28), INK, '0px', 'left');
-        txt(Math.round(p * 100) + '%', 840, y, S(500, 26), MUTE, '0px', 'right');
-        rr(60, y + 24, 780, 16, 8); fill('#efe6dd');
-        rr(60, y + 24, 780 * p, 16, 8); fill(acc);
-      });
-      break;
     case 'calendar':
       rr(60, 636, 220, 244, 32); fill('#fff'); stroke(FAINT);
       x.save(); rr(60, 636, 220, 244, 32); x.clip(); x.fillStyle = acc; x.fillRect(60, 636, 220, 72); x.restore();
-      txt('SEP', 170, 684, S(600, 28), '#fff', '0.16em');
-      txt('19', 170, 840, N('normal', 120), INK);
+      txt('JAN', 170, 684, S(600, 28), '#fff', '0.16em');
+      txt('23', 170, 840, N('normal', 120), INK);
       txt('Saturday', 316, 694, S(600, 30), INK, '0px', 'left');
-      txt('7:00 PM until late', 316, 740, S(500, 26), MUTE, '0px', 'left');
-      txt('Rooftop Terrace', 316, 784, S(500, 26), MUTE, '0px', 'left');
+      txt('10:00 AM prompt', 316, 740, S(500, 26), MUTE, '0px', 'left');
+      txt('Allen Avenue, Ikeja', 316, 784, S(500, 26), MUTE, '0px', 'left');
       rr(316, 812, 300, 62, 31); stroke(acc);
       txt('+ Add to calendar', 466, 853, S(600, 22), acc);
       rr(60, 918, 780, 142, 28); fill(tint(acc, 0.9));
@@ -1804,22 +1767,8 @@ function digitalTex(s) {
       x.beginPath(); x.arc(452, 978, 20, 0, TAU); fill(acc);
       x.beginPath(); x.arc(452, 978, 7, 0, TAU); fill('#fff');
       break;
-    case 'guestbook': {
-      rr(60, 630, 780, 300, 32);
-      const gr = x.createLinearGradient(60, 630, 840, 930);
-      gr.addColorStop(0, tint(s.bg, 0.1)); gr.addColorStop(1, tint(acc, 0.35));
-      x.fillStyle = gr; x.fill();
-      x.save(); rr(60, 630, 780, 300, 32); x.clip();
-      [[180, 700, 70], [700, 860, 110], [560, 690, 46], [260, 880, 60]].forEach(([a, b2, r]) => { x.beginPath(); x.arc(a, b2, r, 0, TAU); fill('rgba(255,255,255,.18)'); });
-      x.restore();
-      x.beginPath(); x.arc(mid, 780, 58, 0, TAU); fill('rgba(255,255,255,.92)');
-      x.beginPath(); x.moveTo(mid - 16, 752); x.lineTo(mid + 26, 780); x.lineTo(mid - 16, 808); x.closePath(); fill(acc);
-      txt('24 video messages', mid, 1004, N('italic', 50), INK);
-      txt('Record yours in under a minute', mid, 1050, S(500, 24), MUTE);
-      break;
-    }
     case 'details':
-      [['Service', '11:00 AM'], ['Dress code', 'Light & bright'], ['Reception', 'The Old Rectory'], ['Parking', 'On site']].forEach(([k, v], j) => {
+      d.rows.forEach(([k, v], j) => {
         const y = 690 + j * 100;
         txt(k, 60, y, S(500, 27), MUTE, '0px', 'left');
         txt(v, 840, y, N('italic', 42), INK, '0px', 'right');
@@ -1866,7 +1815,7 @@ async function boot() {
   await fontsP;
   await document.fonts.ready;
   keys.forEach((k, i) => (T[k] = makeTex(imgs[i], k === 'knit')));
-  SM = { tex: T.petals, cols: 4, rows: 3, asp: (T.petals.w / 4) / (T.petals.h / 3) || 1 };
+  SM = { tex: T.beads, cols: 4, rows: 3, asp: 1, rigid: true };
   BIG = { tex: T.big, cols: 2, rows: 2, asp: (T.big.w / 2) / (T.big.h / 2) || 1 };
   SL.forEach((s, i) => (WT[i] = wordTex(s.word)));
   SL.forEach((s, i) => (DT[i] = digitalTex(s)));
@@ -2019,29 +1968,17 @@ const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 const seg = (t, a, b) => clamp((t - a) / (b - a));
 const ease = (t) => (t = clamp(t), t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const out3 = (t) => 1 - (1 - clamp(t)) ** 3;
-const back = (t) => { t = clamp(t); const c = 1.6; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
 const mix = (a, b, t) => a + (b - a) * t;
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-(() => {
-  let s = 41;
-  const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  const F = [[0, 0], [14, 0], [0, 14]];
-  const fin = (x, y) => F.some(([a, b]) => x >= a && x < a + 7 && y >= b && y < b + 7 && (x === a || x === a + 6 || y === b || y === b + 6 || (x >= a + 2 && x <= a + 4 && y >= b + 2 && y <= b + 4)));
-  const inF = (x, y) => F.some(([a, b]) => x >= a - 1 && x < a + 8 && y >= b - 1 && y < b + 8);
-  let h = '';
-  for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) h += `<i${(inF(x, y) ? fin(x, y) : r() > .52) ? ' style="background:#2b1c24"' : ''}></i>`;
-  $('triQrG').innerHTML = h;
-})();
-
 const C = [$('triC0'), $('triC1'), $('triC2')], S = [$('triS0'), $('triS1'), $('triS2')], D = [$('triD0'), $('triD1'), $('triD2')];
 const lines = [...sec.querySelectorAll('.hl .m>span')];
-const BG = ['#7568a2', '#6b5e99', '#5f538d'].map(hex);
+const BG = ['#f0c36a', '#eecb84', '#efb45c'].map(hex);
 
 /* stop centres and object spots in frame units */
 const L = {
-  land: { pitch: 0, x: [600, 965, 1270], cy: 420, fan: [[-76, 10, -10], [0, -8, -2], [76, 6, 7]], rib: [-40, 610, 1520, -1.2], stopY: 680, stopX: [470, 860, 1170], seal: [80, 105], seal0: 'r' },
-  port: { pitch: 390, x: [195, 585, 975], cy: 440, fan: [[-56, 8, -11], [0, -6, -2], [56, 4, 8]], rib: [-20, 640, 1230, -1.2], stopY: 690, stopX: [20, 410, 800], seal: [62, 95] },
+  land: { pitch: 0, x: [630, 930, 1230], cy: 500, rot: [-3, 1.5, 3], rib: [-240, 560, 1920, 0], stopY: 690, stopX: [505, 805, 1105] },
+  port: { pitch: 390, x: [195, 585, 975], cy: 440, rot: [-3, 1.5, 3], rib: [-20, 500, 1230, 0], stopY: 660, stopX: [20, 410, 800] },
 };
 
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0;
@@ -2059,14 +1996,13 @@ const op = (e, v) => (e.style.opacity = clamp(v).toFixed(3));
 
 function render(P, entry) {
   const G = pt ? L.port : L.land;
-  /* circle reveal into lilac, the way hero slides change */
+  /* circle reveal into gold, the way hero slides change */
   const rv = ease(seg(entry, .3, 1));
   pin.style.clipPath = rv >= 1 ? 'none' : `circle(${(rv * 82).toFixed(2)}% at 50% 62%)`;
   lines.forEach((s, i) => { const k = out3(seg(entry, .55 + i * .08, .95 + i * .08)); s.style.transform = `translate3d(0,${((1 - k) * 110).toFixed(1)}%,0)`; });
   op($('triCopy'), seg(entry, .5, .7));
 
-  /* stops: host .05-.3, guest .38-.6, door .68-.9 */
-  const k0 = ease(seg(P, .04, .26)), k1 = ease(seg(P, .36, .56)), k2 = ease(seg(P, .66, .78));
+  /* stops: trad from the start, church from .3, party from .6 */
   const stage = P < .33 ? 0 : P < .64 ? 1 : 2;
   const c = (stage === 0 ? [BG[0], BG[1], seg(P, .28, .36)] : stage === 1 ? [BG[1], BG[2], seg(P, .58, .66)] : [BG[2], BG[2], 0]);
   $('triBg').style.background = `rgb(${c[0].map((v, i) => Math.round(mix(v, c[1][i], c[2]))).join(',')})`;
@@ -2077,48 +2013,27 @@ function render(P, entry) {
   $('triGw').style.transform = `translate3d(${(-P * (pt ? 120 : 80) * u).toFixed(1)}px,${((1 - entry) * 60 * u).toFixed(1)}px,0)`;
 
   /* ribbon draws from stop to stop */
-  const rp = pt ? [0, .32, .68, 1] : [.22, .5, .78, 1];
-  const rw = mix(rp[0], rp[1], ease(seg(P, .02, .3))) + (rp[2] - rp[1]) * ease(seg(P, .3, .6)) + (rp[3] - rp[2]) * ease(seg(P, .6, .9));
+  const rp = pt ? [0, .33, .66, 1] : [.2, .53, .69, 1];
+  const rw = mix(rp[0], rp[1], ease(seg(P, .02, .3))) + (rp[2] - rp[1]) * ease(seg(P, .26, .42)) + (rp[3] - rp[2]) * ease(seg(P, .56, .74));
   const [rx, ry, rl, rr] = G.rib;
   const rib = $('triRib');
   rib.style.width = (rl * u).toFixed(1) + 'px';
-  rib.style.transform = `translate3d(${(rx * u).toFixed(2)}px,${(ry * u).toFixed(2)}px,0) translateY(-50%) rotate(${rr}deg) scaleX(${rw.toFixed(4)})`;
+  rib.style.transform = `translate3d(${(rx * u).toFixed(2)}px,${(ry * u).toFixed(2)}px,0) translateY(-50%) rotate(${rr}deg)`;
+  rib.style.clipPath = `inset(0 ${((1 - rw) * 100).toFixed(2)}% 0 0)`;
   op(rib, entry > .6 ? 1 : 0);
 
-  /* 01 host: one card fans into named copies */
-  const cin = out3(seg(entry, .6, 1));
+  /* each invite lands on the ribbon as it arrives */
+  const ins = [out3(seg(entry, .6, 1)), out3(seg(P, .3, .46)), out3(seg(P, .6, .76))];
   C.forEach((e, i) => {
-    const [dx, dy, r] = G.fan[i];
-    tf(e, G.x[0] + dx * k0, G.cy + dy * k0 + (1 - cin) * 60, mix(-2, r, k0));
-    op(e, i === 2 ? cin : cin * seg(k0, 0, .15));
-    op(e.querySelector('span'), seg(k0, .55 + i * .12, .85 + i * .12));
+    const k = ins[i];
+    tf(e, G.x[i], G.cy + (1 - k) * 120, mix(G.rot[i] * 4, G.rot[i], k));
+    op(e, k * 1.6);
   });
 
-  /* 02 guest: phone rises, card slides on, RSVP tapped */
-  const ph = out3(seg(P, .3, .44));
-  tf($('triPhone'), G.x[1], G.cy + (1 - ph) * 120, mix(4, 0, ph));
-  op($('triPhone'), ph);
-  $('triDc').style.transform = `translate3d(0,${((1 - k1) * 105).toFixed(1)}%,0)`;
-  const tap = seg(P, .5, .54);
-  $('triYes').classList.toggle('on', tap > .5);
-  $('triYes').style.transform = `scale(${(1 - .08 * Math.sin(Math.PI * tap)).toFixed(3)})`;
-
-  /* 03 door: scanned, then stamped */
-  const qa = out3(seg(P, .6, .7));
-  tf($('triQr'), G.x[2] - (pt ? 0 : 20), G.cy - 20 + (1 - qa) * 80, mix(10, 3, qa));
-  op($('triQr'), qa);
-  const sc = seg(P, .7, .8);
-  $('triScan').style.transform = `translate3d(0,${(sc * 160 * u).toFixed(1)}px,0)`;
-  op($('triScan'), Math.sin(Math.PI * sc) * 1.4);
-  const st = seg(P, .8, .87);
-  tf($('triSeal'), G.x[2] + G.seal[0], G.cy + G.seal[1], -12, ` scale(${mix(1.9, 1, back(st)).toFixed(3)})`);
-  op($('triSeal'), seg(st, 0, .35));
-
   /* captions */
-  const ks = [seg(P, .06, .18), seg(P, .4, .5), seg(P, .7, .8)];
+  const ks = [seg(entry, .8, 1), seg(P, .34, .46), seg(P, .64, .76)];
   S.forEach((e, i) => {
     let k = out3(ks[i]);
-    if (!pt && i < 2) k = mix(k, k * .55, seg(P, i ? .66 : .36, i ? .74 : .44));
     if (pt && i < 2) k *= 1 - seg(P, i ? .58 : .28, i ? .63 : .33);
     e.style.left = (G.stopX[i] * u).toFixed(1) + 'px';
     e.style.top = (G.stopY * u).toFixed(1) + 'px';
@@ -2156,7 +2071,7 @@ const seg = (t, a, b) => clamp((t - a) / (b - a));
 const ease = (t) => (t = clamp(t), t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const out3 = (t) => 1 - (1 - clamp(t)) ** 3;
 
-/* arrivals every 15 minutes, 5 PM to 9 PM */
+/* arrivals every 15 minutes, 2 PM to 6 PM */
 const R = [2, 4, 7, 12, 21, 36, 58, 84, 100, 90, 68, 46, 30, 19, 11, 6, 3];
 const P = R.map((r, i) => [i * 780 / 16, 280 - r * 2.3]);
 let d = `M${P[0][0]} ${P[0][1]}`;
@@ -2170,12 +2085,10 @@ $('livArea').setAttribute('d', d + ' L780 290 L0 290 Z');
 const cum = []; R.reduce((a, r, i) => (cum[i] = a + r), 0);
 const total = cum[cum.length - 1];
 
-/* a petal lands on the line for every wave of arrivals */
-const COL = ['#ec8fa4', '#d9567a', '#f3b8c4', '#c9566c'];
+/* a bead lands on the line for every wave of arrivals */
 const PET = [3, 5, 6, 7, 9, 10, 11, 13].map((k, n) => {
   const e = document.createElement('i');
-  e.className = 'liv-pt'; e.setAttribute('aria-hidden', 'true');
-  e.style.background = COL[n % 4];
+  e.className = 'liv-pt ng-bead' + (n % 3 === 2 ? ' gold' : ''); e.setAttribute('aria-hidden', 'true');
   e.style.left = (P[k][0] / 7.8) + '%'; e.style.top = (P[k][1] / 3) + '%';
   chart.appendChild(e);
   return { e, k, r: (n * 47) % 90 - 45 };
@@ -2205,11 +2118,11 @@ function render(Pp, entry) {
   $('livClipR').setAttribute('width', (draw * 800 + 20).toFixed(1));
   const xi = draw * 16, fi = Math.floor(xi), fr = xi - fi;
   const c = fi >= 16 ? total : (fi > 0 ? cum[fi - 1] : 0) + R[fi] * fr;
-  const sent = Math.round(248 * out3(seg(entry, .5, 1)));
-  const inn = Math.round(196 * c / total);
+  const sent = Math.round(600 * out3(seg(entry, .5, 1)));
+  const inn = Math.round(412 * c / total);
   N[0].textContent = sent;
   N[1].textContent = inn;
-  N[2].textContent = Math.round(inn / 248 * 100) + '%';
+  N[2].textContent = Math.round(inn / 600 * 100) + '%';
 
   PET.forEach((o) => {
     const k = out3(seg(xi, o.k - .2, o.k + .9));
@@ -2223,7 +2136,7 @@ function render(Pp, entry) {
   inView = draw > .15;
 }
 /* demo arrivals ticker */
-const NAMES = ['Tobi O.', 'Amara D.', 'Kemi A.', 'Ifeoluwa O.', 'Daniel E.', 'Tomi B.', 'Hannah L.'];
+const NAMES = ['Aunty Bisi', 'Chief Okafor', 'Tobi O.', 'Mama Ngozi', 'Alhaji Musa', 'Ifeoluwa O.', 'Kemi A.'];
 let ni = 0;
 if (!reduced) setInterval(() => {
   if (!inView || document.hidden) return;
@@ -2345,44 +2258,102 @@ const mix = (a, b, t) => a + (b - a) * t;
 const C = [0, 1, 2, 3, 4, 5].map((i) => $('fvC' + i));
 const lines = [...sec.querySelectorAll('.hl .m>span')];
 
-/* fan spots and the spot a card lifts to, in frame units */
+/* where a souvenir lifts to, in frame units. Room images: where the feet stand and what sits behind the group. */
 const L = {
-  land: { cx: 935, cy: 500, dx: 112, arc: .0006, rot: 6, lift: [935, 450], sc: 1.42, sh: [935, 770] },
-  port: { cx: 195, cy: 470, dx: 46, arc: .0016, rot: 7, lift: [195, 430], sc: 1.62, sh: [195, 590] },
+  land: { lift: [985, 395], sc: 1.5, len: .165 },
+  port: { lift: [195, 478], sc: 1.56, gap: 224, feet: 640, k: 1.12 },
 };
-const N = 6, STEP = .15, LEN = .19, S0 = .04;
+const X = C.map((e) => +e.dataset.x), Y = C.map((e) => +e.dataset.y), HT = C.map((e) => +e.dataset.h);
+const ROOM = { wide: { w: 1586, h: 992, x: 991, y: 790 }, tall: { w: 863, h: 1823, x: 431, y: 1494 } };
+const room = $('fvRoom'), dots = $('fvDots');
+const N = 6, STEP = .15, S0 = .05;
 
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = reduced ? 1 : 0, q = reduced ? 1 : 0, last = 0;
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
   pt = W / H < 1.25;
   u = pt ? Math.min(W / 390, H / 844) : Math.min(W / 1440, H / 900);
+  if (sec.classList.contains('up') !== pt) C.forEach((e) => { e._tf = e._op = e._z = e._off = null; e.style.visibility = ''; });
   sec.classList.toggle('up', pt);
   sec.style.setProperty('--u', u + 'px');
+  /* stand the room under the souvenirs at any screen shape */
+  const R = W / H <= .7 ? ROOM.tall : ROOM.wide;
+  const sx = pt ? W / 2 : W / 2 + 180 * u, sy = H - (pt ? 844 - L.port.feet : 900 - 717) * u;
+  const k = Math.max(sx / R.x, (W - sx) / (R.w - R.x), sy / R.y, (H - sy) / (R.h - R.y));
+  room.style.width = R.w + 'px'; room.style.height = R.h + 'px';
+  room.style.transform = `translate(${(sx - R.x * k).toFixed(1)}px,${(sy - R.y * k).toFixed(1)}px) scale(${k.toFixed(4)})`;
   top0 = sec.getBoundingClientRect().top + window.scrollY;
   span = Math.max(1, sec.offsetHeight - H);
 }
 function render(P, entry) {
   const G = pt ? L.port : L.land;
   lines.forEach((s, i) => { const k = out3(seg(entry, .45 + i * .1, .85 + i * .1)); s.style.transform = `translate3d(0,${((1 - k) * 110).toFixed(1)}%,0)`; });
-  const sh = $('fvSh');
-  sh.style.transform = `translate3d(${(G.sh[0] * u).toFixed(1)}px,${(G.sh[1] * u).toFixed(1)}px,0) translate(-50%,-50%)`;
-  sh.style.opacity = out3(seg(entry, .4, 1)).toFixed(3);
+  if (pt) return phone();
   C.forEach((e, i) => {
-    const o = i - (N - 1) / 2;
-    const fx = G.cx + o * G.dx, fy = G.cy + o * o * G.dx * G.dx * G.arc, fr = o * G.rot;
-    const t = (P - (S0 + i * STEP)) / LEN;
+    const t = (P - (S0 + i * STEP)) / G.len;
     const keep = i === N - 1;
     const lift = ease(seg(t, 0, .25)) * (keep ? 1 : 1 - ease(seg(t, .78, 1)));
-    const flip = ease(seg(t, .16, .42)) * (keep ? 1 : 1 - ease(seg(t, .6, .8)));
-    const arrive = out3(seg(entry, .3 + i * .06, .7 + i * .05));
-    const x = mix(fx, G.lift[0], lift), y = mix(fy, G.lift[1], lift) + (1 - arrive) * 140;
-    const sc = mix(1, G.sc, lift) * (1 + .04 * Math.sin(Math.PI * flip));
-    e.style.transform = `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0) translate(-50%,-50%) rotate(${mix(fr, 0, lift).toFixed(2)}deg) rotateY(${(flip * 180).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
-    e.style.opacity = arrive >= .999 ? '' : arrive.toFixed(3);
-    e.style.zIndex = lift > .01 ? 20 + i : i;
+    const flip = ease(seg(t, .12, .36)) * (keep ? 1 : 1 - ease(seg(t, .66, .88)));
+    place(e, X[i], Y[i], lift, flip, out3(seg(entry, .3 + i * .06, .7 + i * .05)), lift > .01 ? 20 + i : [3, 1, 4, 2, 5, 3][i]);
   });
 }
+function place(e, fx, fy, lift, flip, arrive, z) {
+  const G = pt ? L.port : L.land;
+  const x = mix(fx, G.lift[0], lift), y = mix(fy, G.lift[1], lift) - (1 - arrive) * 40;
+  const sc = mix(1 / G.sc, 1, lift); // laid out at full size so the lifted page stays sharp
+  const tf = `translate3d(${(x * u).toFixed(2)}px,${(y * u).toFixed(2)}px,0) translate(-50%,-50%) rotateY(${(flip * 180).toFixed(2)}deg) scale(${sc.toFixed(4)})`;
+  if (e._tf !== tf) e.style.transform = e._tf = tf;
+  const op = arrive >= .999 ? '' : arrive.toFixed(3);
+  if (e._op !== op) e.style.opacity = e._op = op;
+  if (e._z !== z) e.style.zIndex = e._z = z;
+}
+/* Phones: scrolling only picks the souvenir. It then slides in and opens on its own clock,
+   so a flick always lands on an open photo page. */
+const MS = 1 / N, open = C.map(() => 0);
+let step = -1, at = 0;
+function pick(P, entry) {
+  const f = P / MS;
+  if (entry < (step < 0 ? .92 : .5)) step = -1; // the cooler opens by itself as the shelf arrives
+  else if (f < step - .06 || f > step + 1.06 || step < 0) step = Math.min(N - 1, Math.floor(f));
+}
+function advance(dt) {
+  const to = Math.max(0, step);
+  let busy = 0;
+  C.forEach((_, i) => { if (i !== to) busy = Math.max(busy, open[i]); });
+  if (busy < .45) { at += (to - at) * (1 - Math.exp(-dt * 11)); if (Math.abs(to - at) < .002) at = to; }
+  C.forEach((_, i) => {
+    const go = i === step && Math.abs(at - i) < .3;
+    open[i] = clamp(open[i] + (go ? dt / .55 : -dt / .28));
+  });
+}
+function phone() {
+  const G = L.port;
+  C.forEach((e, i) => {
+    const fx = 195 + (i - at) * G.gap, o = open[i];
+    const off = Math.abs(fx - 195) * u > W / 2 + 130 * u && o === 0;
+    if (e._off !== off) { e._off = off; e.style.visibility = off ? 'hidden' : ''; }
+    if (!off) place(e, fx, G.feet - HT[i] * G.k / 2, ease(seg(o, 0, .65)), ease(seg(o, .2, 1)), 1, o > 0 ? 20 : 1);
+  });
+  const d = Math.max(0, step);
+  if (dots._d !== d) { dots._d = d; [...dots.children].forEach((e, i) => e.classList.toggle('on', i === d)); }
+}
+/* a sideways swipe moves one souvenir along */
+let tx = 0, ty = 0, one = false;
+pin.addEventListener('touchstart', (e) => { one = e.touches.length === 1; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+pin.addEventListener('touchend', (e) => {
+  if (!pt || !one || reduced) return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const n = step < 0 ? 0 : step + (dx < 0 ? 1 : -1);
+  if (n < 0 || n >= N) return;
+  window.scrollTo({ top: top0 + span * (n + .5) * MS, behavior: 'smooth' });
+}, { passive: true });
+/* decode the photos just before they are needed, so the first turn doesn't stutter */
+new IntersectionObserver((es, io) => {
+  if (!es.some((x) => x.isIntersecting)) return;
+  io.disconnect();
+  sec.querySelectorAll('img').forEach((m) => { m.loading = 'eager'; m.decode && m.decode().catch(() => {}); });
+}, { rootMargin: '100% 0px' }).observe(sec);
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
@@ -2392,6 +2363,10 @@ function tick(now) {
   const entryT = clamp((y + H - top0) / H);
   if (reduced) { p = 1; q = 1; }
   else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  if (pt) {
+    if (reduced) { step = at = N - 1; open.fill(0); open[N - 1] = 1; }
+    else { pick(target, entryT); advance(dt); }
+  }
   render(p, q);
 }
 measure();
@@ -2455,15 +2430,16 @@ function render(P, entry) {
 
 /* "Your name" types itself in, cycling through occasions */
 const EV = [
-  { n: 'Amara & Daniel', o: 'Wedding', g: '120', m: 'Saturday, 18 July · The Glasshouse', s: 'amara-daniel', eb: 'WEDDING INVITATION', t: '#f1dde1', a: '#8e2f43' },
-  { n: 'Maya’s 30th', o: 'Birthday', g: '60', m: 'Friday, 28 August · 7:30 PM', s: 'mayas-30th', eb: 'BIRTHDAY CELEBRATION', t: '#f7dbe3', a: '#d9567a' },
-  { n: 'Noah Oliver', o: 'Christening', g: '42', m: 'Sunday, 8 November · St. Jude’s', s: 'noah-oliver', eb: 'CHRISTENING SERVICE', t: '#dfe5f4', a: '#4f6aa8' },
+  { n: 'Mama Ronke at 60', o: 'Owambe', g: '600', m: 'Saturday, 6 March · Victoria Island', s: 'mama-ronke-60', eb: 'IT’S AN OWAMBE', t: '#f9d7e3', a: '#8a0f43' },
+  { n: 'Adaeze & Tunde', o: 'Trad', g: '450', m: 'Saturday, 17 April · Enugu', s: 'adaeze-tunde', eb: 'TRADITIONAL WEDDING', t: '#cfe0d6', a: '#0e4a3a' },
+  { n: 'Baby Adewale', o: 'Naming', g: '80', m: 'Saturday, 23 January · Ikeja', s: 'baby-adewale', eb: 'NAMING CEREMONY', t: '#d3dff2', a: '#1c2f6b' },
+  { n: 'Alhaji Musa at 70', o: 'Birthday', g: '300', m: 'Saturday, 13 March · Kaduna', s: 'alhaji-musa-70', eb: 'SEVENTY YEARS OF GRACE', t: '#f3e6c4', a: '#22368f' },
 ];
 const name = $('ctaName'), ti = $('ctaTi'), dc = $('ctaDc');
 let ei = -1, txt = '', mode = 'idle', wait = 1.2, acc = 0;
 function setEvent(e) {
   dc.style.setProperty('--t', e.t); dc.style.setProperty('--a', e.a);
-  $('ctaUrl').textContent = 'bidden.co/' + e.s; $('ctaEb').textContent = e.eb;
+  $('ctaUrl').textContent = 'bidden.live/' + e.s; $('ctaEb').textContent = e.eb;
   $('ctaMe').textContent = e.m; $('ctaOcc').textContent = e.o; $('ctaG').textContent = e.g;
 }
 function typeStep(dt) {
