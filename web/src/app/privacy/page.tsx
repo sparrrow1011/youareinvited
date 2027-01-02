@@ -1,103 +1,162 @@
 import type { Metadata } from 'next';
 import LegalPageShell from '@/components/LegalPageShell';
-import { supportEmail } from '@/lib/site';
+import { operatorSentence, privacyEmail } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Learn how bidden collects, uses, stores, and protects organizer and guest data.',
+  description: 'What bidden collects about hosts and guests, why, who we share it with, how long we keep it, and your rights.',
 };
 
 const PRIVACY_SECTIONS = [
   {
-    title: 'Overview',
+    title: 'Who we are',
     paragraphs: [
-      'This Privacy Policy explains how bidden collects, uses, and protects information when organizers create events, upload invitation designs, manage guest lists, and use venue check-in tools.',
-      'We collect only the information needed to operate the platform, support event delivery, secure access, and improve the service experience for organizers, guests, security staff, and platform administrators.',
+      operatorSentence(),
+      `bidden helps people invite guests to events, collect RSVPs, check guests in at the gate, and run aso-ebi, gifts, photos and a guestbook for the event. Our data protection contact can be reached at ${privacyEmail}.`,
+      'We follow the Nigeria Data Protection Act 2023 (NDPA) and the rules of the Nigeria Data Protection Commission (NDPC).',
     ],
   },
   {
-    title: 'Information We Collect',
+    title: 'Who this covers',
+    paragraphs: ['This policy covers everyone whose details pass through bidden:'],
+    bullets: [
+      'Hosts: people who create an account and run events, including planners and their event teams (co-hosts and ushers).',
+      'Guests: people a host invites, whether or not they reply.',
+      'Aso-ebi buyers and gift givers: people who order aso-ebi or send a gift for an event.',
+      'Planner clients: people a planner keeps on their client list.',
+    ],
+  },
+  {
+    title: 'What we collect',
+    paragraphs: ['What we hold depends on how you use bidden.'],
+    bullets: [
+      'Hosts: name, email address, password (stored only as a secure hash) or your Google sign-in, brand name and logo if you add them, the plans you buy, who referred you or which guest page you signed up from, any referral credit, and messages you send to support.',
+      'Hosts who take aso-ebi or gift money by bank transfer: the bank details you add, which are shown to guests on those pages.',
+      'Hosts who receive payments in the app: the bank, account number and account name for payouts, checked with Paystack.',
+      'Guests, from the host: name, phone number, seat or table, the group or tag the host uses, and how many people the invitation admits.',
+      'Guests, from you: whether you are coming, how many, what each person would like to eat, allergies (only if you tick the box that lets us keep them), a note to the host, and whether you need parking or hotel information.',
+      'Guests, recorded by the app: when your invitation is opened or shared, when you arrive at the gate and who checked you in, and whether each message to you was delivered.',
+      'Photos you add to an event’s album. We take the hidden details, such as where a photo was taken, out of the file when you upload it.',
+      'The message you leave in an event’s guestbook, signed with your name.',
+      'Aso-ebi buyers and gift givers: name, phone number, email, what you ordered or gave, your message, and whether the payment arrived.',
+      'Planner clients: name, phone number, email and the planner’s private notes.',
+      'Technical records: IP address, browser and device details in our server logs and security records, used to keep the service running and stop abuse.',
+    ],
+  },
+  {
+    title: 'Why we use it',
+    paragraphs: ['We only use personal data where the NDPA allows it. For each use, this is the reason:'],
+    bullets: [
+      'Running your account and the events you create, including plans you pay for: to perform our contract with you.',
+      'Creating invitations, QR codes, wallet passes and guest pages, sending invitations and reminders, and checking guests in: to perform our contract with the host, on the host’s instructions.',
+      'Keeping allergies: your consent, given with the tick box on your RSVP. You can withdraw it by removing your details.',
+      'Photos and guestbook messages: to run the event pages the host set up. Adding one is your choice, and you can ask for it to be removed.',
+      'Showing a gift giver’s name and message on the live gift wall at the venue: your consent, given when you tick that box. Amounts are shown only if you also choose that.',
+      'Security logs, fraud checks and limits on repeated attempts: our legitimate interest in keeping bidden safe. These records are short-lived.',
+      'Keeping payment, gift and order records: our legal duty to keep financial records.',
+      'Understanding how bidden is used, using counts that do not identify anyone: our legitimate interest in improving the service.',
+    ],
+  },
+  {
+    title: 'Guest lists belong to the host',
     paragraphs: [
-      'We collect organizer account details such as name, email address, login credentials, profile settings, plan information, and support communications.',
-      'We also collect event and guest data supplied by organizers, including event details, invitation designs, guest names, phone numbers, seat assignments, guest tags, invitation links, check-in status, and invitation performance metrics such as views and share activity.',
-      'Guests may give us their RSVP, the number of people coming, meal choices, allergies and notes for the host when they reply on their invitation page.',
-      'Guests can add photos to an event’s album. The organizer and other guests can see them with the name of the guest who added them, and the organizer can show them on a screen at the venue.',
-      'If the organizer keeps the guestbook on, guests can leave a message there. It is signed with their name, and other guests of that event can read it. Guests can change or delete their message at any time.',
+      'The host decides who to invite and what to do with their guest list, so the host is the data controller for it. bidden processes guest lists on the host’s behalf, under the data processing terms in our Terms of Service.',
+      'Before adding guests, a host confirms they have a lawful reason to share their guests’ details with us, and that their guests may receive invitations and reminders from bidden by WhatsApp or SMS.',
+      'A guest list is used only for that host’s events. When a host groups several events into one celebration, the same list is used across those events.',
+      'We never use guests’ details to market bidden or anything else to them. A guest page may show a small “made with bidden” link; it carries no personal data.',
+    ],
+  },
+  {
+    title: 'What other guests can see',
+    paragraphs: ['Some things you add are meant to be shared at the event:'],
+    bullets: [
+      'Album photos: the host, and guests of that event once they can open the album. They see the name of the guest who added each photo.',
+      'The photo wall: if the host turns it on, album photos can show on a screen at the venue, with the name of the guest who added them. The host can check photos first, and can hide any of them.',
+      'The guestbook: if the host keeps it on, other guests of that event can read your message and the name on it. You can change or delete it at any time, and the host can hide it.',
+      'Your phone number, allergies, meal choice and notes are never shown to other guests.',
+    ],
+  },
+  {
+    title: 'Messages',
+    paragraphs: [
+      'When a host’s plan includes sending, we send invitations and reminders by WhatsApp, or by SMS where we offer it, through our messaging providers. They receive the phone number and the message text only to deliver the message. We keep a record of each message and whether it arrived, so the host can see who has been reached. Hosts can also message guests themselves from their own WhatsApp; WhatsApp’s own terms cover those messages.',
+      'We send hosts emails about their account and events, such as the email that verifies their address, or a note that they have earned referral credit (which does not name the friend). Paystack may email a receipt when you pay.',
+    ],
+  },
+  {
+    title: 'Payments',
+    paragraphs: [
+      'Payments are handled by Paystack. Card and bank details you enter at checkout go to Paystack, not to us. We keep a record of each payment: who paid, how much, for what and when.',
+      'For hosts who receive aso-ebi or gift money in the app, the money is paid straight to the host’s bank account through Paystack.',
+    ],
+  },
+  {
+    title: 'Who we share it with',
+    paragraphs: [
+      'We do not sell personal data. We share it only with the host of the event, with the providers below who run parts of bidden for us, and where the law requires it.',
     ],
     bullets: [
-      'Account information used to authenticate users and manage subscriptions.',
-      'Event and invitation data required to create, personalize, and deliver invites.',
-      'Operational data such as device, browser, logs, and security events used to prevent abuse and troubleshoot issues.',
-      'Support messages, bug reports, and other communications submitted through the platform.',
+      'DigitalOcean: our server and database, in London, United Kingdom.',
+      'Amazon Web Services: storage for invitation images and photos in London, and copies of our database backups in Ireland, encrypted at rest.',
+      'Vercel: hosts the website pages (it does not hold the database).',
+      'Paystack: payments, in Nigeria.',
+      'Twilio and Meta (WhatsApp): WhatsApp delivery. Termii: SMS delivery, where we offer SMS.',
+      'Resend: email delivery.',
+      'Google: sign-in with Google (only on the sign-in and sign-up pages) and, where we offer them, Google Wallet passes. Apple: Apple Wallet passes, where we offer them. Wallet passes are made only if a guest asks for one.',
     ],
   },
   {
-    title: 'How We Use Information',
+    title: 'Data outside Nigeria',
     paragraphs: [
-      'We use personal and event data to run the service, generate invitations and QR codes, enable guest check-in, process organizer requests, provide support, and maintain platform security.',
-      'We may also use aggregated or de-identified data to understand product usage, monitor performance, improve features, and plan future roadmap decisions.',
+      'Our server and storage are in the United Kingdom and Ireland, and some providers above are based in the United States. Sending data there is needed to provide bidden. We rely on the grounds the NDPA allows for transfers, including the provider’s contract terms and data protection commitments, and we choose providers that protect data to a standard at least equal to the NDPA.',
     ],
+  },
+  {
+    title: 'How long we keep it',
+    paragraphs: ['We keep data only as long as we need it:'],
     bullets: [
-      'Authenticate users and keep accounts secure.',
-      'Create invitation pages, e-invite images, QR codes, and public or staff-facing links.',
-      'Track delivery, invitation views, shares, and check-in progress.',
-      'Communicate service updates, respond to support requests, and investigate suspected misuse.',
+      'Guests’ contact and personal details (phone number, meal choice, allergies, notes, parking and hotel needs), and the phone numbers in message records: erased 6 months after the event. For a celebration, 6 months after its last event.',
+      'Aso-ebi buyers’ and gift givers’ phone numbers, emails and notes: erased 6 months after the event.',
+      'Guest names, RSVP answers, head counts, gate arrivals, gift and guestbook messages, and photos: kept with the event as the host’s record until the host deletes the event or their account.',
+      'Host accounts: until you delete your account. Deleting it deletes your events, guest lists and images.',
+      'Payments made to bidden, and their refunds: 6 years after the payment, for our tax records. If you delete your account, they stay without your name, email or event name.',
+      'Gift and aso-ebi order records: kept with the event, and deleted when the host deletes their account. Hosts should download any they need for their own records first.',
+      'Backups: deleted data can remain in our backups for up to 14 days, until those backups are replaced.',
+      'Server logs, including IP addresses: about 14 days, to find faults and stop abuse.',
     ],
   },
   {
-    title: 'Nigeria Data Protection Act',
+    title: 'Keeping it safe',
     paragraphs: [
-      'We process personal data in line with the Nigeria Data Protection Act 2023 (NDPA) and the rules of the Nigeria Data Protection Commission (NDPC).',
-      'For organizer accounts, bidden decides how the data is used and is the data controller. For guest lists, the organizer decides who to invite and is the controller; bidden processes guest data on the organizer’s behalf to deliver the event.',
-      'We rely on our contract with organizers to run their accounts and events. Before adding guests to an event, the organizer confirms they have their guests’ permission to share names and phone numbers with us so we can send invitations. We use guest data only for that event.',
+      'We use encrypted connections, hashed passwords, access limited to the people who need it, limits on repeated sign-in and PIN attempts, secret links for guests and gate staff, and daily backups. If a breach puts people at risk, we tell the NDPC within 72 hours and tell the people affected.',
+      'No system is perfectly secure. Hosts should keep their password, staff PINs and gate links private.',
     ],
   },
   {
-    title: 'Phone Numbers and Messages',
+    title: 'Your rights',
     paragraphs: [
-      'Guest phone numbers are used to send invitations, RSVP reminders and event updates by WhatsApp or SMS, and to show the organizer who has been reached. We do not use them for our own marketing.',
-      'Messages are sent through messaging providers such as WhatsApp (Meta) and Termii, which receive the phone number and message text only to deliver the message. We keep a record of each message and whether it was delivered.',
+      'Under the NDPA you can ask to see the personal data we hold about you, get a copy, correct it, delete it, object to or restrict how we use it, and withdraw any consent you gave. Withdrawing consent does not affect what was done before.',
+      'Guests can remove their phone number, meal choice, allergies, notes, guestbook message and the photos they added at any time with “Remove my details” on their invitation page. The host keeps your name so you can still be checked in.',
+      'Hosts can download their data and delete their account in Settings.',
+      `For anything else, email ${privacyEmail}. For a guest list, we may pass your request to the host, who controls it. We reply within 30 days. If you are not satisfied, you can complain to the Nigeria Data Protection Commission (ndpc.gov.ng).`,
     ],
   },
   {
-    title: 'Your Rights',
+    title: 'Cookies',
     paragraphs: [
-      'Under the NDPA you can ask to see the personal data we hold about you, correct it, delete it, object to or restrict how we use it, receive a copy, and withdraw any permission you gave.',
-      'Guests can remove their phone number, meal choice, notes and guestbook message at any time with the “Remove my details” button on their invitation page. The organizer keeps the guest’s name so they can still check in at the gate, and the phone number cannot be added back to that invitation.',
-      'To exercise any other right, contact the event organizer or email us at the address below. We respond within the time the law allows. If you are not satisfied, you can complain to the Nigeria Data Protection Commission.',
+      'bidden uses only the cookies and browser storage needed to sign you in, keep you signed in and remember which invitation is yours and what you have already seen. We use no advertising or tracking cookies. The Cookies page lists each one.',
     ],
   },
   {
-    title: 'When We Share Information',
+    title: 'Children',
     paragraphs: [
-      'We do not sell organizer or guest personal data. We share data only when needed to provide the service, comply with law, protect rights, or work with infrastructure providers that host or process data on our behalf.',
-      'This may include cloud hosting, email delivery, WhatsApp and SMS delivery, media storage, analytics, payment processing (Paystack), and customer support tools, each under appropriate contractual or operational controls.',
-      'Some of these providers store or process data outside Nigeria. When data leaves Nigeria we rely on the safeguards the NDPA allows, such as contractual protections with the provider.',
+      'You must be 18 or older to create a bidden account. Guest lists for weddings, namings and birthdays often include children; the host adds them and is responsible for having a parent’s or guardian’s agreement. We use children’s details only to deliver that event, and hosts should avoid adding children’s phone numbers.',
     ],
   },
   {
-    title: 'Retention and Security',
+    title: 'Changes and contact',
     paragraphs: [
-      'We retain data for as long as necessary to operate active accounts, support event history, comply with legal obligations, resolve disputes, and enforce our terms.',
-      'We apply reasonable administrative, technical, and organizational safeguards designed to protect account access, invitation records, uploaded assets, and venue check-in data. No system is perfectly secure, so organizers should also protect their own credentials and staff access links.',
-    ],
-  },
-  {
-    title: 'Your Choices',
-    paragraphs: [
-      'Organizers can update profile details, event content, templates, and support preferences from within the platform. Organizers may also request account deletion or data export where available.',
-      'Guests can remove their details from their invitation page, or contact the event organizer, who controls the guest list they upload.',
-    ],
-    bullets: [
-      'See what bidden stores in your browser on the Cookies page.',
-      'Request support, data export, or account deletion from the Settings or Support areas.',
-      'Use updated sharing or security settings to limit how invitation links are distributed.',
-    ],
-  },
-  {
-    title: 'Contact',
-    paragraphs: [
-      `If you have privacy questions, contact bidden at ${supportEmail}. We may update this policy from time to time, and material changes will be reflected by updating the effective date on this page.`,
+      `If we change this policy in a way that matters, we update the date at the top and tell hosts by email. Questions or requests: ${privacyEmail}.`,
     ],
   },
 ] as const;
@@ -107,8 +166,8 @@ export default function PrivacyPage() {
     <LegalPageShell
       eyebrow="Privacy"
       title="Privacy Policy"
-      description="A clear summary of what data bidden collects, why we collect it, and how organizers and guests can control it."
-      lastUpdated="December 27, 2026"
+      description="What bidden collects about hosts and guests, why, who we share it with, how long we keep it, and your rights."
+      lastUpdated="January 2, 2027"
       sections={[...PRIVACY_SECTIONS]}
     />
   );

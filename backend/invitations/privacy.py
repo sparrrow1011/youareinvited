@@ -15,8 +15,9 @@ from .models import AsoEbiOrder, EventPhoto, Gift, Invitation, MessageLog, Wish
 from .stored_files import delete_when_committed
 
 GUEST_CONSENT_TEXT = (
-    'I have my guests’ permission to share their names and phone numbers with bidden '
-    'so it can send their invitations.'
+    'I have a lawful reason to share my guests’ names and phone numbers with bidden (for example, '
+    'their permission), and they may receive invitations, reminders and updates from bidden. '
+    'For any children on my list, a parent or guardian agrees.'
 )
 
 

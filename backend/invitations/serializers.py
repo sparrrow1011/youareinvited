@@ -264,6 +264,29 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_brand_by(self, obj):
         return self._brand(obj)['brand_by']
 
+    # Only the event's hosts see these. Anyone holding an invitation link is treated
+    # as the guest: the guest page never uses them, and a forwarded link must not
+    # give away the guest's phone number or the host's figures (NDPA s.24).
+    HOST_ONLY_FIELDS = ('phone_number', 'view_count', 'first_viewed_at', 'last_viewed_at', 'whatsapp_sent_at')
+
+    def _sees_host_fields(self, obj) -> bool:
+        request = self.context.get('request')
+        if request is None:
+            return True  # built in server code for a host or usher action, not a public view
+        from . import access
+
+        cache = self.context.setdefault('_manages_event', {})
+        if obj.event_id not in cache:
+            cache[obj.event_id] = access.can_manage(obj.event, request.user)
+        return cache[obj.event_id]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not self._sees_host_fields(instance):
+            for field in self.HOST_ONLY_FIELDS:
+                data.pop(field, None)
+        return data
+
     def get_wallet(self, obj):
         """Which wallet buttons the guest page can show."""
         from . import wallet

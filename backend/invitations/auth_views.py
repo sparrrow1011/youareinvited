@@ -241,12 +241,14 @@ def export_account_data(request):
     events = Event.objects.filter(owner=request.user)
     invitations = Invitation.objects.filter(event__owner=request.user).select_related('event')
 
-    payload = {
-        'exported_at': timezone.now().isoformat(),
-        'account': _settings_payload(request.user),
-        'events': EventSerializer(events, many=True).data,
-        'invitations': InvitationSerializer(invitations, many=True).data,
-    }
+    from .data_export import export_for
+
+    payload = export_for(
+        request.user,
+        account=_settings_payload(request.user),
+        events_data=EventSerializer(events, many=True).data,
+        invitations_data=InvitationSerializer(invitations, many=True).data,
+    )
     response = Response(payload)
     response['Content-Disposition'] = (
         f'attachment; filename="bidden-account-export-{request.user.id}.json"'
