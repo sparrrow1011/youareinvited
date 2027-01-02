@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { formatNaira, referralService, type ReferralSummary } from '@/lib/api';
 
+const DATE = new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
+
 /** The host's own link for bringing other hosts, and the credit it has earned.
  *  Hidden if referrals are off or can't be loaded. */
 export default function ReferralCard({ className = '', forPlanner = false }: { className?: string; forPlanner?: boolean }) {
@@ -56,6 +58,7 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
       <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
         {([
           ['Credit to use', formatNaira(data.balance_kobo - data.held_kobo)],
+          ['Earned so far', formatNaira(data.earned_kobo)],
           ['Signed up', data.joined.toLocaleString()],
           ['Bought a plan', data.paid.toLocaleString()],
         ] as const).map(([label, value]) => (
@@ -65,6 +68,19 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
           </div>
         ))}
       </dl>
+      {data.recent.length > 0 && (
+        <div className="mt-5 max-w-md">
+          <h3 className="text-xs text-on-surface-variant">{data.paid > data.recent.length ? 'Latest earnings' : 'Earnings'}</h3>
+          <ul className="mt-1 divide-y divide-outline-variant/15">
+            {data.recent.map((row) => (
+              <li key={row.at} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+                <span>{DATE.format(new Date(row.at))}</span>
+                <span className="font-semibold text-brand">+{formatNaira(row.amount_kobo)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data.held_kobo > 0 && (
         <p className="mt-3 text-sm text-on-surface-variant">
           {formatNaira(data.held_kobo)} is set aside for a payment you started. If you don&apos;t finish it, the credit comes back within 24 hours.

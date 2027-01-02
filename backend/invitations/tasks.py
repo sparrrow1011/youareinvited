@@ -385,3 +385,23 @@ def refresh_wallet_passes(event_id=None, invitation_ids=None, attempt=0):
             run_after=timezone.now() + timedelta(minutes=WALLET_RETRY_MINUTES[attempt]),
         ).enqueue(event_id=event_id, invitation_ids=invitation_ids, attempt=attempt + 1)
     return changed
+
+
+EMAIL_RETRY_MINUTES = [5, 30, 180]
+
+
+@task()
+def send_credit_email(*, credit_id: int, attempt: int = 0) -> bool:
+    """Tell a host they earned referral credit (see referrals.py). If the mail
+    server is down, try again later with growing gaps."""
+    from .referrals import email_credit
+
+    try:
+        return email_credit(credit_id)
+    except Exception:  # noqa: BLE001 - whatever went wrong, the credit itself is safe
+        logger.exception('Could not email about referral credit %s.', credit_id)
+    if attempt < len(EMAIL_RETRY_MINUTES) and uses_job_queue():
+        send_credit_email.using(
+            run_after=timezone.now() + timedelta(minutes=EMAIL_RETRY_MINUTES[attempt]),
+        ).enqueue(credit_id=credit_id, attempt=attempt + 1)
+    return False
