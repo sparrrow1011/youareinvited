@@ -22,6 +22,7 @@ import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventMealsSection from '@/components/EventMealsSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
 import EventPhotosSection from '@/components/EventPhotosSection';
+import EventWishesSection from '@/components/EventWishesSection';
 import EventSharingSection from '@/components/EventSharingSection';
 import EventPlanCard from '@/components/EventPlanCard';
 import UpgradeDialog from '@/components/UpgradeDialog';
@@ -43,6 +44,7 @@ const EVENT_TABS = [
   { id: 'sharing', label: 'Gate & sharing', step: 'gate', description: 'Gate PIN, gates and arrivals, and the WhatsApp message.' },
   { id: 'meals', label: 'Meals', step: null, description: 'The menu guests choose from, and the counts for your caterer.' },
   { id: 'photos', label: 'Photos', step: null, description: 'Guest photo gallery, venue QR, and album download.' },
+  { id: 'wishes', label: 'Wishes', step: null, description: 'The guestbook: messages your guests leave on their page.' },
   { id: 'aso_ebi', label: 'Aso-ebi', step: null, description: 'Fabric orders, payments and the collection list.' },
   { id: 'gifts', label: 'Gifts', step: null, description: 'Cash gifts, the wishlist and your thank-you list.' },
   { id: 'team', label: 'Team', step: 'team', description: 'Co-hosts, planners and ushers who help run this event.' },
@@ -1217,7 +1219,13 @@ export default function EventPage() {
                 }
               }}
               downloadAllUrl={eventService.photosDownloadUrl(event.id)}
+              onRefresh={() => { eventService.listPhotosAsOwner(event.id).then(setEventPhotos).catch(() => undefined); }}
+              onPhotoChange={(photo) => setEventPhotos((prev) => prev.map((p) => (p.id === photo.id ? photo : p)))}
             />
+          )}
+
+          {activeTab === 'wishes' && event && (
+            <EventWishesSection event={event} onEventChange={setEvent} />
           )}
 
           {activeTab === 'reminders' && event && (

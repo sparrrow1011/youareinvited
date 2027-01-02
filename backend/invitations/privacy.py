@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
-from .models import AsoEbiOrder, EventPhoto, Gift, Invitation, MessageLog
+from .models import AsoEbiOrder, EventPhoto, Gift, Invitation, MessageLog, Wish
 from .stored_files import delete_when_committed
 
 GUEST_CONSENT_TEXT = (
@@ -80,7 +80,9 @@ def _erase_gifts_and_orders(events, celebrations, phone, *, guest=None, invitati
 
 
 def _erase_photos(photos) -> None:
-    files = [('default', name) for name in photos.values_list('image', flat=True) if name]
+    files = [
+        ('default', name) for names in photos.values_list('image', 'screen_image') for name in names if name
+    ]
     photos.delete()
     delete_when_committed(files)
 
@@ -95,6 +97,7 @@ def remove_guest_details(invitation: Invitation) -> Invitation:
         guest=invitation.celebration_guest, invitation=invitation,
     )
     _erase_photos(EventPhoto.objects.filter(uploaded_by=invitation))
+    Wish.objects.filter(invitation=invitation).delete()
     invitation.phone_number = None
     invitation.meal_preference = ''
     invitation.meal_choices = None

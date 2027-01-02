@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('invitations', '0063_aso_ebi_order_invitation'),
+        ('invitations', '0065_photo_wall'),
     ]
 
     operations = [

@@ -45,3 +45,7 @@ fetched from images.unsplash.com).
 | christening-4.webp | images.unsplash.com/photo-1721862650465-b590bc35b7c8 |
 | christening-5.webp | images.unsplash.com/photo-1683999087704-2b4bdb902755 |
 | christening-6.webp | images.unsplash.com/photo-1543342384-1f1350e27861 |
+
+## Souvenir shelf
+
+`room-*.webp`, `shelf-*.webp` and `ng-*.webp` are AI-generated. The people in them are invented.

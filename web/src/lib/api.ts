@@ -112,7 +112,7 @@ const isAuthFreePath = (url?: string): boolean => {
 
 // Guest pages work without an account. Someone who once signed in on this
 // browser and whose session has expired should still see them, not the login.
-const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
+const GUEST_PAGE_PREFIXES = ['/invite/', '/invitation/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/', '/photo-wall/'];
 
 const onGuestPage = (): boolean =>
   typeof window !== 'undefined' && (
@@ -398,6 +398,8 @@ export interface Event {
   /** Shown on the guest page from the day after the event. Empty = a default message. */
   thank_you_message?: string;
   meal_menu?: MealDish[];
+  /** The wishes guestbook on the guest page. */
+  wishes_mode?: WishesMode;
   /** What kind of event: picks the starting template and invite wording. */
   occasion?: Occasion | '';
   /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
@@ -446,6 +448,7 @@ export interface EventCreate {
   /** Leave a dish's id out to add a new one. */
   meal_menu?: Array<Omit<MealDish, 'id'> & { id?: string }>;
   thank_you_message?: string;
+  wishes_mode?: WishesMode;
   occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
   theme_secondary_image?: File | string | null;
@@ -659,6 +662,10 @@ export interface Invitation {
   event_thank_you_message?: string;
   /** True from the day after the event: the guest page becomes a thank-you. */
   event_is_over?: boolean;
+  /** Photos the guest adds also show on a screen at the venue. */
+  event_photo_wall_on?: boolean;
+  /** The wishes guestbook: hidden from the page when off. */
+  event_wishes_mode?: WishesMode;
   event_occasion?: Occasion | '';
   /** Set when the guest removed their details from their invitation page. */
   details_removed_at?: string | null;
@@ -713,7 +720,50 @@ export interface EventPhoto {
   image_url: string;
   uploaded_at: string;
   uploaded_by_name?: string | null;
+  /** Hosts only. '' = not checked yet. */
+  wall_state?: '' | 'shown' | 'hidden';
 }
+
+// Live photo wall ----------------------------------------------------------------
+
+/** The photo wall as its hosts see it. */
+export interface PhotoWallSettings {
+  /** False when the event's plan has no photo album. */
+  available: boolean;
+  on: boolean;
+  review: boolean;
+  /** The screen's secret link. Empty while it is off. */
+  key: string;
+  waiting: number;
+}
+
+export interface WallPhoto {
+  id: string;
+  image_url: string;
+  by: string;
+}
+
+/** What the screen at the venue shows. */
+export interface PhotoWall {
+  event: string;
+  name: string;
+  hashtag: string;
+  occasion: Occasion | '';
+  look: string;
+  colourway: string;
+  count: number;
+  photos: WallPhoto[];
+}
+
+export const photoWallService = {
+  wall: async (key: string): Promise<PhotoWall> => (await api.get(`/photo-wall/${key}/`)).data,
+  settings: async (eventId: string): Promise<PhotoWallSettings> => (await api.get(`/events/${eventId}/photo-wall/`)).data,
+  update: async (eventId: string, data: { on?: boolean; review?: boolean; new_link?: boolean }): Promise<PhotoWallSettings> =>
+    (await api.patch(`/events/${eventId}/photo-wall/`, data)).data,
+  setPhoto: async (eventId: string, photoId: string, state: 'shown' | 'hidden'): Promise<void> => {
+    await api.patch(`/events/${eventId}/photos/${photoId}/`, { wall_state: state });
+  },
+};
 
 export interface InvitationCreate {
   name: string;
@@ -1486,6 +1536,69 @@ export const celebrationService = {
     })).data,
   removeMyDetails: async (guestId: string): Promise<PublicCelebrationGuest> =>
     (await api.post(`/celebration-guests/${guestId}/remove-my-details/`)).data,
+};
+
+// Wishes guestbook ---------------------------------------------------------------
+
+/** off: no guestbook. open: wishes show at once. review: a host checks each one first. */
+export type WishesMode = 'off' | 'open' | 'review';
+
+export interface Wish {
+  id: string;
+  name: string;
+  message: string;
+  created_at: string;
+}
+
+/** The guest's own wish. Neither showing nor waiting = the host hid it. */
+export interface MyWish extends Wish {
+  showing: boolean;
+  waiting: boolean;
+}
+
+export interface Guestbook {
+  mode: WishesMode;
+  count: number;
+  mine: MyWish | null;
+  results: Wish[];
+  /** Pass back as `before` for the next page. Null on the last one. */
+  older: string | null;
+}
+
+export interface HostWish extends Wish {
+  state: 'new' | 'shown' | 'hidden';
+  showing: boolean;
+}
+
+export interface HostGuestbook {
+  mode: WishesMode;
+  count: number;
+  waiting: number;
+  results: HostWish[];
+  older: string | null;
+}
+
+export const wishService = {
+  // Guests: the invitation id is their key.
+  list: async (invitationId: string, before?: string): Promise<Guestbook> =>
+    (await api.get(`/invitations/${invitationId}/wishes/`, { params: { before } })).data,
+  save: async (invitationId: string, message: string): Promise<MyWish> =>
+    (await api.put(`/invitations/${invitationId}/wishes/`, { message })).data,
+  removeMine: async (invitationId: string): Promise<void> => {
+    await api.delete(`/invitations/${invitationId}/wishes/`);
+  },
+  // Hosts.
+  listForHost: async (eventId: string, options: { before?: string; waiting?: boolean } = {}): Promise<HostGuestbook> =>
+    (await api.get(`/events/${eventId}/wishes/`, {
+      params: { before: options.before, waiting: options.waiting ? 1 : undefined },
+    })).data,
+  setState: async (eventId: string, wishId: string, state: 'shown' | 'hidden'): Promise<HostWish> =>
+    (await api.patch(`/events/${eventId}/wishes/${wishId}/`, { state })).data,
+  remove: async (eventId: string, wishId: string): Promise<void> => {
+    await api.delete(`/events/${eventId}/wishes/${wishId}/`);
+  },
+  exportCsv: async (eventId: string): Promise<Blob> =>
+    (await api.get(`/events/${eventId}/wishes/export/`, { responseType: 'blob' })).data,
 };
 
 // Aso-ebi (roadmap 2.2) ---------------------------------------------------------

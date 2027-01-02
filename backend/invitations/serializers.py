@@ -34,6 +34,8 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_theme = serializers.CharField(source='event.theme', read_only=True)
     event_hashtag = serializers.CharField(source='event.hashtag', read_only=True)
     event_thank_you_message = serializers.CharField(source='event.thank_you_message', read_only=True)
+    event_photo_wall_on = serializers.SerializerMethodField()
+    event_wishes_mode = serializers.CharField(source='event.wishes_mode', read_only=True)
     event_is_over = serializers.BooleanField(source='event.is_over', read_only=True)
     event_occasion = serializers.CharField(source='event.occasion', read_only=True)
     event_theme_data = serializers.JSONField(source='event.theme_data', read_only=True)
@@ -77,6 +79,8 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_theme',
             'event_hashtag',
             'event_thank_you_message',
+            'event_photo_wall_on',
+            'event_wishes_mode',
             'event_is_over',
             'event_occasion',
             'event_theme_data',
@@ -138,6 +142,11 @@ class InvitationSerializer(serializers.ModelSerializer):
             'allergies', 'allergies_consent_at',
         ]
         extra_kwargs = {'party_size': {'min_value': 1, 'max_value': MAX_PARTY_SIZE}}
+
+    def get_event_photo_wall_on(self, obj) -> bool:
+        from .photo_wall import is_live  # avoids a circular import
+
+        return is_live(obj.event)
 
     def get_event_has_template(self, obj):
         return obj.event.has_template() if obj.event_id else False
@@ -376,7 +385,7 @@ class EventSerializer(serializers.ModelSerializer):
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items', 'occasion',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
-            'guest_consent_at', 'celebration', 'thank_you_message', 'meal_menu',
+            'guest_consent_at', 'celebration', 'thank_you_message', 'wishes_mode', 'meal_menu',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']

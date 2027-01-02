@@ -1,7 +1,7 @@
 """Erasing guests' details once their event is long past (NDPA storage limit).
 
 Off unless GUEST_DATA_RETENTION_MONTHS is set, because erasing can't be undone.
-Names, RSVP answers, head counts, gate arrivals, gift messages and photos stay
+Names, RSVP answers, head counts, gate arrivals, gift messages, wishes and photos stay
 as the host's record of the event.
 """
 import calendar

@@ -332,3 +332,21 @@
 .gp-tl.is-loose li { grid-template-columns: 96px 1fr; }
 .gp-tl.is-loose li::before { left: 104px; }
 .gp-tl.is-loose time { font-size: 13px; }
+
+/* guestbook */
+.gp-wish { margin: 0; }
+.gp-wish blockquote { margin: 0; font: 400 17px/1.5 var(--t-display); color: var(--t-ink); white-space: pre-line; overflow-wrap: anywhere; }
+.gp-wish figcaption { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; font-size: 12px; }
+.gp-wish figcaption b { min-width: 0; font-size: 13px; font-weight: 600; color: var(--t-ink); overflow-wrap: anywhere; }
+.gp-wish figcaption time { flex: none; margin-left: auto; }
+.gp-wishes { margin: 18px 0 0 !important; }
+.gp-wishes li { padding: 16px 0; border-top: 1px solid var(--t-line); }
+.gp-wishes li:last-child { padding-bottom: 4px; }
+.gp-wish-mine { margin-top: 14px; padding: 16px; border-radius: calc(var(--t-radius) * .7); background: var(--t-bg); }
+.gp-wish-acts { display: flex; gap: 20px; margin-top: 4px; }
+.gp-wish-act { min-height: 44px; font-size: 11px !important; font-weight: 600 !important; letter-spacing: .14em; text-transform: uppercase; color: var(--t-accent) !important; }
+.gp-wish-wait { padding: 24px 0 8px; }
+.gp-wish-hint { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1.5; }
+.gp-wish-hint span + span { flex: none; }
+/* 16px keeps iPhones from zooming in on the page */
+.gp-form textarea.gp-wish-in { min-height: 104px; font-size: 16px; }

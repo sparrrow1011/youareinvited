@@ -1,0 +1,48 @@
+/* The photo wall: read from across a hall, so sizes follow the screen.
+   Colours come from the look's entry pass (--t-pass*, guest.css). */
+.gp.pw { --pw-gap: clamp(14px, 2.6vmin, 44px); height: 100vh; height: 100dvh; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--pw-gap); overflow: hidden; padding: clamp(16px, 3vmin, 52px) clamp(16px, 3.4vw, 72px); background: var(--t-pass); color: var(--t-pass-ink); }
+.gp.pw.has-side { grid-template-columns: minmax(0, 1fr) clamp(180px, 25vw, 460px); }
+.gp.pw.pw-msg { display: grid; grid-template: 1fr / 1fr; place-items: center; text-align: center; font-size: clamp(16px, 2vw, 28px); }
+
+.pw-top, .pw-foot { grid-column: 1 / -1; }
+.pw-top { display: flex; align-items: center; gap: 20px; }
+.pw-top h1 { margin: 0; min-width: 0; font: 400 clamp(20px, 3.4vmin, 48px)/1.15 var(--t-display); overflow-wrap: anywhere; }
+.pw-top p { margin-left: auto; font-size: clamp(14px, 2.2vmin, 30px); }
+.pw-top button { flex: none; min-height: 44px; padding: 0 18px; border-radius: 999px; box-shadow: inset 0 0 0 1px currentColor; font-size: 13px; opacity: .8; }
+.pw-top h1 + button { margin-left: auto; }
+.pw :focus-visible { outline-color: currentColor; }
+
+/* The photo, whole, as a print: portrait or landscape, nobody gets cropped. */
+.pw-now { position: relative; min-width: 0; min-height: 0; }
+.pw-now figure { position: absolute; inset: 0; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: clamp(8px, 1.5vmin, 24px); animation: pw-in .8s cubic-bezier(.2, .8, .2, 1) both; }
+.pw-now figure.is-fresh { animation: pw-fresh 1s cubic-bezier(.2, .9, .25, 1) both; }
+.pw-now img { display: block; max-width: 100%; max-height: 100%; min-height: 0; border: clamp(5px, 1vmin, 16px) solid #fff; box-shadow: 0 2vmin 5vmin -2vmin rgb(0 0 0 / .6); }
+.pw-now figcaption { display: flex; align-items: baseline; justify-content: center; gap: .6em; max-width: 100%; font-size: clamp(16px, 2.8vmin, 40px); line-height: 1.2; }
+.pw-now figcaption b { font: 400 1.3em/1.15 var(--t-display); overflow-wrap: anywhere; }
+.pw-empty { height: 100%; display: grid; place-content: center; text-align: center; }
+.pw-empty h2 { margin: 0; font: var(--t-display-w) clamp(40px, 11vmin, 160px)/1.04 var(--t-display); text-wrap: balance; }
+.pw-empty p { margin-top: .8em; font-size: clamp(18px, 3.2vmin, 44px); }
+
+.pw-side { min-height: 0; display: grid !important; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.3vmin, 20px); }
+.pw-side li { min-height: 0; overflow: hidden; animation: pw-in .8s ease both; }
+.pw-side img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.pw-foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.pw-add { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 28px); }
+.pw-add p { max-width: 30ch; font-size: clamp(13px, 1.9vmin, 24px); line-height: 1.35; }
+.pw-add b { display: block; margin-bottom: .15em; font: 400 clamp(20px, 3.4vmin, 46px)/1.1 var(--t-display); }
+.pw-qr { flex: none; width: clamp(84px, 15vmin, 220px); padding: clamp(7px, 1vmin, 14px); border-radius: clamp(8px, 1.4vmin, 18px); background: #fff; line-height: 0; }
+.pw-qr svg { width: 100%; height: auto; }
+.pw-made { flex: none; text-align: right; font-size: clamp(12px, 1.6vmin, 20px); line-height: 1.4; }
+.pw-made b { font: 400 1.35em/1 var(--font-newsreader), 'Newsreader', serif; }
+
+@keyframes pw-in { from { opacity: 0; } }
+@keyframes pw-fresh { from { opacity: 0; transform: translateY(8vh) rotate(-3deg) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .pw-now figure, .pw-now figure.is-fresh, .pw-side li { animation: none; } }
+
+/* Upright screens and phones: the smaller photos go in a row below. */
+@media (max-aspect-ratio: 1/1) {
+  .gp.pw.has-side { grid-template: auto minmax(0, 1fr) clamp(64px, 13vh, 240px) auto / minmax(0, 1fr); }
+  .pw-side { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+  .pw-side li:nth-child(n + 5) { display: none; }
+}

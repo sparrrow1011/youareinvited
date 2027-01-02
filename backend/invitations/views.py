@@ -46,7 +46,7 @@ from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import meals
 from . import privacy
-from . import wallet
+from . import photo_wall, wallet, wishes
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
 from .branding import brand_payload
@@ -338,7 +338,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp', 'remove_my_details',
-                           'wallet_apple', 'wallet_google'):
+                           'wallet_apple', 'wallet_google', 'guest_wishes'):
             # Guests can view their invitation; check_in handles its own auth logic
             return []
         if self.action in ('admin_undo_check_in', 'regenerate_images'):
@@ -433,6 +433,12 @@ class InvitationViewSet(viewsets.ModelViewSet):
         else:
             privacy.remove_guest_details(invitation)
         return Response(InvitationSerializer(invitation, context={'request': request}).data)
+
+    @action(detail=True, methods=['get', 'put', 'delete'], url_path='wishes',
+            permission_classes=[], authentication_classes=[])
+    def guest_wishes(self, request, pk=None):
+        """/api/invitations/{id}/wishes/ — read the guestbook; write, change or delete your own wish."""
+        return wishes.guest_wishes(request, pk)
 
     @action(detail=True, methods=['get'], url_path='wallet/apple',
             permission_classes=[], authentication_classes=[])
@@ -1329,6 +1335,7 @@ class EventViewSet(viewsets.ModelViewSet):
                     'image_url': p.image.url,
                     'uploaded_at': p.uploaded_at.isoformat(),
                     'uploaded_by_name': p.uploaded_by.name if p.uploaded_by else None,
+                    **({'wall_state': p.wall_state} if is_owner else {}),
                 }
                 for p in photos_qs
             ]
@@ -1375,6 +1382,8 @@ class EventViewSet(viewsets.ModelViewSet):
             uploaded_by=invitation,
             image=image,
         )
+        if event.photo_wall_on:
+            photo_wall.make_copy(photo)  # now, not in a job: the screen is waiting for it
         return Response(
             {
                 'id': str(photo.id),
@@ -1386,16 +1395,26 @@ class EventViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=True,
-        methods=['delete'],
+        methods=['patch', 'delete'],
         url_path=r'photos/(?P<photo_id>[^/.]+)',
     )
     def delete_photo(self, request, pk=None, photo_id=None):
-        """DELETE /api/events/{id}/photos/{photo_id}/ — hosts only."""
+        """DELETE /api/events/{id}/photos/{photo_id}/ — hosts only. PATCH {wall_state} shows or
+        hides it on the photo wall."""
         event = self.get_object()  # EventRolePermission: owner, co-host or planner
         photo = get_object_or_404(EventPhoto, pk=photo_id, event=event)
+        if request.method == 'PATCH':
+            return photo_wall.set_state(request, photo)
         photo.image.delete(save=False)
+        if photo.screen_image:
+            photo.screen_image.delete(save=False)
         photo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['get', 'patch'], url_path='photo-wall')
+    def photo_wall_settings(self, request, pk=None):
+        """/api/events/{id}/photo-wall/ — the live photo wall, for hosts."""
+        return photo_wall.host_settings(request, self.get_object())
 
     @action(detail=True, methods=['get'], url_path='photos-download')
     def photos_download(self, request, pk=None):
@@ -1423,6 +1442,19 @@ class EventViewSet(viewsets.ModelViewSet):
         response = HttpResponse(buf.read(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{event_slug}-photos.zip"'
         return response
+
+    @action(detail=True, methods=['get'], url_path='wishes')
+    def wishes(self, request, pk=None):
+        """GET /api/events/{id}/wishes/ — the whole guestbook, for hosts."""
+        return wishes.host_list(request, self.get_object())
+
+    @action(detail=True, methods=['get'], url_path='wishes/export')
+    def wishes_export(self, request, pk=None):
+        return wishes.host_export(self.get_object())
+
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'wishes/(?P<wish_id>[0-9a-f-]{36})')
+    def wish_detail(self, request, pk=None, wish_id=None):
+        return wishes.host_detail(request, self.get_object(), wish_id)
 
     @action(detail=True, methods=['get'], url_path='photo-qr')
     def photo_qr(self, request, pk=None):

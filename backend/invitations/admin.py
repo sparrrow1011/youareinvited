@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift, PlannerPlan, PlannerClient, PlannerEvent, Refund, ReferralCredit
+from .models import Invitation, UserProfile, Event, EventGiftLink, EventMember, MessageLog, PlanTier, Payment, Reminder, Gate, CheckIn, AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, PayoutAccount, GiftPage, WishlistItem, Gift, PlannerPlan, PlannerClient, PlannerEvent, Refund, ReferralCredit, Wish
 
 
 @admin.register(Invitation)
@@ -339,3 +339,11 @@ class GiftAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Wish)
+class WishAdmin(admin.ModelAdmin):
+    list_display = ['name', 'event', 'state', 'created_at']
+    list_filter = ['state', 'created_at']
+    search_fields = ['name', 'message', 'event__name']
+    raw_id_fields = ['event', 'invitation']
