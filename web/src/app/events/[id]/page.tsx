@@ -1218,7 +1218,6 @@ export default function EventPage() {
                   alert('Could not delete the photo. Please try again.');
                 }
               }}
-              downloadAllUrl={eventService.photosDownloadUrl(event.id)}
               onRefresh={() => { eventService.listPhotosAsOwner(event.id).then(setEventPhotos).catch(() => undefined); }}
               onPhotoChange={(photo) => setEventPhotos((prev) => prev.map((p) => (p.id === photo.id ? photo : p)))}
             />

@@ -1,6 +1,7 @@
 import csv
 import io
 import logging
+import tempfile
 import zipfile
 from PIL import Image as PilImage
 from collections import Counter, defaultdict
@@ -12,7 +13,8 @@ from django.utils.text import slugify
 
 from django.conf import settings
 from django.core.paginator import EmptyPage, Paginator
-from django.http import HttpResponse
+from django.core.files.base import ContentFile
+from django.http import FileResponse, HttpResponse
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
@@ -46,7 +48,7 @@ from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import meals
 from . import privacy
-from . import photo_wall, wallet, wishes
+from . import photo_details, photo_wall, wallet, wishes
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
 from .branding import brand_payload
@@ -55,6 +57,8 @@ from . import access
 from .phones import digits_only, try_normalize_phone
 
 logger = logging.getLogger(__name__)
+
+PHOTOS_PER_ZIP = 25
 
 
 
@@ -1371,6 +1375,8 @@ class EventViewSet(viewsets.ModelViewSet):
             img_check = PilImage.open(image)
             img_check.verify()
             image.seek(0)  # reset after verify() consumed the buffer
+            # Other guests can open this file, so it must not say where it was taken.
+            image = ContentFile(photo_details.without_details(image.read()), name=image.name)
         except Exception:
             return Response(
                 {'detail': 'File is not a valid image.'},
@@ -1418,30 +1424,38 @@ class EventViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get'], url_path='photos-download')
     def photos_download(self, request, pk=None):
-        """GET /api/events/{id}/photos-download/ — stream zip of all photos (owner only)."""
+        """GET /api/events/{id}/photos-download/?part=1 — a zip of the album, PHOTOS_PER_ZIP
+        photos at a time (hosts only). 404 after the last part. The server is small: a
+        whole album at once could run it out of memory or time."""
         event = self.get_object()
-        photos_qs = EventPhoto.objects.filter(event=event)
-        if not photos_qs.exists():
+        try:
+            part = max(int(request.query_params.get('part', 1)), 1)
+        except ValueError:
+            part = 1
+        # Oldest first, so photos added meanwhile go to the end and no part changes.
+        start = (part - 1) * PHOTOS_PER_ZIP
+        photos = list(event.photos.order_by('uploaded_at', 'id')[start:start + PHOTOS_PER_ZIP])
+        if not photos:
             return Response(
                 {'detail': 'No photos to download.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zf:
-            for photo in photos_qs:
+        out = tempfile.TemporaryFile()
+        with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as zf:  # photos don't get smaller
+            for photo in photos:
+                ext = photo.image.name.rsplit('.', 1)[-1] if '.' in photo.image.name else 'jpg'
                 try:
-                    ext = photo.image.name.rsplit('.', 1)[-1] if '.' in photo.image.name else 'jpg'
                     with photo.image.open('rb') as f:
                         zf.writestr(f"{photo.id}.{ext}", f.read())
-                except OSError:
-                    continue  # skip unreadable files rather than aborting the whole zip
-        buf.seek(0)
+                except FileNotFoundError:
+                    logger.warning('Photo %s has no file; left out of the download.', photo.pk)
+        out.seek(0)
 
         event_slug = slugify(event.name) or str(event.id)
-        response = HttpResponse(buf.read(), content_type='application/zip')
-        response['Content-Disposition'] = f'attachment; filename="{event_slug}-photos.zip"'
-        return response
+        return FileResponse(
+            out, as_attachment=True, filename=f'{event_slug}-photos-{part}.zip', content_type='application/zip',
+        )
 
     @action(detail=True, methods=['get'], url_path='wishes')
     def wishes(self, request, pk=None):

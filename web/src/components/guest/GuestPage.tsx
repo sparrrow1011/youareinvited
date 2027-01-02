@@ -146,6 +146,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const [savingRsvp, setSavingRsvp] = useState(false);
   const [rsvpError, setRsvpError] = useState('');
   const [rsvpSaved, setRsvpSaved] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const [editing, setEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [fullQr, setFullQr] = useState(false);
@@ -205,6 +206,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   // "Remove my details", so the form doesn't send the old answers back.
   useEffect(() => {
     setRsvpForm(formFrom(invitation));
+    setUnsaved(false);
     setEditing(false);
   }, [invitation.id, invitation.rsvp_responded_at, invitation.rsvp_attending, invitation.rsvp_guest_count,
     invitation.details_removed_at]);
@@ -293,6 +295,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
       });
       onChange?.(updated);
       setRsvpSaved(true);
+      setUnsaved(false);
       setEditing(false);
       return true;
     } catch (err) {
@@ -325,8 +328,15 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     if (!(await saveRsvp(nextForm))) setRsvpForm((f) => ({ ...f, attending: rsvpForm.attending }));
   };
 
+  // "Saved" goes as soon as the guest changes something, and Save stays until they use it.
+  const editRsvp = (change: (form: RsvpForm) => RsvpForm) => {
+    setRsvpSaved(false);
+    setUnsaved(true);
+    setRsvpForm(change);
+  };
+
   const changeCount = (delta: number) => {
-    setRsvpForm((f) => ({ ...f, guest_count: Math.min(Math.max(f.guest_count + delta, 1), partySize) }));
+    editRsvp((f) => ({ ...f, guest_count: Math.min(Math.max(f.guest_count + delta, 1), partySize) }));
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -749,8 +759,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                         people={rsvpForm.guest_count}
                         disabled={preview || savingRsvp}
                         onChange={(meal_choices) => {
-                          setRsvpSaved(false);
-                          setRsvpForm((f) => ({ ...f, meal_choices }));
+                          editRsvp((f) => ({ ...f, meal_choices }));
                         }}
                       />
                     )}
@@ -765,13 +774,13 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                           <label>
                             Meal choice
                             <input type="text" value={rsvpForm.meal_preference} placeholder="e.g. Chicken, vegetarian" maxLength={120} disabled={preview}
-                              onChange={(e) => setRsvpForm((f) => ({ ...f, meal_preference: e.target.value }))} />
+                              onChange={(e) => editRsvp((f) => ({ ...f, meal_preference: e.target.value }))} />
                           </label>
                         )}
                         <label>
                           Allergies
                           <input type="text" value={rsvpForm.allergies} placeholder="Anything the kitchen should know" maxLength={500} disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({
+                            onChange={(e) => editRsvp((f) => ({
                               ...f,
                               allergies: e.target.value,
                               allergies_consent: e.target.value.trim() ? f.allergies_consent : false,
@@ -780,7 +789,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                         {rsvpForm.allergies.trim() && (
                           <label className="gp-check">
                             <input type="checkbox" checked={rsvpForm.allergies_consent} disabled={preview}
-                              onChange={(e) => setRsvpForm((f) => ({ ...f, allergies_consent: e.target.checked }))} />
+                              onChange={(e) => editRsvp((f) => ({ ...f, allergies_consent: e.target.checked }))} />
                             <span>
                               I agree to share my allergies with the host and their team so they can plan my food. This is
                               health information, and I can clear it here at any time.
@@ -790,21 +799,21 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                         <label>
                           Note for the host
                           <textarea value={rsvpForm.note} placeholder="Optional" disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({ ...f, note: e.target.value }))} />
+                            onChange={(e) => editRsvp((f) => ({ ...f, note: e.target.value }))} />
                         </label>
                         <label className="gp-check">
                           <input type="checkbox" checked={rsvpForm.needs_parking} disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({ ...f, needs_parking: e.target.checked }))} />
+                            onChange={(e) => editRsvp((f) => ({ ...f, needs_parking: e.target.checked }))} />
                           I need parking information
                         </label>
                         <label className="gp-check">
                           <input type="checkbox" checked={rsvpForm.needs_hotel_info} disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({ ...f, needs_hotel_info: e.target.checked }))} />
+                            onChange={(e) => editRsvp((f) => ({ ...f, needs_hotel_info: e.target.checked }))} />
                           I need hotel information
                         </label>
                       </div>
                     )}
-                    {(moreOpen || mealsChanged || rsvpForm.guest_count !== (invitation.rsvp_guest_count || 1)) && (
+                    {(moreOpen || unsaved || mealsChanged || rsvpForm.guest_count !== (invitation.rsvp_guest_count || 1)) && (
                       <div className="gp-form">
                         <button type="button" className="gp-save" onClick={() => saveRsvp()} disabled={savingRsvp || preview || tooManyMeals}>
                           {savingRsvp ? 'Saving…' : 'Save'}

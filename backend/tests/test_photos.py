@@ -258,11 +258,35 @@ def test_owner_can_download_zip(auth_client, event, checked_in_invitation):
     # Verify it's a valid ZIP containing the photo
     import zipfile as zf
     import io
-    zip_bytes = io.BytesIO(response.content)
+    zip_bytes = io.BytesIO(b''.join(response.streaming_content))
     with zf.ZipFile(zip_bytes, 'r') as z:
         names = z.namelist()
     assert len(names) == 1
     assert str(photo.id) in names[0]
+
+
+@pytest.mark.django_db
+@override_settings(DEFAULT_FILE_STORAGE='django.core.files.storage.InMemoryStorage')
+def test_big_album_downloads_in_parts(auth_client, event, checked_in_invitation, monkeypatch):
+    import zipfile
+    monkeypatch.setattr('invitations.views.PHOTOS_PER_ZIP', 2)
+    photos = [
+        EventPhoto.objects.create(event=event, uploaded_by=checked_in_invitation, image=_make_jpeg())
+        for _ in range(3)
+    ]
+
+    def names(part):
+        response = auth_client.get(f'/api/events/{event.id}/photos-download/', {'part': part})
+        if response.status_code == 404:
+            return None
+        with zipfile.ZipFile(io.BytesIO(b''.join(response.streaming_content))) as z:
+            return [name.split('.')[0] for name in z.namelist()]
+
+    ids = [str(p.id) for p in photos]
+    assert names(1) == ids[:2]
+    assert names(2) == ids[2:]
+    assert names(3) is None
+    assert names('x') == ids[:2]
 
 
 @pytest.mark.django_db
