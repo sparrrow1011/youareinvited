@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { absoluteUrl, siteUrl } from './site';
+import { absoluteUrl, siteUrl, socialLinks } from './site';
 
 export { absoluteUrl, siteUrl };
 
@@ -99,6 +99,7 @@ export const organizationJsonLd = {
   name: siteName,
   url: siteUrl.toString(),
   description: defaultDescription,
+  sameAs: socialLinks.map((link) => link.href),
 };
 
 export const websiteJsonLd = {
