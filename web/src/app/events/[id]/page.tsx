@@ -18,6 +18,7 @@ import Dialog from '@/components/Dialog';
 import EventDesignSection from '@/components/EventDesignSection';
 import PrintCardsPanel from '@/components/PrintCardsPanel';
 import FormField from '@/components/FormField';
+import '@/components/bidden/guestpage.css';
 import EventGuestAppSection from '@/components/EventGuestAppSection';
 import EventMealsSection from '@/components/EventMealsSection';
 import EventGuestsSection from '@/components/EventGuestsSection';
@@ -1325,30 +1326,33 @@ export default function EventPage() {
         onClose={() => setShowForm(false)}
         labelledBy="guest-dialog-title"
         busy={savingGuest}
-        backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
-        panelClassName="w-full max-w-md rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
+        backdropClassName="ba-dlg-back"
+        panelClassName="bidden fx ba-app ba-dlg"
       >
-        <div className="flex items-center justify-between mb-6">
-          <h2 id="guest-dialog-title" className="font-headline text-2xl font-light">{editingId ? 'Edit Guest' : 'Add Guest'}</h2>
+        <div className="ba-dlg-hd">
+          <div>
+            <p className="ba-kicker">Guest list</p>
+            <h2 id="guest-dialog-title" className="ba-dlg-h">{editingId ? 'Edit ' : 'Add a '}<em>guest</em></h2>
+          </div>
           <button
             type="button"
             onClick={() => setShowForm(false)}
             disabled={savingGuest}
             aria-label={`Close ${editingId ? 'edit' : 'add'} guest dialog`}
-            className="text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+            className="ba-icon-btn"
           >
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
-        <form onSubmit={handleSave} className="space-y-4">
+        <form onSubmit={handleSave} className="ba-dlg-form">
           {[
-            { label: 'Full Name', key: 'name', placeholder: 'e.g. Sarah Al-Rashid', required: true, type: 'text' },
-            { label: 'Seat Number', key: 'seat_number', placeholder: 'e.g. A-12', required: false, type: 'text' },
+            { label: 'Full name', key: 'name', placeholder: 'e.g. Sarah Al-Rashid', required: true, type: 'text' },
+            { label: 'Phone number', key: 'phone_number', placeholder: 'e.g. 0803 123 4567', required: false, type: 'tel' },
+            { label: 'Seat number', key: 'seat_number', placeholder: 'e.g. A-12', required: false, type: 'text', half: true },
+            { label: 'Admits (people)', key: 'party_size', placeholder: '1', required: true, type: 'number', half: true },
             { label: 'Tag', key: 'tag', placeholder: 'e.g. VIP, Family, Friend', required: false, type: 'text' },
-            { label: 'Phone Number', key: 'phone_number', placeholder: 'e.g. 0803 123 4567', required: false, type: 'tel' },
-            { label: 'Admits (people)', key: 'party_size', placeholder: '1', required: true, type: 'number' },
-          ].map(({ label, key, placeholder, required, type }) => (
-            <FormField key={key} id={`guest-${key}`} label={label} required={required}>
+          ].map(({ label, key, placeholder, required, type, half }) => (
+            <FormField key={key} id={`guest-${key}`} label={label} required={required} className={half ? 'is-half' : undefined} labelClassName="ba-gp-lbl">
               {(fieldProps) => (
                 <input
                   {...fieldProps}
@@ -1358,27 +1362,27 @@ export default function EventPage() {
                   type={type}
                   disabled={savingGuest}
                   placeholder={placeholder}
-                  className="w-full px-4 py-3 rounded-2xl bg-surface-container border border-outline-variant/20 text-on-surface placeholder:text-on-surface-variant/50 outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand/40 transition-all text-sm"
+                  className="ba-in"
                 />
               )}
             </FormField>
           ))}
           {guestFormError && (
-            <p className="text-sm text-tertiary" role="alert">{guestFormError}</p>
+            <p className="ba-dlg-err" role="alert">{guestFormError}</p>
           )}
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="ba-dlg-acts">
             <button
               type="submit"
               disabled={savingGuest}
-              className="flex-1 py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-md shadow-brand/20"
+              className="fx-pill"
             >
-              {savingGuest ? (editingId ? 'Saving…' : 'Adding…') : (editingId ? 'Save Changes' : 'Add Guest')}
+              {savingGuest ? (editingId ? 'Saving…' : 'Adding…') : (editingId ? 'Save changes' : 'Add guest')}
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
               disabled={savingGuest}
-              className="flex-1 py-3 bg-surface-container rounded-full text-sm font-medium text-on-surface hover:bg-surface-container-high disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="ba-ghost"
             >
               Cancel
             </button>
