@@ -101,10 +101,10 @@ html:has(.bd-bm[data-show="1"]) .bd-nav .bd-menu-btn { opacity: 0; visibility: h
 .bd-card-main a:hover, .bd-card-main a:focus-visible { color: #2b1c24; }
 .bd-card-main a[aria-current] small { color: #006b5f; }
 .bd-card-more {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin-top: 20px; padding: 18px 0 22px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-top: 16px; padding: 8px 0 12px;
   border-top: 1px solid rgb(43 28 36 / 0.12); font-size: 0.9375rem;
 }
-.bd-card-more a { opacity: 0.75; transition: opacity 0.2s; }
+.bd-card-more a { display: block; padding: 11px 0; opacity: 0.75; transition: opacity 0.2s; }
 .bd-card-more a:hover, .bd-card-more a:focus-visible { opacity: 1; }
 .bd-pill-wide { display: flex; width: 100%; height: 54px; }
 .bd-close {
@@ -150,6 +150,8 @@ html.bd-lock { overflow: hidden; scrollbar-gutter: stable; }
 .bd-ft-giant { display: block; color: rgb(74 47 58 / 0.07); margin: 0 0 -13% -1%; width: 102%; height: auto; aspect-ratio: 206 / 58; pointer-events: none; }
 /* finger-sized links on phones and tablets */
 @media (max-width: 860px), (pointer: coarse) {
+  .bd-nav-logo, .bd-ft-logo { position: relative; }
+  .bd-nav-logo::after, .bd-ft-logo::after { content: ''; position: absolute; inset: -11px -8px; }
   .bd-ft-col ul { gap: 0; }
   .bd-ft-col h3 { margin-bottom: 8px; }
   .bd-ft-col a { display: inline-block; padding: 10px 0; background-origin: content-box; }

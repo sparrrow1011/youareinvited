@@ -51,24 +51,33 @@ export function PageShell({ children }: { children: ReactNode }) {
   );
 }
 
-type CtaLink = { href: string; label: string; external?: boolean };
+type CtaLink = { href: string; label: string; external?: boolean; download?: boolean };
+
+function Cta({ link, className }: { link: CtaLink; className: string }) {
+  const inner = (
+    <>
+      {link.label}
+      <Arrow />
+    </>
+  );
+  // a file is not a page: a plain link, so Next doesn't try to prefetch it
+  if (link.download) return <a href={link.href} download className={className}>{inner}</a>;
+  return (
+    <Link href={link.href} className={className} {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+      {inner}
+    </Link>
+  );
+}
 
 function CtaRow({ primary, secondary }: { primary?: CtaLink; secondary?: CtaLink }) {
   if (!primary && !secondary) return null;
-  const ext = (l: CtaLink) => (l.external ? { target: '_blank', rel: 'noreferrer' } : {});
   return (
     <div className="fx-actions">
       {primary && (
-        <Link href={primary.href} className="fx-pill" {...ext(primary)}>
-          {primary.label}
-          <Arrow />
-        </Link>
+        <Cta link={primary} className="fx-pill" />
       )}
       {secondary && (
-        <Link href={secondary.href} className="fx-link" {...ext(secondary)}>
-          {secondary.label}
-          <Arrow />
-        </Link>
+        <Cta link={secondary} className="fx-link" />
       )}
     </div>
   );
