@@ -9,6 +9,7 @@ import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import HostYourOwn from './HostYourOwn';
 import { rememberInvite } from '@/lib/rememberedInvite';
+import GuestWishes from './GuestWishes';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import { greetingName } from '@/lib/greeting';
 import { LOOKS, pageColourVars } from '@/themes/colourways';
@@ -21,7 +22,7 @@ const ThemeRenderer = dynamic(() => import('@/components/ThemeRenderer'), {
 const PhotoGallery = dynamic(() => import('@/components/PhotoGallery'));
 
 
-type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts' | 'photos';
+type SectionKey = 'top' | 'reply' | 'pass' | 'day' | 'gifts' | 'photos' | 'wishes';
 
 type RsvpForm = {
   attending: boolean;
@@ -322,7 +323,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const removeDetails = async () => {
     if (preview) return;
     const ok = window.confirm(
-      `Remove your phone number, meal choice, allergies, notes and any photos you added${celebration ? ', from every event' : ''}? `
+      `Remove your phone number, meal choice, allergies, notes, and any photos or wishes you added${celebration ? ', from every event' : ''}? `
       + 'Your contact details and messages on gifts and aso-ebi orders go too, so the host may not be able to reach you '
       + 'about an order. The host keeps your name so you can still get in at the gate. You will not get messages about '
       + `${celebration ? 'these events' : 'this event'}.`,
@@ -457,9 +458,13 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   }
 
   const showForm = !replied || editing;
+  const wishesOn = Boolean(invitation.event_wishes_mode && invitation.event_wishes_mode !== 'off');
+  const wishesPublic = wishesOn ? ` Other guests can read ${remembrance ? 'your tribute' : 'what you write in the guestbook'}.` : '';
+  const wishesNav = { key: 'wishes' as const, icon: remembrance ? 'local_florist' : 'edit_note', label: remembrance ? 'Tributes' : 'Wishes' };
   const navItems: { key: SectionKey; icon: string; label: string }[] = over ? [
     { key: 'top', icon: 'favorite', label: 'Thanks' },
     ...(galleryOn ? [{ key: 'photos' as const, icon: 'photo_library', label: 'Photos' }] : []),
+    ...(wishesOn ? [wishesNav] : []),
     ...(hasGifts ? [{ key: 'gifts' as const, icon: remembrance ? 'volunteer_activism' : 'redeem', label: remembrance ? 'Support' : 'Gifts' }] : []),
   ] : [
     { key: 'top', icon: 'mail', label: 'Invite' },
@@ -468,6 +473,8 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     { key: 'day', icon: 'location_on', label: 'Venue' },
     ...(hasGifts ? [{ key: 'gifts' as const, icon: remembrance ? 'volunteer_activism' : 'redeem', label: remembrance ? 'Support' : 'Gifts' }] : []),
   ];
+  // The bottom bar fits five; before the event the guestbook takes a place only if there is one.
+  if (!over && wishesOn && navItems.length < 5) navItems.push(wishesNav);
 
   const markLetter = hostLogo
     ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={hostLogo} alt="" />
@@ -525,6 +532,12 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         )}
         {uploadError && <p className="gp-err" role="alert">{uploadError}</p>}
       </div>
+    </section>
+  );
+
+  const wishesSection = wishesOn && (
+    <section className="gp-sec" ref={set('wishes')} data-sec="wishes">
+      <GuestWishes key={invitation.id} invitation={invitation} remembrance={remembrance} forEvent={forEvent} preview={preview} />
     </section>
   );
 
@@ -637,6 +650,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         <div className="gp-left">
         {/* After the event the photos lead the page (B5). */}
         {over && photosSection}
+        {over && !galleryOn && wishesSection}
 
         {!over && (<>
         {/* ── Reply ── */}
@@ -1013,6 +1027,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           </section>
         )}
 
+        {(!over || galleryOn) && wishesSection}
         {!over && photosSection}
 
         </div>
@@ -1045,12 +1060,12 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                   ? 'You removed your details from every event. The host keeps your name for the gate. If you have added '
                     + 'anything since, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                   : 'The host added your name and phone number to send you this invitation. Your replies, meal choices, '
-                    + 'allergies and notes are shared only with the host and their team.')
+                    + `allergies and notes are shared only with the host and their team.${wishesPublic}`)
                 : invitation.details_removed_at
                 ? 'You removed your details. The host keeps your name for the gate. If you have added anything since, such '
-                  + 'as a note or a photo, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
+                  + 'as a note, a photo or a wish, you can remove that too. Gifts and aso-ebi orders can also be cleared from their own page.'
                 : 'The host added your name and phone number to send you this invitation. Your reply, meal choice, '
-                  + 'allergies and notes are shared only with the host and their team for this event.'}
+                  + `allergies and notes are shared only with the host and their team for this event.${wishesPublic}`}
             </p>
             <button type="button" className="gp-ghost" onClick={removeDetails} disabled={removing || preview}>
               <Icon name="person_remove" />

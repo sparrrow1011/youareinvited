@@ -45,7 +45,7 @@ from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
-from . import photo_wall, wallet
+from . import photo_wall, wallet, wishes
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
 from .branding import brand_payload
@@ -337,7 +337,7 @@ class InvitationViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ('retrieve', 'check_in', 'track_share', 'rsvp', 'remove_my_details',
-                           'wallet_apple', 'wallet_google'):
+                           'wallet_apple', 'wallet_google', 'guest_wishes'):
             # Guests can view their invitation; check_in handles its own auth logic
             return []
         if self.action in ('admin_undo_check_in', 'regenerate_images'):
@@ -432,6 +432,12 @@ class InvitationViewSet(viewsets.ModelViewSet):
         else:
             privacy.remove_guest_details(invitation)
         return Response(InvitationSerializer(invitation, context={'request': request}).data)
+
+    @action(detail=True, methods=['get', 'put', 'delete'], url_path='wishes',
+            permission_classes=[], authentication_classes=[])
+    def guest_wishes(self, request, pk=None):
+        """/api/invitations/{id}/wishes/ — read the guestbook; write, change or delete your own wish."""
+        return wishes.guest_wishes(request, pk)
 
     @action(detail=True, methods=['get'], url_path='wallet/apple',
             permission_classes=[], authentication_classes=[])
@@ -1418,6 +1424,19 @@ class EventViewSet(viewsets.ModelViewSet):
         response = HttpResponse(buf.read(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{event_slug}-photos.zip"'
         return response
+
+    @action(detail=True, methods=['get'], url_path='wishes')
+    def wishes(self, request, pk=None):
+        """GET /api/events/{id}/wishes/ — the whole guestbook, for hosts."""
+        return wishes.host_list(request, self.get_object())
+
+    @action(detail=True, methods=['get'], url_path='wishes/export')
+    def wishes_export(self, request, pk=None):
+        return wishes.host_export(self.get_object())
+
+    @action(detail=True, methods=['patch', 'delete'], url_path=r'wishes/(?P<wish_id>[0-9a-f-]{36})')
+    def wish_detail(self, request, pk=None, wish_id=None):
+        return wishes.host_detail(request, self.get_object(), wish_id)
 
     @action(detail=True, methods=['get'], url_path='photo-qr')
     def photo_qr(self, request, pk=None):
