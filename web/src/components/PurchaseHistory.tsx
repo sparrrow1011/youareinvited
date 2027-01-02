@@ -13,7 +13,7 @@ const STATUS_LABEL: Record<PaymentRecord['status'], { text: string; className: s
 };
 
 /** The organizer's event upgrades paid through Paystack, newest first. */
-export default function PurchaseHistory() {
+export default function PurchaseHistory({ onSettled }: { onSettled?: () => void }) {
   const [payments, setPayments] = useState<PaymentRecord[] | null>(null);
   const [error, setError] = useState('');
 
@@ -21,8 +21,9 @@ export default function PurchaseHistory() {
     billingService
       .listPayments()
       .then(setPayments)
-      .catch(() => setError('Could not load your purchases.'));
-  }, []);
+      .catch(() => setError('Could not load your purchases.'))
+      .finally(() => onSettled?.());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <p className="text-sm text-on-secondary-container" role="alert">{error}</p>;
   if (!payments) return <p className="text-sm text-on-surface-variant" role="status">Loading purchases…</p>;

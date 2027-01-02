@@ -38,6 +38,7 @@ const SECTIONS = [
   { id: 'brand', label: 'Brand', icon: 'palette' },
   { id: 'profile', label: 'Profile', icon: 'person' },
   { id: 'plan', label: 'Plan & billing', icon: 'receipt_long' },
+  { id: 'refer', label: 'Refer a host', icon: 'redeem' },
   { id: 'security', label: 'Gate security', icon: 'shield_lock' },
   { id: 'ready', label: 'What’s ready', icon: 'task_alt' },
   { id: 'data', label: 'Your data', icon: 'database' },
@@ -48,6 +49,7 @@ export default function SettingsPage() {
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
+  const [historySettled, setHistorySettled] = useState(false);
 
   const [profileForm, setProfileForm] = useState({
     displayName: '',
@@ -350,7 +352,7 @@ export default function SettingsPage() {
 
         <div className="ba-st-wrap">
           <nav className="ba-st-nav" aria-label="Settings sections">
-            {SECTIONS.map((section) => (
+            {SECTIONS.filter((s) => s.id !== 'refer' || settings.referral_max_kobo > 0).map((section) => (
               <a key={section.id} href={`#${section.id}`} className="ba-st-nav-link">
                 <span className="material-symbols-outlined" aria-hidden="true">{section.icon}</span>
                 {section.label}
@@ -597,12 +599,12 @@ export default function SettingsPage() {
               </div>
               <div className="ba-st-history">
                 <h3 className="ba-gp-lbl">Purchase history</h3>
-                <PurchaseHistory />
+                <PurchaseHistory onSettled={() => setHistorySettled(true)} />
               </div>
             </section>
 
             {/* ── Bring another host ── */}
-            <ReferralCard className="ba-card ba-st-sec" />
+            <ReferralCard id="refer" ready={historySettled} className="ba-card ba-st-sec" />
 
             {/* ── Security ── */}
             <section id="security" className="ba-card ba-st-sec" aria-labelledby="st-security-title">

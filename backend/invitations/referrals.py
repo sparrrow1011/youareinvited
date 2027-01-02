@@ -186,7 +186,7 @@ def email_credit(credit_id: int) -> bool:
         message=(
             f'Hi,\n\nSomeone you invited to bidden has bought a plan, so you have earned {amount} of credit.\n\n'
             f'{usage}\n\n'
-            f'See your credit and your link in Settings: {settings.FRONTEND_URL.rstrip("/")}/settings\n\n'
+            f'See your credit and your link in Settings: {settings.FRONTEND_URL.rstrip("/")}/settings#refer\n\n'
             f'Thank you for sharing bidden.'
         ),
         from_email=settings.DEFAULT_FROM_EMAIL,

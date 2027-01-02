@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  eventService, authService, celebrationService, Event, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS,
+  eventService, authService, celebrationService, Event, AuthUser, resolveMediaUrl, canManageEvent, isEventOwner, ROLE_LABELS, formatNaira,
   type Attention, type AttentionItem, type ChecklistTab, type EventChecklist, type Celebration,
 } from '@/lib/api';
 import VerificationBanner from '@/components/VerificationBanner';
@@ -530,6 +530,19 @@ export default function DashboardPage() {
           </section>
         )}
 
+        {/* ── Bring another host: only for people who run an event, not gate-only ushers ── */}
+        {events.some(canManageEvent) && Boolean(user?.referral_max_kobo) && (
+          <aside className="ba-card ba-refer" aria-labelledby="refer-title">
+            <span className="ba-need-dot" aria-hidden="true">
+              <span className="material-symbols-outlined">redeem</span>
+            </span>
+            <div className="ba-refer-copy">
+              <h2 id="refer-title">Know someone planning an event?</h2>
+              <p>Share your link. When they pay for their first plan, you can earn up to {formatNaira(user!.referral_max_kobo)} in credit towards your own. Some plans don&apos;t count.</p>
+            </div>
+            <Link href="/settings#refer" className="ba-ghost">Get your link</Link>
+          </aside>
+        )}
       </main>
 
       {/* FAB */}
