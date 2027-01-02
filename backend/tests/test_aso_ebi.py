@@ -4,15 +4,17 @@ import hashlib
 import hmac
 import json
 import logging
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from invitations import asoebi, paystack
 from invitations.models import (
-    AsoEbi, AsoEbiOption, AsoEbiOrder, Celebration, CelebrationMember, Event, PayoutAccount,
+    AsoEbi, AsoEbiOption, AsoEbiOrder, Celebration, CelebrationMember, Event, Invitation, PayoutAccount,
 )
 
 pytestmark = pytest.mark.django_db
@@ -417,11 +419,102 @@ def test_payout_account_refused_while_switched_off(host, settings):
     assert response.status_code == 503
 
 
-def test_celebration_guest_page_links_open_aso_ebi(aso, celebration):
+def test_celebration_guest_page_links_open_aso_ebi(aso, fabric, celebration):
     from invitations.models import CelebrationGuest
     guest = CelebrationGuest.objects.create(celebration=celebration, name='Bisi')
     data = client_for().get(f'/api/celebration-guests/{guest.id}/').data
     assert data['aso_ebis'] == [{'id': str(aso.id), 'title': "Bride's family"}]
+
+
+# ── on a single event's guest page ────────────────────────────────────────
+
+
+def event_shop(user, event, title='Aso-ebi', **fields):
+    shop = AsoEbi.objects.create(event=event, title=title, created_by=user, **fields)
+    return shop, AsoEbiOption.objects.create(aso_ebi=shop, name='Lace', price_kobo=1000000)
+
+
+def guest_of(event, name='Bisi', **fields):
+    return Invitation.objects.create(event=event, name=name, **fields)
+
+
+def page_links(invitation):
+    return [a['title'] for a in client_for().get(f'/api/invitations/{invitation.id}/').data['aso_ebis']]
+
+
+@pytest.fixture
+def party(user):
+    return Event.objects.create(owner=user, name='Ada at 60', date=timezone.localdate() + timedelta(days=30))
+
+
+def test_single_event_guest_page_links_its_aso_ebi(user, party):
+    event_shop(user, party, 'Family lace')
+    other = Event.objects.create(owner=user, name='Other', date=timezone.localdate() + timedelta(days=9))
+    assert page_links(guest_of(party)) == ['Family lace']
+    assert page_links(guest_of(other)) == []
+
+
+def test_guest_page_hides_aso_ebi_that_cannot_be_ordered(user, party):
+    today = timezone.localdate()
+    event_shop(user, party, 'Last day', order_deadline=today)
+    event_shop(user, party, 'Too late', order_deadline=today - timedelta(days=1))
+    event_shop(user, party, 'Closed', is_open=False)
+    AsoEbi.objects.create(event=party, title='Nothing in it yet', created_by=user)
+    _, lace = event_shop(user, party, 'Items hidden')
+    AsoEbiOption.objects.filter(pk=lace.pk).update(is_active=False)
+    assert page_links(guest_of(party)) == ['Last day']
+
+
+def test_event_in_a_celebration_links_both(user, party, aso, fabric, celebration):
+    party.celebration = celebration
+    party.save()
+    event_shop(user, party, 'Party only')
+    assert page_links(guest_of(party)) == ["Bride's family", 'Party only']
+
+
+def test_order_from_a_single_event_page_is_erased_with_the_guests_details(user, party):
+    from invitations import guest_refs
+    shop, lace = event_shop(user, party)
+    guest, other = guest_of(party), guest_of(party, 'Tayo')
+    for person in (guest, other):  # a number the host never had, so only the link ties them
+        assert place(shop, (lace, 1), ref=guest_refs.ref_for(person), note='Size 12').status_code == 201
+    order = AsoEbiOrder.objects.get(invitation=guest)
+    assert client_for().post(f'/api/invitations/{guest.id}/remove-my-details/').status_code == 200
+    order.refresh_from_db()
+    assert (order.buyer_phone, order.note, order.buyer_name) == ('', '', 'Bisi Adeyemi')
+    assert AsoEbiOrder.objects.get(invitation=other).note == 'Size 12'
+
+
+def test_order_is_not_tied_to_a_guest_of_another_event(user, party):
+    from invitations import guest_refs
+    shop, lace = event_shop(user, party)
+    other = Event.objects.create(owner=user, name='Other', date=timezone.localdate() + timedelta(days=9))
+    place(shop, (lace, 1), ref=guest_refs.ref_for(guest_of(other)))
+    assert AsoEbiOrder.objects.get().invitation is None
+
+
+def test_celebration_guest_ordering_for_one_event_is_linked_to_both(user, party, celebration):
+    from invitations import guest_refs
+    from invitations.models import CelebrationGuest
+    party.celebration = celebration
+    party.save()
+    shop, lace = event_shop(user, party)
+    guest = CelebrationGuest.objects.create(celebration=celebration, name='Bisi')
+    invitation = guest_of(party, celebration_guest=guest)
+    for person in (guest, invitation):
+        place(shop, (lace, 1), ref=guest_refs.ref_for(person))
+    assert set(AsoEbiOrder.objects.values_list('celebration_guest', 'invitation')) == {(guest.pk, invitation.pk)}
+
+
+def test_guest_list_looks_up_aso_ebi_once(host, user, party):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    event_shop(user, party)
+    for n in range(4):
+        guest_of(party, f'Guest {n}')
+    with CaptureQueriesContext(connection) as queries:
+        assert host.get(f'/api/invitations/?event={party.id}').status_code == 200
+    assert sum('FROM "invitations_asoebi" ' in q['sql'] for q in queries) == 1
 
 
 # ── review fixes ──────────────────────────────────────────────────────────

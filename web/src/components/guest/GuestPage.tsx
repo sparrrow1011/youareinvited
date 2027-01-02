@@ -373,6 +373,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const remembrance = invitation.event_occasion === 'remembrance';
   const giftPage = invitation.gift_page;
   const giftLinks = invitation.event_gift_links || [];
+  // The celebration's list covers the minutes when this page is newer than the API.
+  const asoEbis = invitation.aso_ebis ?? celebration?.asoEbis ?? [];
+  const shopRef = celebration?.guestRef || invitation.guest_ref;
   const hasGifts = Boolean(giftPage) || giftLinks.length > 0;
   const schedule = invitation.event_schedule_items || [];
   const palette = colourSwatches(themeText(themeData.colours));
@@ -953,14 +956,14 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
         </section>
         )}
 
-        {/* ── Aso-ebi (celebration pages) ── */}
-        {!over && celebration && celebration.asoEbis.length > 0 && (
+        {/* ── Aso-ebi ── */}
+        {!over && asoEbis.length > 0 && (
           <section className="gp-sec">
             <div className="gp-box">
               <p className="gp-k">Aso-ebi</p>
               <h2 className="gp-h">Order the fabric for the day</h2>
-              {celebration.asoEbis.map((aso) => (
-                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}${celebration.guestRef ? `?ref=${celebration.guestRef}` : ''}`}>
+              {asoEbis.map((aso) => (
+                <a key={aso.id} className="gp-gift" href={`/a/${aso.id}${shopRef ? `?ref=${shopRef}` : ''}`}>
                   <Icon name="checkroom" />
                   <div><b>{aso.title}</b></div>
                   <span className="go"><Icon name="arrow_forward" /></span>

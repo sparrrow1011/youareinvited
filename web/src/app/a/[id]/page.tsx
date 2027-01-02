@@ -37,7 +37,7 @@ export default function AsoEbiShopPage() {
   const [payOnline, setPayOnline] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
-  // Set when a guest came from their own celebration page.
+  // Set when a guest came from their own guest page.
   const [from, setFrom] = useState<GuestRef>({});
 
   useEffect(() => {
