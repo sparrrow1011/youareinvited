@@ -9,9 +9,11 @@ interface PhotoGalleryProps {
   photos: EventPhoto[];
   onDelete?: (photoId: string) => void; // if provided, shows ✕ button per photo
   showUploaderName?: boolean;           // if true, shows uploader name below each thumbnail
+  /** Host, photo wall on: a Show/Hide button under each photo. */
+  wall?: { review: boolean; onSet: (photo: EventPhoto, state: 'shown' | 'hidden') => void };
 }
 
-export default function PhotoGallery({ photos, onDelete, showUploaderName }: PhotoGalleryProps) {
+export default function PhotoGallery({ photos, onDelete, showUploaderName, wall }: PhotoGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const closeLightbox = useCallback(() => setLightboxIndex(null), []);
@@ -72,6 +74,17 @@ export default function PhotoGallery({ photos, onDelete, showUploaderName }: Pho
                 {photo.uploaded_by_name}
               </p>
             )}
+            {wall && (() => {
+              const up = wall.review ? photo.wall_state === 'shown' : photo.wall_state !== 'hidden';
+              return (
+                <button type="button" className={`ba-pw-set${up ? '' : ' is-off'}`}
+                  aria-label={`${up ? 'Hide' : 'Show'} photo ${index + 1}${photo.uploaded_by_name ? ` from ${photo.uploaded_by_name}` : ''} ${up ? 'from' : 'on'} the photo wall`}
+                  onClick={() => wall.onSet(photo, up ? 'hidden' : 'shown')}>
+                  <span>{up ? 'On the wall' : photo.wall_state === 'hidden' ? 'Hidden' : 'Waiting'}</span>
+                  <b>{up ? 'Hide' : 'Show'}</b>
+                </button>
+              );
+            })()}
           </div>
         ))}
       </div>

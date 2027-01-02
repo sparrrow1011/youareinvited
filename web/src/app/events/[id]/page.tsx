@@ -1215,6 +1215,8 @@ export default function EventPage() {
                 }
               }}
               downloadAllUrl={eventService.photosDownloadUrl(event.id)}
+              onRefresh={() => { eventService.listPhotosAsOwner(event.id).then(setEventPhotos).catch(() => undefined); }}
+              onPhotoChange={(photo) => setEventPhotos((prev) => prev.map((p) => (p.id === photo.id ? photo : p)))}
             />
           )}
 

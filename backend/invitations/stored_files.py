@@ -27,7 +27,7 @@ def event_files(events) -> list[tuple[str, str]]:
     """(storage, name) for every file belonging to these events."""
     return [
         *_names(Invitation.objects.filter(event__in=events), 'qr_code', 'e_invite_image'),
-        *_names(EventPhoto.objects.filter(event__in=events), 'image'),
+        *_names(EventPhoto.objects.filter(event__in=events), 'image', 'screen_image'),
         *_names(CardPrint.objects.filter(event__in=events), 'file', storage=PRIVATE),
         *_names(AsoEbiOption.objects.filter(aso_ebi__event__in=events), 'image'),
         *_names(WishlistItem.objects.filter(gift_page__event__in=events), 'image'),

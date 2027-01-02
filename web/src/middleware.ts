@@ -12,8 +12,8 @@ const HOME_PAGE_ROUTE = '/home-page';
 // /c/ is a celebration guest's own page (all their events in one link).
 // /a/ is an aso-ebi order page anyone with the link can use; /o/ is a buyer's own order.
 // /g/ is a gift page anyone with the link can give on; /gift/ is a giver's own gift.
-// /wall/ is the gift wall for a screen at the venue (secret link).
-const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/'];
+// /wall/ is the gift wall for a screen at the venue (secret link); /photo-wall/ the photo one.
+const PUBLIC_PREFIXES = ['/invite/', '/invitation/', '/security/event/', '/templates/', '/join/', '/c/', '/a/', '/o/', '/g/', '/gift/', '/wall/', '/photo-wall/'];
 // The venue's photo code: guests add photos with their invitation, not an account.
 const GUEST_PHOTOS = /^\/events\/[^/]+\/photos\/?$/;
 const PUBLIC_API_PATTERNS = [
@@ -25,6 +25,7 @@ const PUBLIC_API_PATTERNS = [
   /^\/api\/gift-shop\/[^/]+\/(?:gifts\/)?$/,
   /^\/api\/gifts\/[^/]+\/(?:transfer-sent\/|remove-my-details\/|wall\/|pay\/|verify\/)?$/,
   /^\/api\/gift-wall\/[^/]+\/$/,
+  /^\/api\/photo-wall\/[^/]+\/$/,
   /^\/api\/signup-prompts\/$/,
 ];
 

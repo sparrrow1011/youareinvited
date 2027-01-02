@@ -31,3 +31,4 @@
   .ba-app .ba-gph-tabs { width: 100%; }
   .ba-app .ba-gph-tab { flex: 1; }
 }
+.ba-app .ba-gph-wall { margin: 14px 0 0; text-align: center; font-size: 0.8125rem; line-height: 1.5; color: var(--plum); }

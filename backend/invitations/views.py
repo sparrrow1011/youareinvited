@@ -45,7 +45,7 @@ from . import reminders as reminder_logic
 from . import gate as gate_logic
 from . import checklist as checklist_logic
 from . import privacy
-from . import wallet
+from . import photo_wall, wallet
 from .limits import GuestThrottle, Guesses, PhotoUploadThrottle, too_many_guesses
 from .stored_files import delete_when_committed, event_files
 from .branding import brand_payload
@@ -1311,6 +1311,7 @@ class EventViewSet(viewsets.ModelViewSet):
                     'image_url': p.image.url,
                     'uploaded_at': p.uploaded_at.isoformat(),
                     'uploaded_by_name': p.uploaded_by.name if p.uploaded_by else None,
+                    **({'wall_state': p.wall_state} if is_owner else {}),
                 }
                 for p in photos_qs
             ]
@@ -1357,6 +1358,8 @@ class EventViewSet(viewsets.ModelViewSet):
             uploaded_by=invitation,
             image=image,
         )
+        if event.photo_wall_on:
+            photo_wall.make_copy(photo)  # now, not in a job: the screen is waiting for it
         return Response(
             {
                 'id': str(photo.id),
@@ -1368,16 +1371,26 @@ class EventViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=True,
-        methods=['delete'],
+        methods=['patch', 'delete'],
         url_path=r'photos/(?P<photo_id>[^/.]+)',
     )
     def delete_photo(self, request, pk=None, photo_id=None):
-        """DELETE /api/events/{id}/photos/{photo_id}/ — hosts only."""
+        """DELETE /api/events/{id}/photos/{photo_id}/ — hosts only. PATCH {wall_state} shows or
+        hides it on the photo wall."""
         event = self.get_object()  # EventRolePermission: owner, co-host or planner
         photo = get_object_or_404(EventPhoto, pk=photo_id, event=event)
+        if request.method == 'PATCH':
+            return photo_wall.set_state(request, photo)
         photo.image.delete(save=False)
+        if photo.screen_image:
+            photo.screen_image.delete(save=False)
         photo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['get', 'patch'], url_path='photo-wall')
+    def photo_wall_settings(self, request, pk=None):
+        """/api/events/{id}/photo-wall/ — the live photo wall, for hosts."""
+        return photo_wall.host_settings(request, self.get_object())
 
     @action(detail=True, methods=['get'], url_path='photos-download')
     def photos_download(self, request, pk=None):

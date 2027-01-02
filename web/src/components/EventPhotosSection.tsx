@@ -1,8 +1,10 @@
 'use client';
 
-import type { Event, EventPhoto } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { photoWallService, type Event, type EventPhoto, type PhotoWallSettings } from '@/lib/api';
 import { supportEmail } from '@/lib/site';
 import PhotoGallery from '@/components/PhotoGallery';
+import PhotoWallCard from '@/components/PhotoWallCard';
 import Dialog from '@/components/Dialog';
 import './bidden/sharing.css';
 import './bidden/photos.css';
@@ -17,6 +19,9 @@ export interface EventPhotosSectionProps {
   onToggleVenueQr: (open: boolean) => void;
   onDeletePhoto: (photoId: string) => Promise<void>;
   downloadAllUrl: string;
+  /** Loads the album again quietly, to pick up photos guests just added. */
+  onRefresh: () => void;
+  onPhotoChange: (photo: EventPhoto) => void;
   /** Opens the upgrade dialog from the paid-feature panel. */
   onUpgrade?: () => void;
 }
@@ -41,8 +46,48 @@ export default function EventPhotosSection({
   onToggleVenueQr,
   onDeletePhoto,
   downloadAllUrl,
+  onRefresh,
+  onPhotoChange,
   onUpgrade,
 }: EventPhotosSectionProps) {
+  const [wall, setWall] = useState<PhotoWallSettings | null>(null);
+  const [wallError, setWallError] = useState('');
+  const refresh = useRef(onRefresh);
+  refresh.current = onRefresh;
+  const hasAlbum = Boolean(event.features?.gallery);
+  const wallOn = Boolean(wall?.on);
+
+  useEffect(() => {
+    if (!hasAlbum) return;
+    let current = true;
+    photoWallService.settings(event.id)
+      .then((data) => { if (current) setWall(data); })
+      .catch(() => undefined);  // the album still works without it
+    return () => { current = false; };
+  }, [event.id, hasAlbum]);
+
+  // During the party the hosts need to see new photos without reloading.
+  useEffect(() => {
+    if (!wallOn) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      refresh.current();
+      photoWallService.settings(event.id).then(setWall).catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [event.id, wallOn]);
+
+  const setOnWall = async (photo: EventPhoto, state: 'shown' | 'hidden') => {
+    setWallError('');
+    try {
+      await photoWallService.setPhoto(event.id, photo.id, state);
+      onPhotoChange({ ...photo, wall_state: state });
+      if (wall?.review && !photo.wall_state) setWall({ ...wall, waiting: Math.max(wall.waiting - 1, 0) });
+    } catch {
+      setWallError('Could not change that photo. Please try again.');
+    }
+  };
+
   if (!event.features?.gallery) {
     return (
       <section aria-labelledby="photos-locked-title" className="ba-ph-locked">
@@ -104,7 +149,7 @@ export default function EventPhotosSection({
           </div>
         </header>
 
-        {error && <p className="ba-sh-err ba-ph-err" role="alert">{error}</p>}
+        {(error || wallError) && <p className="ba-sh-err ba-ph-err" role="alert">{error || wallError}</p>}
 
         {loading ? (
           <div className="ba-ph-skel" role="status" aria-label="Loading photos">
@@ -123,11 +168,14 @@ export default function EventPhotosSection({
           </div>
         ) : (
           <div className="ba-ph-grid">
-            <PhotoGallery photos={photos} onDelete={onDeletePhoto} />
+            <PhotoGallery photos={photos} onDelete={onDeletePhoto} showUploaderName={wallOn}
+              wall={wall?.on ? { review: wall.review, onSet: setOnWall } : undefined} />
           </div>
         )}
       </section>
 
+      <div className="ba-pw-col">
+      {wall?.available && <PhotoWallCard eventId={event.id} wall={wall} onChange={setWall} />}
       <aside aria-labelledby="photos-how-title" className="ba-ph-how">
         <p id="photos-how-title" className="ba-kicker">How it works</p>
         <ol className="ba-ph-steps">
@@ -146,6 +194,7 @@ export default function EventPhotosSection({
           ))}
         </ol>
       </aside>
+      </div>
 
       {showVenueQr && (
         <Dialog

@@ -21,6 +21,7 @@ const PRIVACY_SECTIONS = [
       'We collect organizer account details such as name, email address, login credentials, profile settings, plan information, and support communications.',
       'We also collect event and guest data supplied by organizers, including event details, invitation designs, guest names, phone numbers, seat assignments, guest tags, invitation links, check-in status, and invitation performance metrics such as views and share activity.',
       'Guests may give us their RSVP, the number of people coming, meal choices, allergies and notes for the host when they reply on their invitation page.',
+      'Guests can add photos to an event’s album. The organizer and other guests can see them with the name of the guest who added them, and the organizer can show them on a screen at the venue.',
     ],
     bullets: [
       'Account information used to authenticate users and manage subscriptions.',
