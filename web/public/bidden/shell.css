@@ -148,6 +148,14 @@ html.bd-lock { overflow: hidden; scrollbar-gutter: stable; }
 .bd-ft-bot a { opacity: 0.7; transition: opacity 0.2s; }
 .bd-ft-bot a:hover { opacity: 1; }
 .bd-ft-giant { display: block; color: rgb(74 47 58 / 0.07); margin: 0 0 -13% -1%; width: 102%; height: auto; aspect-ratio: 206 / 58; pointer-events: none; }
+/* finger-sized links on phones and tablets */
+@media (max-width: 860px), (pointer: coarse) {
+  .bd-ft-col ul { gap: 0; }
+  .bd-ft-col h3 { margin-bottom: 8px; }
+  .bd-ft-col a { display: inline-block; padding: 10px 0; background-origin: content-box; }
+  .bd-ft-bot nav { gap: 0 22px; }
+  .bd-ft-bot a { display: inline-block; padding: 14px 0; }
+}
 @media (max-width: 860px) { .bd-ft-top { grid-template-columns: 1fr 1fr; } .bd-ft-brand { grid-column: 1 / -1; } }
 @media (max-width: 420px) { .bd-ft-bot { flex-direction: column; align-items: flex-start; } }
 
