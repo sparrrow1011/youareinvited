@@ -182,6 +182,29 @@ def list_plans(request):
     return Response(data)
 
 
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_pricing(request):
+    """GET /api/pricing/ — what the public pricing page shows: everything on sale now."""
+    from .guest_packs import PACK_SIZE
+    from .models import PlannerPlan
+    from .planner import PlannerPlanSerializer
+    from .plans import PLANNER_REMINDER_LIMIT
+
+    return Response({
+        'free_guest_limit': FREE_GUEST_LIMIT,
+        'pack_size': PACK_SIZE,
+        # False while plans where the app sends the invitations can't be bought.
+        'sending_ready': messaging.whatsapp_configured(),
+        'reminders_ready': messaging.usable_channel(
+            messaging.CHANNEL_WHATSAPP, messaging.reminder_channels(),
+        ) is not None,
+        'tiers': PlanTierSerializer(PlanTier.objects.filter(is_active=True), many=True).data,
+        'planner_plans': PlannerPlanSerializer(PlannerPlan.objects.filter(is_active=True), many=True).data,
+        'planner_reminder_limit': PLANNER_REMINDER_LIMIT,
+    })
+
+
 def _checkout_response(payment: Payment) -> Response:
     return Response({
         'authorization_url': payment.authorization_url,

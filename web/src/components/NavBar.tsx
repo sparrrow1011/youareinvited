@@ -21,6 +21,7 @@ export const NAV_LINKS = [
   { label: 'Features', href: '/features' },
   { label: 'How it works', href: '/how-it-works' },
   { label: 'Templates', href: '/templates' },
+  { label: 'Pricing', href: '/pricing' },
   { label: 'Guests', href: '/guest-experience' },
 ];
 

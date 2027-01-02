@@ -24,6 +24,7 @@ router.register(r'gift-pages', gifts.GiftPageViewSet, basename='gift-pages')
 
 urlpatterns = [
     path('plans/', billing.list_plans),
+    path('pricing/', billing.public_pricing),
     path('payments/', billing.list_payments),
     path('payments/verify/', billing.verify_payment),
     path('payments/paystack/webhook/', billing.paystack_webhook),

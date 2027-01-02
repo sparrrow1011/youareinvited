@@ -1,0 +1,37 @@
+/* Public pricing page. Builds on the .fx kit in components/bidden/editorial.css. */
+.pr-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 2.5vw, 36px); }
+.pr-way { display: flex; flex-direction: column; align-items: flex-start; }
+.pr-way-body { margin-top: 0.8rem; font-size: 1.0625rem; line-height: 1.5; max-width: 30em; }
+
+/* A price list, like a menu card */
+.pr-list { width: 100%; margin: 1.8rem 0 0; }
+.pr-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 16px 0 14px; border-top: 1px solid var(--line); }
+.pr-list > div:last-child { border-bottom: 1px solid var(--line); }
+.pr-list dt { font-size: 1.0625rem; line-height: 1.35; }
+.pr-list dt small { display: block; margin-top: 2px; font-size: 0.9375rem; color: var(--accent); }
+.pr-list dd {
+  margin: 0; flex: none; font-family: var(--serif); font-weight: 400; color: var(--ink);
+  font-size: clamp(1.55rem, 2.3vw, 2.1rem); line-height: 1; font-variant-numeric: lining-nums tabular-nums;
+}
+
+.pr-perks { list-style: none; margin: 1.6rem 0 2.2rem; padding: 0; display: grid; gap: 10px; }
+.pr-perks li { position: relative; padding-left: 24px; font-size: 1.0625rem; line-height: 1.45; }
+.pr-perks li::before { content: ''; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.pr-way > .fx-pill, .pr-soon { margin-top: auto; }
+.pr-soon { font-weight: 400; color: var(--accent); }
+
+.pr-every { list-style: none; margin-bottom: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(24px, 3vw, 48px); }
+.pr-every li { padding-top: 18px; border-top: 1px solid var(--line); }
+.pr-every h3 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.4rem, 1.8vw, 1.7rem); line-height: 1.15; color: var(--ink); }
+.pr-every p { margin-top: 0.6rem; font-size: 1.0625rem; line-height: 1.5; }
+
+.pr-planner { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 28px clamp(40px, 6vw, 96px); align-items: start; }
+.pr-planner .pr-list, .pr-planner .pr-perks { margin: 0; }
+
+@media (max-width: 899px) {
+  .pr-ways, .pr-planner { grid-template-columns: 1fr; }
+  .pr-every { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .pr-every { grid-template-columns: 1fr; }
+}
