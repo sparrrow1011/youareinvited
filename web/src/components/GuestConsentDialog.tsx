@@ -33,16 +33,21 @@ export default function GuestConsentDialog({ open, busy, error, onCancel, onConf
         </div>
       </div>
       <p className="ba-dlg-sub">
-        We store your guests&apos; names and phone numbers only to send their invitations, reminders and
-        gate passes for this {noun}. Guests can remove their details from their invitation page at any time.
+        We use your guests&apos; names and phone numbers only for this {noun}: to send their invitations,
+        RSVP reminders and event updates by WhatsApp or SMS, and for their gate passes. Our servers and some
+        messaging providers are outside Nigeria. Guests can remove their details from their invitation page
+        at any time, and contact details are erased 6 months after the {noun}.
       </p>
       <p className="ba-dlg-quote">
-        I have my guests&apos; permission to share their names and phone numbers with bidden so it can send
-        their invitations.
+        I have a lawful reason to share my guests&apos; names and phone numbers with bidden (for example,
+        their permission), and they may receive invitations, reminders and updates from bidden for
+        this {noun}. For any children on my list, a parent or guardian agrees.
       </p>
       <p className="ba-dlg-fine">
         Read our{' '}
-        <Link href="/privacy" target="_blank">Privacy Policy</Link>.
+        <Link href="/privacy" target="_blank">Privacy Policy</Link>
+        {' '}and the data processing terms in our{' '}
+        <Link href="/terms#data-processing-terms" target="_blank">Terms</Link>.
         We ask once for each {noun}.
       </p>
       {error && <p className="ba-dlg-err" role="alert">{error}</p>}

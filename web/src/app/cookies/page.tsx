@@ -12,7 +12,7 @@ const COOKIE_SECTIONS = [
     title: 'The short version',
     paragraphs: [
       'bidden uses only the cookies and browser storage it needs to work. We have no analytics, advertising or tracking cookies, so there is nothing to switch on or off.',
-      'Opening an invitation as a guest sets no cookies. Your browser only remembers that you have seen the opening animation.',
+      'Opening an invitation as a guest sets no cookies. Your browser only remembers which invitation is yours and that you have seen its opening animation.',
     ],
   },
   {
@@ -23,6 +23,7 @@ const COOKIE_SECTIONS = [
       'Gate cookie and pass: keep ushers signed in to the gate page. The cookie lasts 12 hours.',
       'Gate data: the guest list, check-ins, and the usher’s name and gate are kept on the usher’s device, with a copy of the gate page, so check-in works without internet. They stay until you clear your browser data.',
       'Invitation opening: remembers that you have seen an invitation’s opening animation, so it plays only once. It stays until you clear your browser data.',
+      'Your invitation: remembers which invitation is yours for an event, so the photo code at the venue opens straight to your page. It stays until you clear your browser data.',
       'Homepage intro: remembers that you have seen the opening animation, until you close the tab.',
       'Support checklist: remembers the steps you ticked on the Support page, until you clear your browser data.',
     ],
@@ -47,7 +48,7 @@ export default function CookiesPage() {
       eyebrow="Cookies"
       title="Cookies"
       description="What bidden stores in your browser, and why."
-      lastUpdated="December 30, 2026"
+      lastUpdated="January 2, 2027"
       sections={[...COOKIE_SECTIONS]}
     />
   );
