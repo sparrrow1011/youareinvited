@@ -8,6 +8,7 @@ import { signupHref } from '@/lib/signupSource';
 import { colourSwatches } from '@/themes/shared';
 import LegalFooterLinks from '@/components/LegalFooterLinks';
 import HostYourOwn from './HostYourOwn';
+import MealPicker, { mealsChosen, sameMeals, type MealChoices } from './MealPicker';
 import GuestReveal, { rememberReveal, shouldReveal } from './GuestReveal';
 import { greetingName } from '@/lib/greeting';
 import { LOOKS, pageColourVars } from '@/themes/colourways';
@@ -26,6 +27,7 @@ type RsvpForm = {
   attending: boolean;
   guest_count: number;
   meal_preference: string;
+  meal_choices: MealChoices;
   allergies: string;
   allergies_consent: boolean;
   needs_parking: boolean;
@@ -42,6 +44,7 @@ function formFrom(invitation: Invitation): RsvpForm {
     attending: Boolean(invitation.rsvp_responded_at && invitation.rsvp_attending),
     guest_count: invitation.rsvp_guest_count || 1,
     meal_preference: invitation.meal_preference || '',
+    meal_choices: invitation.meal_choices || {},
     allergies: invitation.allergies || '',
     allergies_consent: Boolean(invitation.allergies_consent_at),
     needs_parking: invitation.needs_parking || false,
@@ -256,6 +259,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
   const partySize = invitation.party_size || 1;
   const replied = Boolean(invitation.rsvp_responded_at);
   const attending = replied && invitation.rsvp_attending;
+  const menu = invitation.event_meal_menu || [];
+  const tooManyMeals = menu.length > 0 && mealsChosen(rsvpForm.meal_choices) > rsvpForm.guest_count;
+  const mealsChanged = menu.length > 0 && !sameMeals(rsvpForm.meal_choices, invitation.meal_choices || {});
 
   const saveRsvp = async (nextForm: RsvpForm = rsvpForm): Promise<boolean> => {
     if (preview) return false;
@@ -268,13 +274,27 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
     setSavingRsvp(true);
     setRsvpError('');
     try {
-      const updated = await invitationService.rsvp(invitation.id, nextForm);
+      // With a menu, guests pick dishes instead of typing a meal. Send only the one they can see.
+      const { meal_choices, meal_preference, ...details } = nextForm;
+      const updated = await invitationService.rsvp(invitation.id, {
+        ...details, ...(menu.length ? { meal_choices } : { meal_preference }),
+      });
       onChange?.(updated);
       setRsvpSaved(true);
       setEditing(false);
       return true;
-    } catch {
-      setRsvpError('Could not save your reply. Please try again.');
+    } catch (err) {
+      const mealError = (err as { response?: { data?: { meal_choices?: string[] } } })?.response?.data?.meal_choices?.[0];
+      if (mealError) {
+        // The host changed the menu while this page was open: show the new one.
+        const forId = invitation.id;
+        const fresh = await invitationService.getById(forId).catch(() => null);
+        if (fresh && shownId.current === forId) {
+          onChange?.(fresh);
+          setRsvpForm((f) => ({ ...f, meal_choices: fresh.meal_choices || {} }));
+        }
+      }
+      setRsvpError(typeof mealError === 'string' ? mealError : 'Could not save your reply. Please try again.');
       return false;
     } finally {
       setSavingRsvp(false);
@@ -694,17 +714,32 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                       </div>
                     )}
 
+                    {menu.length > 0 && (
+                      <MealPicker
+                        menu={menu}
+                        choices={rsvpForm.meal_choices}
+                        people={rsvpForm.guest_count}
+                        disabled={preview || savingRsvp}
+                        onChange={(meal_choices) => {
+                          setRsvpSaved(false);
+                          setRsvpForm((f) => ({ ...f, meal_choices }));
+                        }}
+                      />
+                    )}
+
                     <button type="button" className="gp-more" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
-                      Food, allergies and a note for the host
+                      {menu.length > 0 ? 'Allergies and a note for the host' : 'Food, allergies and a note for the host'}
                       <Icon name="expand_more" />
                     </button>
                     {moreOpen && (
                       <div className="gp-form">
-                        <label>
-                          Meal choice
-                          <input type="text" value={rsvpForm.meal_preference} placeholder="e.g. Chicken, vegetarian" disabled={preview}
-                            onChange={(e) => setRsvpForm((f) => ({ ...f, meal_preference: e.target.value }))} />
-                        </label>
+                        {menu.length === 0 && (
+                          <label>
+                            Meal choice
+                            <input type="text" value={rsvpForm.meal_preference} placeholder="e.g. Chicken, vegetarian" maxLength={120} disabled={preview}
+                              onChange={(e) => setRsvpForm((f) => ({ ...f, meal_preference: e.target.value }))} />
+                          </label>
+                        )}
                         <label>
                           Allergies
                           <input type="text" value={rsvpForm.allergies} placeholder="Anything the kitchen should know" maxLength={500} disabled={preview}
@@ -741,9 +776,9 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                         </label>
                       </div>
                     )}
-                    {(moreOpen || rsvpForm.guest_count !== (invitation.rsvp_guest_count || 1)) && (
+                    {(moreOpen || mealsChanged || rsvpForm.guest_count !== (invitation.rsvp_guest_count || 1)) && (
                       <div className="gp-form">
-                        <button type="button" className="gp-save" onClick={() => saveRsvp()} disabled={savingRsvp || preview}>
+                        <button type="button" className="gp-save" onClick={() => saveRsvp()} disabled={savingRsvp || preview || tooManyMeals}>
                           {savingRsvp ? 'Saving…' : 'Save'}
                         </button>
                       </div>

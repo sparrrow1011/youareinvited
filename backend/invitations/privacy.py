@@ -97,6 +97,7 @@ def remove_guest_details(invitation: Invitation) -> Invitation:
     _erase_photos(EventPhoto.objects.filter(uploaded_by=invitation))
     invitation.phone_number = None
     invitation.meal_preference = ''
+    invitation.meal_choices = None
     invitation.allergies = ''
     invitation.allergies_consent_at = None
     invitation.rsvp_note = ''
@@ -104,7 +105,7 @@ def remove_guest_details(invitation: Invitation) -> Invitation:
     invitation.needs_hotel_info = False
     invitation.details_removed_at = timezone.now()
     invitation.save(update_fields=[
-        'phone_number', 'meal_preference', 'allergies', 'allergies_consent_at', 'rsvp_note',
+        'phone_number', 'meal_preference', 'meal_choices', 'allergies', 'allergies_consent_at', 'rsvp_note',
         'needs_parking', 'needs_hotel_info', 'details_removed_at', 'updated_at',
     ])
     # Message history keeps the outcome but not the number.

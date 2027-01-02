@@ -397,6 +397,7 @@ export interface Event {
   hashtag?: string;
   /** Shown on the guest page from the day after the event. Empty = a default message. */
   thank_you_message?: string;
+  meal_menu?: MealDish[];
   /** What kind of event: picks the starting template and invite wording. */
   occasion?: Occasion | '';
   /** When a host confirmed they may share their guests' details (NDPA). Needed before adding guests. */
@@ -442,6 +443,8 @@ export interface EventCreate {
   travel_note?: string;
   dress_code?: string;
   hashtag?: string;
+  /** Leave a dish's id out to add a new one. */
+  meal_menu?: Array<Omit<MealDish, 'id'> & { id?: string }>;
   thank_you_message?: string;
   occasion?: Occasion | '';
   theme_hero_image?: File | string | null;
@@ -585,6 +588,12 @@ export const eventService = {
     await api.delete(`/events/${eventId}/photos/${photoId}/`);
   },
 
+  /** What guests chose from the menu. */
+  meals: async (eventId: string): Promise<EventMeals> => (await api.get(`/events/${eventId}/meals/`)).data,
+
+  mealsExport: async (eventId: string): Promise<Blob> =>
+    (await api.get(`/events/${eventId}/meals/export/`, { responseType: 'blob' })).data,
+
   photosDownloadUrl: (eventId: string): string =>
     buildApiUrl(`/events/${eventId}/photos-download/`),
 
@@ -597,6 +606,26 @@ export const eventService = {
     return URL.createObjectURL(res.data);
   },
 };
+
+export interface MealDish {
+  id: string;
+  name: string;
+  description: string;
+}
+
+type MealGuest = { id: string; name: string; table: string };
+
+export interface EventMeals {
+  dishes: Array<MealDish & { count: number }>;
+  /** Everyone coming, and how many of them have a meal. */
+  people: number;
+  chosen: number;
+  /** `wrote` is the meal a guest typed before there was a menu. */
+  waiting: Array<MealGuest & { missing: number; people: number; wrote: string }>;
+  allergies: Array<MealGuest & { allergies: string }>;
+  /** Invitations with no reply yet. */
+  not_replied: number;
+}
 
 export interface Invitation {
   id: string;
@@ -618,6 +647,8 @@ export interface Invitation {
   event_guest_app_template: 'classic' | 'spotlight';
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
+  /** Dishes to choose from. Empty: guests type a meal instead. */
+  event_meal_menu?: MealDish[];
   gift_page?: { id: string; title: string } | null;
   /** Aso-ebi this guest can order now: the event's own and its celebration's. */
   aso_ebis?: { id: string; title: string }[];
@@ -655,6 +686,8 @@ export interface Invitation {
   /** People who have come through the gate (can exceed party_size: flagged). */
   arrived_count: number;
   meal_preference: string;
+  /** Dish id to how many, for the whole party. */
+  meal_choices?: Record<string, number>;
   allergies: string;
   /** When the guest agreed to share their allergies with the host. */
   allergies_consent_at: string | null;
@@ -902,6 +935,7 @@ export const invitationService = {
       attending: boolean;
       guest_count?: number;
       meal_preference?: string;
+      meal_choices?: Record<string, number>;
       allergies?: string;
       /** Required when allergies is filled in: they are health data. */
       allergies_consent?: boolean;

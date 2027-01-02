@@ -46,11 +46,12 @@ def erase_old_guest_details(months: int | None = None, dry_run: bool = False) ->
         'invitations': (
             Invitation.objects.filter(event__in=events).filter(
                 (Q(phone_number__isnull=False) & ~Q(phone_number=''))
+                | Q(meal_choices__isnull=False)
                 | ~Q(meal_preference='') | ~Q(allergies='') | ~Q(rsvp_note='')
                 | Q(needs_parking=True) | Q(needs_hotel_info=True)
             ),
             {
-                'phone_number': None, 'meal_preference': '', 'allergies': '',
+                'phone_number': None, 'meal_preference': '', 'meal_choices': None, 'allergies': '',
                 'allergies_consent_at': None, 'rsvp_note': '',
                 'needs_parking': False, 'needs_hotel_info': False, 'updated_at': timezone.now(),
             },

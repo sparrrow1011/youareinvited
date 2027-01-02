@@ -43,6 +43,9 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_features = serializers.SerializerMethodField()
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
+    event_meal_menu = serializers.SerializerMethodField()
+    # Only dishes still on the menu. Guests change it with their reply.
+    meal_choices = serializers.SerializerMethodField()
     gift_page = serializers.SerializerMethodField()
     aso_ebis = serializers.SerializerMethodField()
     # For the gift and aso-ebi links, in place of the id (which opens the guest's entry pass).
@@ -83,6 +86,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_features',
             'event_schedule_items',
             'event_gift_links',
+            'event_meal_menu',
             'gift_page',
             'aso_ebis',
             'guest_ref',
@@ -105,6 +109,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'party_size',
             'arrived_count',
             'meal_preference',
+            'meal_choices',
             'allergies',
             'allergies_consent_at',
             'needs_parking',
@@ -155,6 +160,14 @@ class InvitationSerializer(serializers.ModelSerializer):
     def get_event_gift_links(self, obj):
         links = [link for link in obj.event.gift_links.all() if link.is_active]
         return EventGiftLinkSerializer(links, many=True).data
+
+    def get_event_meal_menu(self, obj) -> list:
+        return obj.event.meal_menu or []
+
+    def get_meal_choices(self, obj) -> dict:
+        from .meals import choices_of  # avoids a circular import
+
+        return choices_of(obj, obj.event.meal_menu)
 
     def get_guest_ref(self, obj) -> str:
         return guest_refs.ref_for(obj)
@@ -286,6 +299,10 @@ class RSVPSerializer(serializers.Serializer):
     attending = serializers.BooleanField()
     guest_count = serializers.IntegerField(min_value=1, max_value=MAX_PARTY_SIZE, required=False, default=1)
     meal_preference = serializers.CharField(max_length=120, allow_blank=True, required=False)
+    # {dish id: how many}; checked against the event's menu in the view.
+    meal_choices = serializers.DictField(
+        child=serializers.IntegerField(min_value=0, max_value=MAX_PARTY_SIZE), required=False,
+    )
     allergies = serializers.CharField(max_length=500, allow_blank=True, required=False)
     allergies_consent = serializers.BooleanField(required=False, default=False)
     needs_parking = serializers.BooleanField(required=False)
@@ -359,10 +376,15 @@ class EventSerializer(serializers.ModelSerializer):
             'created_at', 'has_security_pin', 'whatsapp_message_template',
             'theme', 'theme_data', 'guest_app_template', 'schedule_items', 'occasion',
             'gift_links', 'features', 'plan', 'my_role', 'owner_name', 'hashtag',
-            'guest_consent_at', 'celebration', 'thank_you_message',
+            'guest_consent_at', 'celebration', 'thank_you_message', 'meal_menu',
         ]
         # features are set by staff (superadmin) and by payments, never by organizers.
         read_only_fields = ['id', 'owner', 'created_at', 'features', 'guest_consent_at']
+
+    def validate_meal_menu(self, value):
+        from .meals import clean_menu  # avoids a circular import
+
+        return clean_menu(value, self.instance.meal_menu if self.instance else None)
 
     def validate_hashtag(self, value):
         """One tag, no spaces: '#Ada Tolu 2027' becomes '#AdaTolu2027'."""
@@ -401,6 +423,7 @@ class EventSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         data['features'] = effective_features(instance)
+        data['meal_menu'] = instance.meal_menu or []
         # Convert the ImageField to a URL string (or None)
         for field_name in ('background_image', 'theme_hero_image', 'theme_secondary_image'):
             try:
