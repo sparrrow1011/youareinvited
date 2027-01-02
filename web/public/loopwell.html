@@ -163,8 +163,8 @@ svg.i *{vector-effect:non-scaling-stroke}
 .ins-list li{will-change:transform,opacity}
 .ins-list .lbl{display:flex;gap:.9em;white-space:normal}
 .ins-list p:last-child{margin-top:calc(10*var(--u));font-size:max(1rem,calc(17*var(--u)));line-height:1.4}
-.ins.up .ins-list{left:20px;right:20px;top:auto;bottom:calc(58*var(--u));width:auto;display:block;height:calc(70*var(--u))}
-.ins.up .ins-list li{position:absolute;left:0;right:0;top:0;text-align:center}
+.ins.up .ins-list{left:max(calc(195*var(--u) - 50vw + 24px),calc(-10*var(--u)));right:max(calc(195*var(--u) - 50vw + 24px),calc(-10*var(--u)));top:auto;bottom:calc(58*var(--u));width:auto;display:block;height:calc(70*var(--u))}
+.ins.up .ins-list li{text-wrap:balance;position:absolute;left:0;right:0;top:0;text-align:center}
 .ins.up .ins-list .lbl{justify-content:center}
 .ins.up .ins-list p:last-child{margin-top:calc(8*var(--u))}
 .ins-petal{position:absolute;width:calc(46*var(--u));height:calc(58*var(--u));border-radius:50% 50% 50% 50%/60% 60% 40% 40%;opacity:.9;animation:insDrift 9s ease-in-out infinite alternate;pointer-events:none}
@@ -172,7 +172,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .ins.up .ins-gw{top:calc(330*var(--u))}
 .ins.up .p1{left:calc(330*var(--u))!important;top:calc(300*var(--u))!important;width:calc(30*var(--u));height:calc(38*var(--u))}
 .ins.up .p2{left:calc(350*var(--u))!important;top:calc(640*var(--u))!important}
-.ins.up .p3{left:calc(24*var(--u))!important;top:calc(700*var(--u))!important}
+.ins.up .p3{left:calc(16*var(--u))!important;top:calc(622*var(--u))!important}
 @media (prefers-reduced-motion: reduce){.ins{height:auto}.ins-pin{position:relative;height:100vh;height:100svh}.ins-petal{animation:none;transform:rotate(var(--r))}}
 .ins.up .ins-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
 
@@ -186,6 +186,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 /* ───── 02 The weekend: trad, church, party ───── */
 .tri{position:relative;height:440vh;height:440svh;background:#f6f3ee;color:#4a1d10}
 .tri-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;clip-path:circle(0 at 50% 62%)}
+.tri.up .tri-pin{touch-action:pan-y pinch-zoom}
 .tri-bg{position:absolute;inset:0;background:#f0c36a}
 .tri-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
 .tri.up .tri-f{width:calc(390*var(--u));height:calc(844*var(--u))}
@@ -214,17 +215,19 @@ svg.i *{vector-effect:non-scaling-stroke}
 .tri-stop .lbl{display:flex;justify-content:center}
 .tri-stop .ev{margin-top:calc(8*var(--u));font-family:var(--font-display);font-size:max(1.5rem,calc(32*var(--u)));line-height:1.1}
 .tri-stop p:last-child{margin-top:calc(10*var(--u));font-size:max(1rem,calc(17*var(--u)));line-height:1.4}
-.tri.up .tri-stop{width:calc(350*var(--u));text-align:center}
+.tri.up .tri-stop{width:calc(384*var(--u));text-align:center}
 .tri.up .tri-stop .lbl{justify-content:center}
 .tri-dots{display:none}
 .tri.up .tri-dots{display:flex;position:absolute;left:0;right:0;bottom:calc(36*var(--u));justify-content:center;gap:10px}
 .tri-dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;transition:opacity .3s}
 .tri-dots i.on{opacity:1}
 .tri-petal{position:absolute;width:calc(40*var(--u));height:calc(50*var(--u));border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:insDrift 10s ease-in-out infinite alternate;pointer-events:none}
+.tri.up .tri-petal.gold{left:calc(352*var(--u))!important;top:calc(606*var(--u))!important}
 @media (prefers-reduced-motion: reduce){.tri-petal{animation:none;transform:rotate(var(--r))}}
 
 /* ───── 03 Live: watch it fill ───── */
 .liv{position:relative;height:250vh;height:250svh;background:#1d1420;color:#fff3e6}
+@media (max-aspect-ratio:1249/1000) and (prefers-reduced-motion:no-preference){.liv{height:170vh;height:170svh}}
 .liv-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip}
 .liv-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
 .liv.up .liv-f{width:calc(390*var(--u));height:calc(844*var(--u))}
@@ -238,7 +241,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .liv.up .liv-copy{left:20px;top:calc(70*var(--u))}
 .liv.up .liv-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
 .liv.up .liv-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
-.liv.up .liv-pts{position:absolute;top:calc(650*var(--u));left:0;width:calc(350*var(--u));margin:0;display:grid;grid-template-columns:1fr 1fr;gap:calc(4*var(--u)) calc(14*var(--u));font-size:max(.875rem,calc(14*var(--u)));line-height:1.35}
+.liv.up .liv-pts{position:absolute;top:calc(584*var(--u));left:0;width:min(calc(50vw + 155*var(--u)),calc(370*var(--u)));margin:0;display:grid;grid-template-columns:1fr 1fr;gap:calc(4*var(--u)) calc(14*var(--u));font-size:max(.875rem,calc(14*var(--u)));line-height:1.35}
 .liv-stats{position:absolute;left:calc(580*var(--u));top:calc(200*var(--u));display:flex;gap:calc(84*var(--u))}
 .liv-stats .n{font-family:var(--font-display);font-size:calc(92*var(--u));line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .liv-stats .n.it{font-style:italic;color:#ffd166}
@@ -247,7 +250,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 .liv.up .liv-stats .n{font-size:calc(46*var(--u))}
 .liv.up .liv-stats{gap:12px}
 .liv.up .liv-stats .lbl{font-size:max(.625rem,calc(10.5*var(--u)));letter-spacing:.1em;white-space:normal;line-height:1.3}
-@media (max-height:640px){.liv.up .liv-pts{display:none}}
+@media (max-height:560px){.liv.up .liv-pts{display:none}}
 .liv-chart{position:absolute;left:calc(580*var(--u));top:calc(400*var(--u));width:calc(780*var(--u));height:calc(300*var(--u))}
 .liv.up .liv-chart{left:20px;top:calc(380*var(--u));width:calc(350*var(--u));height:calc(135*var(--u))}
 .liv-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -338,7 +341,7 @@ svg.i *{vector-effect:non-scaling-stroke}
 @media (prefers-reduced-motion: reduce){.fv{height:auto}.fv-pin{position:relative;height:100vh;height:100svh}}
 
 /* ───── 06 Your next event awaits ───── */
-.cta6{position:relative;height:280vh;height:280svh;background:#2a0d08;color:#fff3e6}
+.cta6{position:relative;height:220vh;height:220svh;background:#2a0d08;color:#fff3e6}
 .cta6-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;clip-path:circle(0 at 50% 55%)}
 .cta6-bg{position:absolute;inset:0;background:#a81450}
 .cta6-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
@@ -1853,6 +1856,31 @@ boot();
 </script>
 
 <script>
+/* Phones, and the closing section everywhere: scrolling only picks a step. The section then plays to that step's resting point on its
+   own clock, so a flick always lands on a finished picture. `rests` are points on the section's timeline. */
+window.bdSteps = (rests, rate, enter) => {
+  const N = rests.length;
+  let step = -1, pos = 0;
+  return {
+    advance(target, entry, dt) {
+      const f = target * N;
+      if (entry < (step < 0 ? enter : Math.min(enter, .5))) step = -1;
+      else if (step < 0 || f < step - .06 || f > step + 1.06) step = Math.min(N - 1, Math.floor(f));
+      const to = step < 0 ? 0 : rests[step], gap = to - pos, most = Math.max(rate, Math.abs(gap) * 1.2) * dt;
+      return (pos = Math.abs(gap) <= most ? to : pos + Math.sign(gap) * most);
+    },
+    get step() { return Math.max(0, step); },
+  };
+};
+/* decode a section's pictures one screen early, so they don't stutter in */
+window.bdDecode = (sec) => new IntersectionObserver((es, io) => {
+  if (!es.some((x) => x.isIntersecting)) return;
+  io.disconnect();
+  sec.querySelectorAll('img').forEach((m) => { m.loading = 'eager'; m.decode && m.decode().catch(() => {}); });
+}, { rootMargin: '100% 0px' }).observe(sec);
+</script>
+
+<script>
 (() => {
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -1893,6 +1921,8 @@ const L = {
 };
 
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = reduced ? 1 : 0, q = 0, last = 0;
+const play = bdSteps([.17, .42, .61, .92], .32, .92);
+bdDecode(sec);
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
   pt = W / H < 1.25;
@@ -1931,10 +1961,10 @@ function render(P, entry) {
   el.sh.style.opacity = entry.toFixed(3);
 
   /* callouts: one per layer. Landscape stacks them, upright swaps them */
-  const R = [[.08, .18], [.2, .32], [.44, .56], [.64, .76]];
+  const R = pt ? [[.05, .14], [.29, .39], [.5, .6], [.69, .79]] : [[.08, .18], [.2, .32], [.44, .56], [.64, .76]];
   items.forEach((li, i) => {
     let k = out3(seg(P, R[i][0], R[i][1]));
-    if (pt && i < 3) k *= 1 - out3(seg(P, R[i + 1][0], R[i + 1][1]));
+    if (pt && i < 3) k *= 1 - seg(P, R[i + 1][0] - .07, R[i + 1][0]); // gone before the next one shows
     li.style.opacity = k.toFixed(3);
     li.style.transform = `translate3d(0,${((1 - k) * 18 * u).toFixed(1)}px,0)`;
   });
@@ -1947,7 +1977,11 @@ function tick(now) {
   const target = clamp((y - top0) / span);
   const entryT = clamp((y + H - top0) / H);
   if (reduced) { p = 1; q = 1; }
-  else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  else {
+    const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
+    if (pt) p = play.advance(target, entryT, dt);
+    else { p += (target - p) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  }
   render(p, q);
 }
 measure();
@@ -1978,10 +2012,12 @@ const BG = ['#f0c36a', '#eecb84', '#efb45c'].map(hex);
 /* stop centres and object spots in frame units */
 const L = {
   land: { pitch: 0, x: [630, 930, 1230], cy: 500, rot: [-3, 1.5, 3], rib: [-240, 560, 1920, 0], stopY: 690, stopX: [505, 805, 1105] },
-  port: { pitch: 390, x: [195, 585, 975], cy: 440, rot: [-3, 1.5, 3], rib: [-20, 500, 1230, 0], stopY: 660, stopX: [20, 410, 800] },
+  port: { pitch: 390, x: [195, 585, 975], cy: 440, rot: [-3, 1.5, 3], rib: [-200, 500, 1680, 0], stopY: 656, stopX: [3, 393, 783] },
 };
 
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0;
+const play = bdSteps([.27, .56, .78], .26, .92);
+bdDecode(sec);
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
   pt = W / H < 1.25;
@@ -2013,7 +2049,7 @@ function render(P, entry) {
   $('triGw').style.transform = `translate3d(${(-P * (pt ? 120 : 80) * u).toFixed(1)}px,${((1 - entry) * 60 * u).toFixed(1)}px,0)`;
 
   /* ribbon draws from stop to stop */
-  const rp = pt ? [0, .33, .66, 1] : [.2, .53, .69, 1];
+  const rp = pt ? [0, .35, .59, 1] : [.2, .53, .69, 1];
   const rw = mix(rp[0], rp[1], ease(seg(P, .02, .3))) + (rp[2] - rp[1]) * ease(seg(P, .26, .42)) + (rp[3] - rp[2]) * ease(seg(P, .56, .74));
   const [rx, ry, rl, rr] = G.rib;
   const rib = $('triRib');
@@ -2050,9 +2086,24 @@ function tick(now) {
   let target = clamp((y - top0) / span);
   const entryT = clamp((y + H - top0) / H);
   if (reduced) { target = target < .3 ? .3 : target < .62 ? .57 : 1; p = target; q = entryT > .3 ? 1 : 0; }
-  else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  else {
+    const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
+    if (pt) p = play.advance(target, entryT, dt);
+    else { p += (target - p) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  }
   render(p, q);
 }
+/* a sideways swipe moves one stop along */
+let tx = 0, ty = 0, one = false;
+pin.addEventListener('touchstart', (e) => { one = e.touches.length === 1; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+pin.addEventListener('touchend', (e) => {
+  if (!pt || !one || reduced) return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const n = play.step + (dx < 0 ? 1 : -1);
+  if (n < 0 || n > 2) return;
+  window.scrollTo({ top: top0 + span * (n + .5) / 3, behavior: 'smooth' });
+}, { passive: true });
 measure();
 new ResizeObserver(measure).observe(pin);
 window.addEventListener('resize', measure);
@@ -2100,6 +2151,7 @@ dot.style.top = peak.style.top = (P[8][1] / 3) + '%';
 const lines = [...sec.querySelectorAll('.hl .m>span')], pts = [...$('livPts').children];
 const N = [$('livN0'), $('livN1'), $('livN2')];
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0, inView = false;
+const play = bdSteps([1], .36, .9);
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
   pt = W / H < 1.25;
@@ -2156,7 +2208,11 @@ function tick(now) {
   const target = clamp((y - top0) / span);
   const entryT = clamp((y + H - top0) / H);
   if (reduced) { p = 1; q = 1; }
-  else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  else {
+    const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
+    if (pt) p = play.advance(target, entryT, dt);
+    else { p += (target - p) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  }
   render(p, q);
 }
 measure();
@@ -2395,6 +2451,8 @@ const L = {
   port: { c: [195, 440], from: 1000, rib: [195, 470, -6], sh: [195, 610] },
 };
 let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0, flipped = false, visible = false;
+const play = bdSteps([.24, .62], .3, .7);
+bdDecode(sec);
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
   pt = W / H < 1.25;
@@ -2461,7 +2519,10 @@ function tick(now) {
   const target = clamp((y - top0) / span);
   const entryT = clamp((y + H - top0) / H);
   if (reduced) { p = 1; q = 1; }
-  else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  else {
+    const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
+    p = play.advance(target, entryT, dt); // every screen size: the card is never missing or stuck edge-on
+  }
   render(p, q);
   typeStep(dt);
 }
