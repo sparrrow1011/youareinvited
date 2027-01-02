@@ -18,6 +18,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
@@ -25,7 +26,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from . import tasks as jobs
 from .models import Payment, ReferralCredit, UserProfile
+from .privacy import email_verified
 
 EARNED, SPENT = ReferralCredit.Kind.EARNED, ReferralCredit.Kind.SPENT
 MAX_SHARE = 2  # credit pays at most 1/MAX_SHARE of a plan
@@ -150,10 +153,47 @@ def on_paid(payment: Payment) -> None:
     if amount <= 0:
         return
     # Once per host brought in, unless that first payment was fully refunded.
-    ReferralCredit.objects.get_or_create(
+    credit, earned = ReferralCredit.objects.get_or_create(
         friend_id=payment.user_id, kind=EARNED, void_at=None,
         defaults={'user_id': profile.referred_by_id, 'amount_kobo': amount, 'payment': payment},
     )
+    if earned:
+        transaction.on_commit(lambda: jobs.send_credit_email.enqueue(credit_id=credit.pk), robust=True)
+
+
+def email_credit(credit_id: int) -> bool:
+    """Tell a host about credit they just earned, without saying who earned it for them.
+    Returns whether it was sent. Raises if the mail server refuses, so the job can retry."""
+    credit = ReferralCredit.objects.select_related('user').filter(
+        pk=credit_id, kind=EARNED, void_at__isnull=True, user__is_active=True,
+    ).first()
+    if credit is None or not credit.user.email or not email_verified(credit.user):
+        return False
+    amount = f'₦{credit.amount_kobo // 100:,}'
+    left = balance_kobo(credit.user) - held_kobo(credit.user)
+    if left > 0:
+        usage = (
+            f'You now have ₦{left // 100:,} of credit to use. It comes off your next plan automatically, '
+            f"up to half the price. Plans where bidden sends the invitations for you don't use credit."
+        )
+    else:  # the friend behind some spent credit was refunded, or a checkout holds it all
+        usage = (
+            'You have no credit free to use right now, because it went towards credit you used earlier '
+            'or a payment you started.'
+        )
+    send_mail(
+        subject=f"You've earned {amount} of bidden credit",
+        message=(
+            f'Hi,\n\nSomeone you invited to bidden has bought a plan, so you have earned {amount} of credit.\n\n'
+            f'{usage}\n\n'
+            f'See your credit and your link in Settings: {settings.FRONTEND_URL.rstrip("/")}/settings\n\n'
+            f'Thank you for sharing bidden.'
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[credit.user.email],
+        fail_silently=False,
+    )
+    return True
 
 
 def follow_refunds(payment: Payment, *, all_returned: bool) -> None:

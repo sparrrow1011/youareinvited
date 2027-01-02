@@ -4,16 +4,19 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from invitations import paystack, referrals, refunds
+from invitations import paystack, referrals, refunds, tasks
 from invitations.accounts import delete_account
 from invitations.billing import fulfill_payment
 from invitations.models import (
     Event, EventMember, Invitation, Payment, PlannerEvent, PlannerPlan, PlanTier, ReferralCredit,
 )
+
+from .conftest import DATABASE_TASKS
 
 pytestmark = pytest.mark.django_db
 
@@ -120,6 +123,89 @@ def test_the_summary_never_names_the_friend(user):
     friend = join(user)
     pay(buy(friend))
     assert friend.email not in str(summary(user))
+
+
+# Telling the host -------------------------------------------------------------
+
+
+@pytest.fixture
+def pay_for_real(django_capture_on_commit_callbacks):
+    """Pay, and run what waits for the payment to be saved."""
+    def run(payment):
+        mail.outbox.clear()
+        with django_capture_on_commit_callbacks(execute=True):
+            pay(payment)
+        return [m for m in mail.outbox if 'credit' in m.subject]
+    return run
+
+
+def test_earning_credit_emails_the_host_once(user, pay_for_real, settings):
+    settings.FRONTEND_URL = 'https://bidden.test'
+    friend = join(user)
+    first = buy(friend)
+    [email] = pay_for_real(first)
+    assert email.to == [user.email]
+    assert email.subject == "You've earned ₦5,000 of bidden credit"
+    assert 'You now have ₦5,000 of credit to use.' in email.body and 'https://bidden.test/settings' in email.body
+    assert friend.email not in email.body and friend.email not in email.subject
+    assert pay_for_real(first) == []  # confirmed twice
+    assert pay_for_real(buy(friend)) == []  # only their first plan earns
+
+
+def test_no_email_when_nothing_is_earned(user, other_user, pay_for_real, settings):
+    assert pay_for_real(buy(other_user)) == []  # nobody brought them
+    settings.REFERRAL_CREDIT_PERCENT = 0
+    assert pay_for_real(buy(join(user))) == []
+
+
+def test_no_email_to_an_unconfirmed_address_or_for_credit_taken_back(user, pay_for_real):
+    friend = join(user)
+    user.profile.refresh_from_db()
+    user.profile.email_verified = False
+    user.profile.save()
+    assert pay_for_real(buy(friend)) == []
+    user.profile.email_verified = True
+    user.profile.save()
+    credit = ReferralCredit.objects.get(kind='earned')
+    credit.void_at = timezone.now()
+    credit.save()
+    assert referrals.email_credit(credit.pk) is False
+
+
+def test_the_email_counts_only_credit_that_is_free(with_credit, pay_for_real):
+    buy(with_credit)  # holds the ₦5,000
+    [email] = pay_for_real(buy(join(with_credit, email='second@example.com'), 'celebration'))
+    assert 'earned ₦3,000' in email.subject and 'You now have ₦3,000' in email.body
+
+
+def test_the_email_never_promises_credit_that_is_not_there(with_credit, pay_for_real):
+    pay(buy(with_credit))  # uses the ₦5,000
+    earned = ReferralCredit.objects.get(kind='earned')
+    earned.void_at = timezone.now()  # then the friend's money goes back
+    earned.save()
+    [email] = pay_for_real(buy(join(with_credit, email='second@example.com'), 'celebration'))
+    assert summary(with_credit)['balance_kobo'] == 0
+    assert 'earned ₦3,000' in email.subject and 'no credit free to use right now' in email.body
+    assert 'You now have' not in email.body and 'next plan' not in email.body
+
+
+def test_a_mail_outage_keeps_the_credit_and_tries_again(user, pay_for_real, settings, monkeypatch):
+    from django_tasks.backends.database.models import DBTaskResult
+
+    def down(*args, **kwargs):
+        raise OSError('mail server down')
+
+    monkeypatch.setattr(referrals, 'send_mail', down)
+    payment = buy(join(user))
+    settings.TASKS = DATABASE_TASKS
+    pay_for_real(payment)
+    assert summary(user)['balance_kobo'] == 500000
+    credit = ReferralCredit.objects.get(kind='earned')
+    jobs = DBTaskResult.objects.filter(task_path=tasks.send_credit_email.module_path)
+    assert jobs.count() == 1
+    for attempt in range(len(tasks.EMAIL_RETRY_MINUTES) + 1):
+        tasks.send_credit_email.call(credit_id=credit.pk, attempt=attempt)
+    assert jobs.count() == 1 + len(tasks.EMAIL_RETRY_MINUTES)  # the last attempt gives up
 
 
 # Using ------------------------------------------------------------------------
