@@ -30,6 +30,8 @@ const KINDS = [
   },
 ];
 
+const showError = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'center' });
+
 const guestLabel = (limit: number | null) => (limit === null ? 'Any number of guests' : `Up to ${limit.toLocaleString()} guests`);
 
 /** What every plan in a group includes, so it is said once. */
@@ -117,53 +119,55 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
       onClose={onClose}
       labelledBy="upgrade-dialog-title"
       busy={paying !== null}
-      backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
-      panelClassName="w-full max-w-xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-8"
+      backdropClassName="ba-dlg-back"
+      panelClassName="bidden fx ba-app ba-dlg is-wide"
     >
-      <div className="flex items-start justify-between gap-4 mb-2">
+      <div className="ba-dlg-hd">
         <div>
-          <h2 id="upgrade-dialog-title" className="font-headline text-2xl font-light">Upgrade this event</h2>
-          <p className="text-sm text-on-surface-variant mt-1">
-            One payment for this event. Upgrading later only costs the difference.
-          </p>
+          <p className="ba-kicker">Event plan</p>
+          <h2 id="upgrade-dialog-title" className="ba-dlg-h">Upgrade this <em>event</em></h2>
         </div>
         <button
           type="button"
           onClick={onClose}
           disabled={paying !== null}
           aria-label="Close upgrade dialog"
-          className="text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+          className="ba-icon-btn"
         >
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
+      <p className="ba-dlg-sub">One payment for this event. Upgrading later only costs the difference.</p>
 
       {reason && (
-        <p className="mt-4 p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container" role="status">
+        <p className="ba-dlg-note" role="status">
           {reason}
         </p>
       )}
 
       {currentPlan && (
-        <p className="mt-4 text-sm text-on-surface-variant">
-          Current plan: <strong className="text-on-surface">{currentPlan.tier_name}</strong>
-          {' · '}
-          {currentPlan.guest_limit === null
-            ? `${currentPlan.guest_count.toLocaleString()} guests`
-            : `${currentPlan.guest_count.toLocaleString()} of ${currentPlan.guest_limit.toLocaleString()} guests`}
+        <p className="ba-up-now">
+          <span>Current plan</span>{' '}
+          <strong>{currentPlan.tier_name}</strong>{' '}
+          <span>
+            {currentPlan.guest_limit === null
+              ? `${currentPlan.guest_count.toLocaleString()} guests`
+              : `${currentPlan.guest_count.toLocaleString()} of ${currentPlan.guest_limit.toLocaleString()} guests`}
+          </span>
         </p>
       )}
 
+      {/* The Pay buttons sit further down, so a new message is scrolled into view. */}
       {error && (
-        <p className="mt-4 p-4 bg-secondary-container/30 rounded-2xl text-sm text-on-secondary-container" role="alert">
+        <p ref={showError} className="ba-dlg-err" role="alert">
           {error}
         </p>
       )}
 
-      {loading && <p className="mt-6 text-sm text-on-surface-variant" role="status">Loading plans…</p>}
+      {loading && <p className="ba-dlg-sub" role="status">Loading plans…</p>}
 
       {plans && !plans.payments_enabled && (
-        <p className="mt-6 text-sm text-on-surface-variant" role="status">
+        <p className="ba-dlg-sub" role="status">
           Online payment isn&apos;t available right now. Please contact support to upgrade.
         </p>
       )}
@@ -171,28 +175,27 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
       {plans && plans.payments_enabled && packPrice !== null && (
         <section
           aria-labelledby="more-guests-title"
-          className="mt-6 rounded-2xl border border-brand/40 bg-brand-container/10 p-5"
+          className="ba-up-more"
         >
-          <h3 id="more-guests-title" className="font-headline text-xl">Add more guests</h3>
-          <p className="mt-1 text-sm text-on-surface-variant">
+          <h3 id="more-guests-title" className="ba-up-h">Add more guests</h3>
+          <p>
             {formatNaira(packPrice)} for every {packSize.toLocaleString()} more guests on this event.
             {currentPlan?.auto_send ? ' You message these guests from your own WhatsApp.' : ''}
             {currentPlan && currentPlan.extra_guests > 0
               ? ` You've added ${currentPlan.extra_guests.toLocaleString()} so far.`
               : ''}
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <div className="flex items-center rounded-full border border-outline-variant/40 bg-white/70">
+          <div className="ba-up-more-acts">
+            <div className="ba-up-step">
               <button
                 type="button"
                 onClick={() => setPacks((n) => Math.max(1, n - 1))}
                 disabled={packs <= 1 || paying !== null}
                 aria-label="Fewer guests"
-                className="h-10 w-10 rounded-full text-lg disabled:opacity-40"
               >
                 −
               </button>
-              <span className="min-w-24 text-center text-sm font-semibold" aria-live="polite">
+              <span aria-live="polite">
                 {(packs * packSize).toLocaleString()} guests
               </span>
               <button
@@ -200,7 +203,6 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
                 onClick={() => setPacks((n) => Math.min(MAX_PACKS, n + 1))}
                 disabled={packs >= MAX_PACKS || paying !== null}
                 aria-label="More guests"
-                className="h-10 w-10 rounded-full text-lg disabled:opacity-40"
               >
                 +
               </button>
@@ -209,7 +211,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
               type="button"
               onClick={handleBuyGuests}
               disabled={paying !== null}
-              className="px-6 py-3 bg-brand text-white rounded-full font-semibold text-sm hover:bg-brand-dim disabled:opacity-50 transition-colors"
+              className="fx-pill"
             >
               {paying === 'guests' ? 'Opening Paystack…' : `Pay ${formatNaira(packs * packPrice)}`}
             </button>
@@ -219,14 +221,12 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
 
       {plans && plans.payments_enabled && (
         <>
-          <fieldset className="mt-6 grid gap-3 sm:grid-cols-2">
+          <fieldset className="ba-up-kinds">
             <legend className="sr-only">Who sends the invitations</legend>
             {KINDS.map((option) => (
               <label
                 key={option.title}
-                className={`flex cursor-pointer gap-3 rounded-2xl border p-4 ${
-                  option.autoSend === autoSend ? 'border-brand bg-brand-container/10' : 'border-outline-variant/30'
-                }`}
+                className={`ba-up-kind ${option.autoSend === autoSend ? 'is-on' : ''}`}
               >
                 <input
                   type="radio"
@@ -234,45 +234,44 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
                   checked={option.autoSend === autoSend}
                   disabled={paying !== null}
                   onChange={() => setAutoSend(option.autoSend)}
-                  className="mt-1 accent-brand"
                 />
                 <span>
-                  <span className="block font-semibold text-on-surface">{option.title}</span>
-                  <span className="mt-1 block text-sm text-on-surface-variant">{option.intro}</span>
+                  <b>{option.title}</b>
+                  <small>{option.intro}</small>
                 </span>
               </label>
             ))}
           </fieldset>
 
-          <ul className="mt-5 space-y-2 text-sm text-on-surface-variant">
+          <ul className="ba-up-perks">
             {[...kind.perks, ...sharedPerks(tiers)].map((perk) => (
-              <li key={perk} className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-base text-brand" aria-hidden="true">check</span>
+              <li key={perk}>
+                <span className="material-symbols-outlined" aria-hidden="true">check</span>
                 {perk}
               </li>
             ))}
           </ul>
 
-          <ul className="mt-5 divide-y divide-outline-variant/20 rounded-2xl border border-outline-variant/30">
+          <ul className="ba-up-tiers">
             {tiers.map((tier) => {
               const price = tier.upgrade_price_kobo ?? tier.price_kobo;
               const credit = tier.credit_kobo ?? 0;
               const isCurrent = currentPlan?.tier === tier.code;
               return (
-                <li key={tier.code} className="flex items-center justify-between gap-4 p-4">
-                  <div className="min-w-0">
-                    <h3 className="font-semibold text-on-surface">{guestLabel(tier.guest_limit)}</h3>
+                <li key={tier.code}>
+                  <div>
+                    <h3>{guestLabel(tier.guest_limit)}</h3>
                     {!tier.problem && price < tier.price_kobo && (
-                      <p className="text-xs text-on-surface-variant">
+                      <p>
                         {formatNaira(tier.price_kobo)}, less what you already paid
                       </p>
                     )}
                     {!tier.problem && credit > 0 && (
-                      <p className="text-xs text-brand">{formatNaira(credit)} credit comes off this</p>
+                      <p className="is-credit">{formatNaira(credit)} credit comes off this</p>
                     )}
                   </div>
                   {tier.problem ? (
-                    <p className="shrink-0 text-right text-sm text-on-surface-variant">
+                    <p className={`ba-up-off ${isCurrent ? 'is-now' : ''}`}>
                       {isCurrent ? 'Current plan' : PROBLEM_LABELS[tier.problem.code]}
                       {(tier.problem.code === 'not_ready' || tier.problem.code === 'too_small') && ` · ${formatNaira(price)}`}
                     </p>
@@ -282,7 +281,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
                       onClick={() => handlePay(tier)}
                       disabled={paying !== null}
                       aria-label={`Pay ${formatNaira(price - credit)} for ${guestLabel(tier.guest_limit).toLowerCase()}`}
-                      className="min-h-11 shrink-0 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim disabled:cursor-not-allowed disabled:opacity-50"
+                      className="fx-pill"
                     >
                       {paying === tier.code ? 'Opening Paystack…' : `Pay ${formatNaira(price - credit)}`}
                     </button>
@@ -294,7 +293,7 @@ export default function UpgradeDialog({ open, eventId, onClose, reason }: Upgrad
         </>
       )}
 
-      <p className="mt-6 text-xs text-on-surface-variant">
+      <p className="ba-dlg-fine">
         Secure payment by Paystack: card, bank transfer or USSD. You&apos;ll come back here when it&apos;s done.
       </p>
     </Dialog>
