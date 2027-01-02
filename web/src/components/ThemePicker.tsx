@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { THEMES } from '@/themes';
 import ThemeCardPreview from '@/components/ThemeCardPreview';
 import ScaledThemePreview from '@/components/ScaledThemePreview';
+import ThemePreviewDialog from '@/components/ThemePreviewDialog';
 import { colourwayFor, colourwaysFor } from '@/themes/colourways';
 
 interface Props {
@@ -51,6 +51,7 @@ export default function ThemePicker({
 }: Props) {
   const [draftTheme, setDraftTheme] = useState(selectedTheme);
   const [draftThemeData, setDraftThemeData] = useState<Record<string, unknown>>(themeData);
+  const [previewing, setPreviewing] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftTheme(selectedTheme);
@@ -176,10 +177,10 @@ export default function ThemePicker({
                   <span className="ba-tp-desc">{theme.description}</span>
                 </button>
                 {theme.id && (
-                  <Link href={`/templates/${theme.id}`} target="_blank" rel="noreferrer" className="ba-tp-preview">
+                  <button type="button" onClick={() => setPreviewing(theme.id)} className="ba-tp-preview" aria-label={`Preview ${theme.name}`}>
                     Preview
-                    <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
-                  </Link>
+                    <span className="material-symbols-outlined" aria-hidden="true">visibility</span>
+                  </button>
                 )}
               </div>
             );
@@ -198,9 +199,9 @@ export default function ThemePicker({
               <p className="ba-tp-current-name">{activeMeta?.name || 'No theme'}</p>
             </div>
             {draftTheme && (
-              <Link href={`/templates/${draftTheme}`} target="_blank" rel="noreferrer" className="ba-icon-btn ml-auto" aria-label="Preview this theme in a new window">
-                <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
-              </Link>
+              <button type="button" onClick={() => setPreviewing(draftTheme)} className="ba-icon-btn ml-auto" aria-label="Preview this theme">
+                <span className="material-symbols-outlined" aria-hidden="true">visibility</span>
+              </button>
             )}
           </div>
           <p className="ba-tp-note">
@@ -391,6 +392,15 @@ export default function ThemePicker({
           </p>
         </aside>
       </div>
+      <ThemePreviewDialog
+        themeId={previewing}
+        eventName={previewEventName}
+        eventDate={eventDate}
+        themeData={previewing && previewing === draftTheme ? draftThemeData : previewing === selectedTheme ? themeData : {}}
+        selected={previewing === draftTheme}
+        onUse={handleThemeSelect}
+        onClose={() => setPreviewing(null)}
+      />
     </section>
   );
 }

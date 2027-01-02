@@ -64,15 +64,11 @@ export function middleware(req: NextRequest) {
     return addSecurityHeaders(res);
   };
 
-  // Homepage: signed-in users go to their dashboard; everyone else gets the
-  // bidden landing page (public/loopwell.html, served by app/home-page).
+  // Homepage: everyone, signed in or not, gets the bidden landing page
+  // (public/loopwell.html, served by app/home-page). Signed-in visitors see a
+  // Dashboard link there instead of "Log in".
   if (pathname === '/') {
-    if (signedIn) {
-      return addSecurityHeaders(NextResponse.redirect(new URL('/dashboard', req.url)));
-    }
-    const res = NextResponse.rewrite(new URL(`${HOME_PAGE_ROUTE}${search}`, req.url));
-    res.headers.set('Vary', 'Cookie');
-    return addSecurityHeaders(res);
+    return addSecurityHeaders(NextResponse.rewrite(new URL(`${HOME_PAGE_ROUTE}${search}`, req.url)));
   }
 
   if (PUBLIC_PATHS.has(pathname) || isPublicAsset(pathname)) {

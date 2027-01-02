@@ -155,6 +155,9 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
               <Link href="/support" role="menuitem" className="ba-menu-item">
                 <span className="material-symbols-outlined" aria-hidden="true">help</span>Support
               </Link>
+              <Link href="/" role="menuitem" className="ba-menu-item">
+                <span className="material-symbols-outlined" aria-hidden="true">public</span>bidden website
+              </Link>
               <button type="button" role="menuitem" className="ba-menu-item" onClick={handleLogout}>
                 <span className="material-symbols-outlined" aria-hidden="true">logout</span>Log out
               </button>

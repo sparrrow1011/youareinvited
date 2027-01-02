@@ -651,6 +651,23 @@ svg.i *{vector-effect:non-scaling-stroke}
   <svg class="bd-ft-giant" viewBox="-1 8 206 58" aria-hidden="true" focusable="false" style="--pd:rgba(0,107,95,.12)"><use href="#bwm"/></svg>
 </footer>
 <script>document.getElementById('ftY').textContent = new Date().getFullYear();</script>
+<script>
+/* Signed in (same check as src/lib/auth.ts hasSession): "Log in" becomes Dashboard
+   and "Create an event" goes straight to a new event. Keep in step with NavBar.tsx. */
+(() => {
+  const live = (name) => {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    if (!m) return false;
+    try {
+      const p = JSON.parse(atob(decodeURIComponent(m[1]).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof p.exp === 'number' && p.exp * 1000 > Date.now();
+    } catch (e) { return false; }
+  };
+  if (!live('access_token') && !live('refresh_token')) return;
+  document.querySelectorAll('a[href="/login"]').forEach((a) => { a.href = '/dashboard'; a.textContent = 'Dashboard'; });
+  document.querySelectorAll('a[href="/signup"]').forEach((a) => { a.setAttribute('href', '/events/new'); });
+})();
+</script>
 
 <script>
 (() => {
