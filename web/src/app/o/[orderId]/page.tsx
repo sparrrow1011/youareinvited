@@ -170,7 +170,7 @@ export default function AsoEbiOrderPage() {
                     <dt className="text-on-surface-variant">Account number</dt>
                     <dd className="flex items-center gap-2 font-semibold">
                       {order.bank.account_number}
-                      <button type="button" onClick={copyNumber} className="text-xs text-brand">{copied ? 'Copied' : 'Copy'}</button>
+                      <button type="button" onClick={copyNumber} className="-my-3 -mr-2 min-h-[44px] px-2 text-sm text-brand underline underline-offset-4">{copied ? 'Copied' : 'Copy'}</button>
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4"><dt className="text-on-surface-variant">Name</dt><dd className="font-semibold">{order.bank.account_name}</dd></div>
@@ -193,7 +193,7 @@ export default function AsoEbiOrderPage() {
                 </p>
                 <label className="mt-4 block text-sm">
                   <span className="mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Email (for your receipt)</span>
-                  <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50" />
+                  <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" className="w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-base outline-none focus:border-brand/50" />
                 </label>
                 <button type="submit" disabled={busy} className="mt-4 w-full rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white disabled:opacity-50">
                   Pay {formatNaira(order.online_total_kobo)}

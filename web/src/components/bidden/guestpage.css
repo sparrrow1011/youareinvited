@@ -12,6 +12,8 @@
 .ba-app .ba-in::placeholder { color: rgb(74 47 58 / 0.45); }
 .ba-app .ba-in:hover { box-shadow: inset 0 0 0 1px rgb(74 47 58 / 0.22); }
 .ba-app .ba-in:focus { background: #fff; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 4px rgb(0 107 95 / 0.1); }
+/* 16px keeps iPhones from zooming in on the page */
+@media (max-width: 760px) { .ba-app .ba-in { font-size: 1rem; } }
 .ba-app .ba-in-title { font-weight: 400; }
 .ba-app .ba-in-area { height: auto; min-height: 64px; padding: 11px 14px; resize: vertical; }
 .ba-app .ba-gp-lbl { display: block; margin-bottom: 7px; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum); }

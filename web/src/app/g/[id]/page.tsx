@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { isAxiosError } from 'axios';
@@ -27,7 +27,7 @@ const nairaToKobo = (value: string): number => Math.round((Number(value.replace(
 
 const QUICK_AMOUNTS = [500000, 1000000, 2000000, 5000000];
 
-const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50';
+const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-base outline-none focus:border-brand/50';
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant';
 const cardClass = 'rounded-3xl border border-white/50 bg-white/80 shadow-sm';
 
@@ -38,6 +38,7 @@ export default function GiveGiftPage() {
 
   const [page, setPage] = useState<PublicGiftPage | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const giftRef = useRef<HTMLElement>(null);
   const [itemId, setItemId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [giver, setGiver] = useState({ name: '', phone: '', email: '', message: '' });
@@ -65,6 +66,11 @@ export default function GiveGiftPage() {
     setError('');
     if (item && !item.allow_partial) setAmount(String(item.price_kobo / 100));
     else setAmount('');
+    // The amount is below the wishlist, off screen on a phone.
+    if (item) {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => giftRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' }));
+    }
   };
 
   if (notFound) {
@@ -182,7 +188,7 @@ export default function GiveGiftPage() {
                               type="button"
                               onClick={() => choose(selected ? null : wish)}
                               aria-pressed={selected}
-                              className={`rounded-full px-4 py-1.5 text-xs font-semibold ${selected ? 'bg-brand text-white' : 'bg-surface-container text-on-surface'}`}
+                              className={`min-h-[44px] shrink-0 rounded-full px-5 text-sm font-semibold ${selected ? 'bg-brand text-white' : 'bg-surface-container text-on-surface'}`}
                             >
                               {selected ? 'Chosen' : wish.allow_partial ? 'Chip in' : 'Give this'}
                             </button>
@@ -196,12 +202,12 @@ export default function GiveGiftPage() {
             )}
 
             {choosing && (
-              <section className={`${cardClass} p-5 sm:p-6`} aria-labelledby="your-gift">
+              <section ref={giftRef} className={`${cardClass} scroll-mt-4 p-5 sm:p-6`} aria-labelledby="your-gift">
                 <h2 id="your-gift" className="font-headline text-xl">
                   {item ? `Your gift towards ${item.name}` : remembrance ? 'Your contribution' : 'Your gift'}
                 </h2>
                 {item && page.accepts_cash && (
-                  <button type="button" onClick={() => choose(null)} className="mt-1 text-xs font-semibold text-brand">
+                  <button type="button" onClick={() => choose(null)} className="min-h-[44px] text-sm font-semibold text-brand">
                     Give any amount instead
                   </button>
                 )}
@@ -217,7 +223,7 @@ export default function GiveGiftPage() {
                           type="button"
                           onClick={() => setAmount(String(kobo / 100))}
                           aria-pressed={amountKobo === kobo}
-                          className={`rounded-full px-4 py-2 text-sm font-semibold ${amountKobo === kobo ? 'bg-brand text-white' : 'bg-surface-container'}`}
+                          className={`min-h-[44px] rounded-full px-4 text-sm font-semibold ${amountKobo === kobo ? 'bg-brand text-white' : 'bg-surface-container'}`}
                         >
                           {formatNaira(kobo)}
                         </button>
@@ -269,7 +275,7 @@ export default function GiveGiftPage() {
                 {page.wall_on && <WallChoice value={wall} onChange={setWall} />}
 
                 <label className="mt-5 flex items-start gap-3 text-sm">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-1 h-4 w-4 accent-brand" />
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 h-5 w-5 shrink-0 accent-brand" />
                   <span>
                     I agree to share my name, message and phone number with {hostName}. {wall.show ? 'Only they and their team see your phone number.' : 'Only they and their team see it.'} Read our{' '}
                     <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">privacy policy</Link>.

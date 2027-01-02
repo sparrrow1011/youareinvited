@@ -21,7 +21,7 @@ const errorText = (err: unknown, fallback: string): string => {
   return fallback;
 };
 
-const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-sm outline-none focus:border-brand/50';
+const inputClass = 'w-full rounded-2xl border border-outline-variant/30 bg-white px-4 py-3 text-base outline-none focus:border-brand/50';
 const labelClass = 'mb-1 block text-xs font-semibold uppercase tracking-widest text-on-surface-variant';
 
 export default function AsoEbiShopPage() {
@@ -158,9 +158,9 @@ export default function AsoEbiShopPage() {
                     </div>
                     {!soldOut && (
                       <div className="flex shrink-0 items-center gap-2" role="group" aria-label={`How many ${option.name}`}>
-                        <button type="button" onClick={() => setQuantity(option.id, value - 1, option.remaining)} disabled={value === 0} className="h-9 w-9 rounded-full bg-surface-container text-lg font-semibold disabled:opacity-40" aria-label="One fewer">−</button>
+                        <button type="button" onClick={() => setQuantity(option.id, value - 1, option.remaining)} disabled={value === 0} className="h-11 w-11 rounded-full bg-surface-container text-lg font-semibold disabled:opacity-40" aria-label="One fewer">−</button>
                         <span className="w-6 text-center font-semibold" aria-live="polite">{value}</span>
-                        <button type="button" onClick={() => setQuantity(option.id, value + 1, option.remaining)} className="h-9 w-9 rounded-full bg-brand text-lg font-semibold text-white" aria-label="One more">+</button>
+                        <button type="button" onClick={() => setQuantity(option.id, value + 1, option.remaining)} className="h-11 w-11 rounded-full bg-brand text-lg font-semibold text-white" aria-label="One more">+</button>
                       </div>
                     )}
                   </div>
@@ -206,7 +206,7 @@ export default function AsoEbiShopPage() {
               )}
 
               <label className="mt-5 flex items-start gap-3 text-sm">
-                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-1 h-4 w-4 accent-brand" />
+                <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required className="mt-0.5 h-5 w-5 shrink-0 accent-brand" />
                 <span>
                   I agree to share my name and phone number with {shop.host_name || 'the host'} for this order. Read our{' '}
                   <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">privacy policy</Link>.
