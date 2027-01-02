@@ -6,19 +6,19 @@ const THEME_SAMPLE_PROPS: Record<string, ThemeProps> = {
     inviteeName: 'Amina Bello',
     seatNumber: 'A-12',
     tag: 'VIP',
-    eventDate: '2026-10-24',
+    eventDate: '2027-10-23',
     location: 'The Grand Ballroom, Lagos',
     time: '4PM Prompt',
     ageNumber: '30',
     ageWord: 'thirty',
   },
   wedding: {
-    eventName: 'Alina & Andrew',
-    inviteeName: 'Isabella Moretti',
+    eventName: 'Ngozi & Femi',
+    inviteeName: 'Mrs Ireti Coker',
     seatNumber: 'Front Row',
     tag: 'Family',
-    eventDate: '2026-07-21',
-    location: 'Chateau du Lac',
+    eventDate: '2027-06-12',
+    location: 'The Garden Pavilion, Ikoyi, Lagos',
     time: '3PM Arrival',
     dressCode: 'Garden formal in soft neutrals, champagne tones, or classic black.',
     note: 'We have waited for this day with full hearts and would be honoured to celebrate it with you.',
@@ -171,6 +171,33 @@ const BASE_THEME_PROP_KEYS = new Set([
   'time',
   'qrContent',
 ]);
+
+/**
+ * Sample photos for the public template pages, free to use under the Unsplash
+ * licence (unsplash.com/license). Gala's ballroom is the site's own picture.
+ * Kept apart from the sample text so a host's own preview never shows a stranger.
+ * Celebration of Life shows flowers on purpose: no real person is shown as having died.
+ */
+const SAMPLE_PHOTOS: Record<string, { hero: string; detail?: string }> = {
+  wedding: { hero: '/img/samples/wedding.webp', detail: '/img/samples/wedding-detail.webp' },
+  whitewedding: { hero: '/img/samples/whitewedding.webp' },
+  trad: { hero: '/img/samples/trad.webp' },
+  introduction: { hero: '/img/samples/introduction.webp' },
+  birthday: { hero: '/img/samples/birthday.webp', detail: '/img/samples/birthday-detail.webp' },
+  owambe: { hero: '/img/samples/owambe.webp' },
+  jubilee: { hero: '/img/samples/jubilee.webp' },
+  kids: { hero: '/img/samples/kids.webp' },
+  naming: { hero: '/img/samples/naming.webp' },
+  graduation: { hero: '/img/samples/graduation.webp' },
+  gala: { hero: '/img/collage/second.webp' },
+  thanksgiving: { hero: '/img/samples/thanksgiving.webp' },
+  remembrance: { hero: '/img/samples/remembrance.webp' },
+};
+
+export function getThemeSamplePhotos(themeId: string): Pick<ThemeProps, 'themeHeroImage' | 'themeSecondaryImage'> {
+  const photos = SAMPLE_PHOTOS[themeId];
+  return { themeHeroImage: photos?.hero ?? null, themeSecondaryImage: photos?.detail ?? null };
+}
 
 export function getThemeSampleProps(themeId: string): ThemeProps | null {
   return THEME_SAMPLE_PROPS[themeId] ?? null;

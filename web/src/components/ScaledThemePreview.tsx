@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getTheme } from '@/themes';
-import { getThemeSampleProps } from '@/themes/samples';
+import { getThemeSamplePhotos, getThemeSampleProps } from '@/themes/samples';
 
 const THEME_WIDTH = 430;
 
@@ -11,13 +11,17 @@ export default function ScaledThemePreview({
   themeId,
   eventName,
   themeData,
+  samplePhotos = false,
 }: {
   themeId: string;
   eventName: string;
   themeData: Record<string, unknown>;
+  /** Public template pages only: a host's own preview must not show a stranger's photo. */
+  samplePhotos?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
+  const [near, setNear] = useState(false);
 
   useEffect(() => {
     const element = box.current;
@@ -29,6 +33,19 @@ export default function ScaledThemePreview({
     return () => observer.disconnect();
   }, []);
 
+  // Load each photo only as its card gets close, to save visitors' data.
+  useEffect(() => {
+    const element = box.current;
+    if (!samplePhotos || !element) return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      setNear(true);
+      observer.disconnect();
+    }, { rootMargin: '600px 0px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [samplePhotos]);
+
   const theme = getTheme(themeId);
   if (!theme) return null;
   const Component = theme.component;
@@ -37,7 +54,7 @@ export default function ScaledThemePreview({
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden" aria-hidden="true">
       <div style={{ width: THEME_WIDTH, transform: `scale(${scale})`, transformOrigin: 'top left', pointerEvents: 'none' }}>
-        <Component {...sample} {...themeData} eventName={eventName || sample.eventName} inviteeName={undefined} />
+        <Component {...sample} {...(near ? getThemeSamplePhotos(themeId) : {})} {...themeData} eventName={eventName || sample.eventName} inviteeName={undefined} />
       </div>
     </div>
   );
