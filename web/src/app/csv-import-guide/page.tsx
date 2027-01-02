@@ -43,7 +43,7 @@ export default function CsvImportGuidePage() {
           </>
         }
         lead="Importing a spreadsheet is the quickest way to get real guests into an event. Keep the three columns exactly as they are and bidden does the rest."
-        primary={{ href: '/guest-import-template.csv', label: 'Download the template' }}
+        primary={{ href: '/guest-import-template.csv', label: 'Download the template', download: true }}
         secondary={{ href: '/support', label: 'Visit support' }}
         art={
           <div className="fx-card" aria-label="A sample guest list with the three required columns">

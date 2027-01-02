@@ -182,7 +182,8 @@
   .fx-occ-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 16px; margin-right: calc(var(--pad) * -1); padding: 8px var(--pad) 24px 0; scrollbar-width: none; }
   .fx-occ-row::-webkit-scrollbar { display: none; }
   .fx-occ-row li { flex: 0 0 44%; scroll-snap-align: start; }
-  .fx-chapters { gap: 18px; justify-content: space-between; }
+  .fx-chapters { gap: 14px; justify-content: space-between; }
+  .fx-chapters a { letter-spacing: 0.1em; }
   .fx-list, .fx-door { padding: 20px; border-radius: 22px; }
   .fx-zone { font-size: 0.95rem; padding: 6px 10px 4px; }
 }
@@ -230,7 +231,7 @@
 .fx-sec-paper { background: var(--paper); border-top: 0; }
 .fx-sec-hd { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 24px clamp(40px, 6vw, 96px); align-items: end; }
 .fx-sec-hd .fx-body { margin-top: 0; }
-.fx-sec-bd { margin-top: clamp(44px, 6vw, 80px); }
+.fx-sec > .fx-sec-bd { margin-top: clamp(44px, 6vw, 80px); } /* beats the lists' own margin: 0 */
 
 /* numbered step rows: 01 | title | body */
 .fx-steps { list-style: none; margin: 0; padding: 0; counter-reset: fxstep; }
@@ -417,6 +418,20 @@ textarea.fx-input { resize: vertical; min-height: 96px; }
 .fx-steps-sm > li p { grid-column: 2; font-size: 1rem; }
 .fx-steps-sm > li:last-child { border-bottom: 0; }
 .fx-legal-extra { margin: 0 0 clamp(36px, 4vw, 56px); }
+.fx-field label small { font-size: 0.75rem; }
+/* finger-sized links on phones and tablets */
+@media (max-width: 860px), (pointer: coarse) {
+  .fx-link { min-height: 44px; background-position: 0 calc(100% - 6px); }
+  .fx-actions { row-gap: 8px; }
+  .fx-chapters { padding: 12px 0 16px; }
+  .fx-chapters a { min-height: 44px; align-items: center; }
+  .fx-jump { gap: 0 28px; padding-top: 10px; }
+  .fx-jump a { padding: 13px 0; }
+}
+/* the phone mock-up should look like a phone, not a tablet */
+@media (max-width: 600px) {
+  .fx-phone:not(:has(.fx-phone-scroll)) { width: min(80%, 290px); }
+}
 
 /* ───── template filters ───── */
 .fx-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: clamp(40px, 5vw, 72px); }
