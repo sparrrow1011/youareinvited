@@ -44,7 +44,8 @@ class InvitationSerializer(serializers.ModelSerializer):
     event_schedule_items = serializers.SerializerMethodField()
     event_gift_links = serializers.SerializerMethodField()
     gift_page = serializers.SerializerMethodField()
-    # For the gift link, in place of the id (which opens the guest's entry pass).
+    aso_ebis = serializers.SerializerMethodField()
+    # For the gift and aso-ebi links, in place of the id (which opens the guest's entry pass).
     guest_ref = serializers.SerializerMethodField()
     event_has_template = serializers.SerializerMethodField()
     invitation_url = serializers.SerializerMethodField()
@@ -83,6 +84,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             'event_schedule_items',
             'event_gift_links',
             'gift_page',
+            'aso_ebis',
             'guest_ref',
             'event_has_template',
             'name',
@@ -162,6 +164,15 @@ class InvitationSerializer(serializers.ModelSerializer):
 
         page = open_gift_page_for_event(obj.event)
         return {'id': str(page.id), 'title': page.title} if page else None
+
+    def get_aso_ebis(self, obj) -> list[dict]:
+        from .asoebi import links_for_event
+
+        # Looked up once per event, as for the brand below.
+        cache = self.context.setdefault('aso_ebis', {})
+        if obj.event_id not in cache:
+            cache[obj.event_id] = links_for_event(obj.event)
+        return cache[obj.event_id]
 
     def get_event_features(self, obj):
         # Once per event, like _brand below.

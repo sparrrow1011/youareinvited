@@ -21,7 +21,7 @@ import uuid
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -37,7 +37,7 @@ from . import access, guest_refs, paystack, privacy
 from .hostpay import fee_for, online_switched_on, payout_account_for
 from .members import public_host_name
 from .models import (
-    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, CelebrationGuest, Event,
+    AsoEbi, AsoEbiOption, AsoEbiOrder, AsoEbiOrderItem, Celebration, CelebrationGuest, Event, Invitation,
 )
 from .phones import InvalidPhoneNumber, normalize_phone
 
@@ -75,6 +75,28 @@ def accepting_orders(aso: AsoEbi) -> bool:
     if not aso.is_open:
         return False
     return aso.order_deadline is None or timezone.localdate() <= aso.order_deadline
+
+
+def _orderable(queryset) -> list[dict]:
+    """Guest page links: only aso-ebi that can be ordered now and has something to order."""
+    rows = queryset.filter(
+        Q(order_deadline__isnull=True) | Q(order_deadline__gte=timezone.localdate()),
+        Exists(AsoEbiOption.objects.filter(aso_ebi=OuterRef('pk'), is_active=True)),
+        is_open=True,
+    )
+    return [{'id': str(aso.id), 'title': aso.title} for aso in rows]
+
+
+def links_for_celebration(celebration) -> list[dict]:
+    return _orderable(celebration.aso_ebis.all())
+
+
+def links_for_event(event) -> list[dict]:
+    """What a guest of this event can order: its celebration's aso-ebi and its own."""
+    target = Q(event=event)
+    if event.celebration_id:
+        target |= Q(celebration_id=event.celebration_id)
+    return _orderable(AsoEbi.objects.filter(target))
 
 
 def sold_quantities(aso: AsoEbi) -> dict:
@@ -357,7 +379,7 @@ class OrderProblem(Exception):
         self.code = code
 
 
-def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False, celebration_guest=None) -> AsoEbiOrder:
+def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False, celebration_guest=None, invitation=None) -> AsoEbiOrder:
     """Check stock and prices under a lock, then save the order and its items."""
     with transaction.atomic():
         option_ids = [item['option'] for item in data['items']]
@@ -384,6 +406,7 @@ def create_order(aso: AsoEbi, data: dict, *, by_host=False, consent=False, celeb
         order = AsoEbiOrder.objects.create(
             aso_ebi=aso,
             celebration_guest=celebration_guest,
+            invitation=invitation,
             buyer_name=data['buyer_name'],
             buyer_phone=data.get('buyer_phone', ''),
             buyer_email=data.get('buyer_email', ''),
@@ -822,6 +845,21 @@ def _public_order(order_id) -> AsoEbiOrder:
     )
 
 
+def _buyer_link(aso: AsoEbi, data: dict) -> tuple[CelebrationGuest | None, Invitation | None]:
+    """The guest the order came from, if they used their own page and it belongs here."""
+    celebration_id = aso.celebration_id or aso.event.celebration_id
+    if celebration_id:
+        guests = CelebrationGuest.objects.filter(celebration_id=celebration_id)
+        guest = guest_refs.find(data['ref'], guests)
+        if guest is None and data['guest']:
+            guest = guests.filter(pk=data['guest']).first()
+        if guest:
+            return guest, guest.invitations.filter(event_id=aso.event_id).first() if aso.event_id else None
+    target = Q(event_id=aso.event_id) if aso.event_id else Q(event__celebration_id=aso.celebration_id)
+    invitation = guest_refs.find(data['ref'], Invitation.objects.filter(target))
+    return (invitation.celebration_guest if invitation else None), invitation
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def public_aso_ebi(request, aso_id):
@@ -846,15 +884,9 @@ def public_place_order(request, aso_id):
             return _error('Paying in the app is not available for this aso-ebi.', 'online_unavailable')
         if not data['buyer_email']:
             return _error('Enter your email to pay in the app.', 'email_required')
-    # The guest the order came from, if they used their own page and it belongs here.
-    guest = None
-    if aso.celebration_id:
-        guests = CelebrationGuest.objects.filter(celebration_id=aso.celebration_id)
-        guest = guest_refs.find(data['ref'], guests)
-        if guest is None and data['guest']:
-            guest = guests.filter(pk=data['guest']).first()
+    guest, invitation = _buyer_link(aso, data)
     try:
-        order = create_order(aso, data, consent=True, celebration_guest=guest)
+        order = create_order(aso, data, consent=True, celebration_guest=guest, invitation=invitation)
         authorization_url = start_online_payment(order, data['buyer_email']) if data['pay_online'] else None
     except OrderProblem as problem:
         if problem.code == 'paystack_error':

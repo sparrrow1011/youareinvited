@@ -640,6 +640,7 @@ def join_celebration(invite: EventInvite, user) -> Response:
 
 
 def public_guest_payload(guest: CelebrationGuest, request=None) -> dict:
+    from .asoebi import links_for_celebration
     from .serializers import InvitationSerializer
 
     celebration = guest.celebration
@@ -681,10 +682,7 @@ def public_guest_payload(guest: CelebrationGuest, request=None) -> dict:
             'details_removed_at': guest.details_removed_at,
         },
         'events': events,
-        'aso_ebis': [
-            {'id': str(aso.id), 'title': aso.title}
-            for aso in celebration.aso_ebis.filter(is_open=True)
-        ],
+        'aso_ebis': links_for_celebration(celebration),
         'gift_page': _open_gift_page(celebration),
         # Each event's full guest page, so the page loads in one request (the
         # anonymous rate limit would not allow one request per event).

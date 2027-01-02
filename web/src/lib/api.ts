@@ -619,7 +619,9 @@ export interface Invitation {
   event_schedule_items: EventScheduleItem[];
   event_gift_links: EventGiftLink[];
   gift_page?: { id: string; title: string } | null;
-  /** Stands in for the id on gift links, which get shared. */
+  /** Aso-ebi this guest can order now: the event's own and its celebration's. */
+  aso_ebis?: { id: string; title: string }[];
+  /** Stands in for the id on gift and aso-ebi links, which get shared. */
   guest_ref?: string;
   event_hashtag?: string;
   /** The host's thank-you, shown from the day after the event (B5). Empty = a default. */

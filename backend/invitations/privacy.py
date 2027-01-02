@@ -71,6 +71,7 @@ def _erase_gifts_and_orders(events, celebrations, phone, *, guest=None, invitati
             Q(aso_ebi__event__in=events) | Q(aso_ebi__celebration__in=celebrations))
     if invitation:
         gifts |= Q(invitation=invitation)
+        orders |= Q(invitation=invitation)
     if guest:
         gifts |= Q(celebration_guest=guest)
         orders |= Q(celebration_guest=guest)

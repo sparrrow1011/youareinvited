@@ -1175,6 +1175,10 @@ class AsoEbiOrder(models.Model):
     celebration_guest = models.ForeignKey(
         CelebrationGuest, null=True, blank=True, on_delete=models.SET_NULL, related_name='aso_ebi_orders',
     )
+    # Who ordered, when they came from their own invitation link.
+    invitation = models.ForeignKey(
+        Invitation, null=True, blank=True, on_delete=models.SET_NULL, related_name='aso_ebi_orders',
+    )
     buyer_name = models.CharField(max_length=120)
     buyer_phone = models.CharField(max_length=20, blank=True, default='')
     buyer_email = models.EmailField(blank=True, default='')
