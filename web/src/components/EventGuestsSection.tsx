@@ -253,13 +253,15 @@ export default function EventGuestsSection({
               {invitations.map((inv) => (
                 <li key={inv.id} className={selectedIds.has(inv.id) ? 'is-sel' : undefined}>
                   <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(inv.id)}
-                      onChange={() => onSelect(inv.id)}
-                      className="ba-g-chk mt-1"
-                      aria-label={`Select ${inv.name}`}
-                    />
+                    <label className="-m-3 flex p-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(inv.id)}
+                        onChange={() => onSelect(inv.id)}
+                        className="ba-g-chk"
+                        aria-label={`Select ${inv.name}`}
+                      />
+                    </label>
                     <div className="min-w-0 flex-1">
                       <button type="button" onClick={() => onPreview(inv)} className="ba-g-name">{inv.name}</button>
                       <p className="ba-g-sub">

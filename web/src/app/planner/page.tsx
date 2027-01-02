@@ -165,7 +165,7 @@ function PassCard({
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">{label}</p>
+      <p className="text-[11px] uppercase tracking-widest text-on-surface-variant">{label}</p>
       <p className="text-sm font-semibold text-on-surface">{value}</p>
     </div>
   );
@@ -201,12 +201,12 @@ function EventRow({
               {event.name}
             </Link>
             {event.role && event.role !== 'owner' && (
-              <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
+              <span className="rounded-full bg-surface-container px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">
                 {ROLE_LABELS[event.role]}
               </span>
             )}
             {event.covered && (
-              <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-brand">
+              <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-widest text-brand">
                 On your plan
               </span>
             )}

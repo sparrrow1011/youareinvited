@@ -59,7 +59,7 @@ export default function PhotoGallery({ photos, onDelete, showUploaderName, wall 
                     onDelete(photo.id);
                   }}
                   aria-label={`Delete photo ${index + 1}`}
-                  className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/60 text-white
+                  className="ba-ph-del absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/60 text-white
                              flex items-center justify-center
                              opacity-100 sm:opacity-0 sm:group-hover:sm:opacity-100 sm:group-focus-within:opacity-100
                              transition-opacity hover:bg-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"

@@ -477,7 +477,7 @@ export default function GiftPageHost() {
           )}
 
           <div className="mt-4 overflow-x-auto rounded-3xl border border-white/50 bg-white/80 shadow-sm">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="ba-stack w-full text-sm md:min-w-[760px]">
               <thead>
                 <tr className="border-b border-outline-variant/10 text-left text-[11px] uppercase tracking-widest text-on-surface-variant">
                   <th scope="col" className="px-4 py-3 font-semibold">From</th>
@@ -531,7 +531,7 @@ export default function GiftPageHost() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={`px-4 py-3 ${gift.status === 'received' ? '' : 'is-none'}`} data-label="Thanked">
                         {gift.status === 'received' ? (
                           <div className="flex flex-col gap-1">
                             <label className="inline-flex items-center gap-2">
@@ -552,7 +552,7 @@ export default function GiftPageHost() {
                           </div>
                         ) : <span className="text-xs text-on-surface-variant">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-right text-xs font-semibold">
+                      <td className="is-acts px-4 py-3 text-right text-xs font-semibold">
                         {gift.status === 'cancelled' ? (
                           <button type="button" disabled={busy} onClick={() => updateGift(gift, { status: 'pending' })} className="text-brand">Restore</button>
                         ) : gift.payment_method !== 'online' && (
@@ -626,7 +626,7 @@ export default function GiftPageHost() {
                 <span className={labelClass}>Price (₦)</span>
                 <input value={itemForm.price} onChange={(e) => setItemForm({ ...itemForm, price: e.target.value })} placeholder="450000" inputMode="decimal" className={inputClass} />
               </label>
-              <label className="flex items-end gap-2 pb-2.5 text-sm">
+              <label className="flex items-center gap-3 text-sm sm:items-end sm:gap-2 sm:pb-2.5">
                 <input type="checkbox" checked={itemForm.allow_partial} onChange={(e) => setItemForm({ ...itemForm, allow_partial: e.target.checked })} className="h-4 w-4 accent-brand" />
                 Guests can chip in
               </label>
@@ -661,7 +661,7 @@ export default function GiftPageHost() {
                 <span className={labelClass}>Title</span>
                 <input value={settings.title ?? ''} onChange={(e) => setSettings({ ...settings, title: e.target.value })} maxLength={120} className={inputClass} />
               </label>
-              <label className="flex items-end gap-2 pb-2.5 text-sm">
+              <label className="flex items-center gap-3 text-sm sm:items-end sm:gap-2 sm:pb-2.5">
                 <input type="checkbox" checked={settings.accepts_cash ?? true} onChange={(e) => setSettings({ ...settings, accepts_cash: e.target.checked })} className="h-4 w-4 accent-brand" />
                 Guests can give any amount, not just towards the wishlist
               </label>
