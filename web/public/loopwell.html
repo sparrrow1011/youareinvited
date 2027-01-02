@@ -221,13 +221,73 @@ svg.i *{vector-effect:non-scaling-stroke}
 .tri-stop p:last-child{margin-top:calc(10*var(--u));font-size:max(1rem,calc(17*var(--u)));line-height:1.4}
 .tri.up .tri-stop{width:calc(384*var(--u));text-align:center}
 .tri.up .tri-stop .lbl{justify-content:center}
-.tri-dots{display:none}
-.tri.up .tri-dots{display:flex;position:absolute;left:0;right:0;bottom:calc(36*var(--u));justify-content:center;gap:10px}
-.tri-dots i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35;transition:opacity .3s}
-.tri-dots i.on{opacity:1}
+.tri-dots{left:0;right:0;justify-content:center;top:calc(662*var(--u) - 22px)}
 .tri-petal{position:absolute;width:calc(40*var(--u));height:calc(50*var(--u));border-radius:50% 50% 50% 50%/60% 60% 40% 40%;animation:insDrift 10s ease-in-out infinite alternate;pointer-events:none}
 .tri.up .tri-petal.gold{left:calc(352*var(--u))!important;top:calc(606*var(--u))!important}
 @media (prefers-reduced-motion: reduce){.tri-petal{animation:none;transform:rotate(var(--r))}}
+
+/* phones: the weekend, the host's list and the souvenir shelf are one screen tall. Scrolling goes past them; a sideways swipe or a bullet changes what they show. */
+.tri.up,.nb.up,.fv.up{height:100vh;height:100svh}
+.bd-dots{display:none}
+.up .bd-dots{display:flex;position:absolute}
+.bd-dots button{width:28px;height:44px;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.bd-dots i{width:8px;height:8px;border-radius:8px;background:currentColor;opacity:.45;transition:width .3s,opacity .3s}
+.bd-dots .on i{width:22px;opacity:1}
+@media (prefers-reduced-motion: reduce){.bd-dots i{transition:none}}
+
+/* ───── 03 The host's list: the exercise book gets crossed out ───── */
+@font-face{font-family:'Reenie Beanie';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/reenie-beanie-latin-400-normal.woff2) format('woff2')}
+.nb{position:relative;height:400vh;height:400svh;background:#22347a;color:#f6efe0}
+.nb-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;overflow:clip;background:linear-gradient(100deg,#22347a 22%,rgba(34,52,122,.55) 75%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.3' stroke-width='3.5' stroke-dasharray='2 7' stroke-linecap='round'%3E%3Ccircle cx='60' cy='60' r='12'/%3E%3Ccircle cx='60' cy='60' r='25'/%3E%3Ccircle cx='60' cy='60' r='38'/%3E%3Ccircle cx='60' cy='60' r='51'/%3E%3C/g%3E%3Cg fill='%23fff' fill-opacity='.3'%3E%3Ccircle r='6'/%3E%3Ccircle cx='120' r='6'/%3E%3Ccircle cy='120' r='6'/%3E%3Ccircle cx='120' cy='120' r='6'/%3E%3Ccircle cx='60' cy='60' r='4'/%3E%3C/g%3E%3C/svg%3E") #22347a}
+.nb.up .nb-pin{touch-action:pan-y pinch-zoom}
+.nb-f{position:absolute;left:50%;top:50%;width:calc(1440*var(--u));height:calc(900*var(--u));transform:translate(-50%,-50%)}
+.nb.up .nb-f{width:calc(390*var(--u));height:calc(844*var(--u))}
+.nb-gw{position:absolute;left:calc(372*var(--u));top:calc(30*var(--u));font-family:var(--font-display);font-style:italic;font-weight:300;font-size:calc(230*var(--u));line-height:1;letter-spacing:-.02em;color:rgba(246,239,224,.08);white-space:nowrap;pointer-events:none;will-change:transform}
+.nb.up .nb-gw{left:calc(-12*var(--u));top:calc(196*var(--u));font-size:calc(128*var(--u))}
+.nb-copy{position:absolute;left:calc(58*var(--u));top:calc(220*var(--u));display:flex;flex-direction:column;align-items:flex-start}
+.nb-copy .cl{max-width:15em;text-wrap:pretty}
+.nb.up .nb-copy{left:20px;top:calc(70*var(--u))}
+.nb.up .nb-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
+.nb.up .nb-copy .hl{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.24em}.nb.up .nb-copy .hl .m:first-child{width:100%}
+.nb.up .nb-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
+.nb.up .nb-copy .cl,.nb.up .nb-copy .lk{display:none}
+/* the book: everything in its own em */
+.nb-bk{position:absolute;left:calc(458*var(--u));top:calc(176*var(--u));font-size:calc(10*var(--u));width:43em;height:58em;transform:rotate(-5deg);border-radius:.6em 1.2em 1.2em .6em;background:#7c1620;box-shadow:0 4em 5em -2em rgba(5,8,30,.65)}
+.nb-bk::before{content:'';position:absolute;inset:0 auto 0 0;width:3.4em;border-radius:.6em 0 0 .6em;background:linear-gradient(90deg,#14141a,#2c2c36 55%,#121218)}
+.nb-pg{position:absolute;inset:.9em 1em 1em 3.1em;border-radius:.2em .7em .7em .2em;background:linear-gradient(90deg,rgba(60,40,10,.2),transparent 7%),repeating-linear-gradient(transparent 0 4.72em,rgba(62,101,172,.42) 4.72em 4.82em),#f8f1df;background-position:0 0,0 2.2em,0 0;box-shadow:.35em .3em 0 #e9dfc6,.7em .6em 0 #d9cdb0;color:#1f2f86;overflow:hidden}
+.nb-pg::after{content:'';position:absolute;inset:0 auto 0 5em;width:.14em;background:rgba(200,50,60,.55)}
+.nb-w{position:absolute;left:6.1em;font-size:1em;white-space:nowrap}.nb-w span{position:relative;display:inline-block;font:400 4.3em/1.1 'Reenie Beanie','Bradley Hand','Segoe Print',cursive;transform-origin:0 50%}
+.nb-w.r{color:#b3202c}.nb-w svg{position:absolute;left:-2%;top:18%;width:104%;height:70%;overflow:visible}
+.nb-w path{fill:none;stroke:#1a1d2e;stroke-width:3.2;stroke-linecap:round;vector-effect:non-scaling-stroke}.nb-w svg.sk{clip-path:inset(-40% 108% -40% -5%)}
+.nb-w>span>b{font-weight:400}
+/* the bidden screen */
+.nb-ph{position:absolute;left:calc(816*var(--u));top:calc(218*var(--u));font-size:calc(14.4*var(--u));width:22em;height:33.6em;z-index:2;border-radius:1.6em;background:#fcfbf8;color:#2b1c24;box-shadow:0 2.6em 3.6em -1.4em rgba(5,8,30,.7);transform:rotate(1.5deg);overflow:hidden}
+.nb-pn{position:absolute;inset:0;padding:1.75em 1.5em;opacity:0;transform:translateY(1.6em);transition:opacity .35s,transform .55s cubic-bezier(.2,.8,.2,1);pointer-events:none}.nb-pn.on{opacity:1;transform:none;transition-delay:.18s}
+.nb-k{font-size:.72em;font-weight:600;letter-spacing:.18em;color:#006b5f}.nb-t{margin-top:.25em;font:300 1.95em/1.05 var(--font-display)}.nb-t em{font-size:1.05em}
+.nb-st{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-top:1.15em}.nb-st div{padding:.9em 1em .75em;border-radius:1em;background:#f6f3ee;box-shadow:inset 0 0 0 1px rgba(74,47,58,.1)}.nb-st small{display:block;font-size:.66em;font-weight:600;letter-spacing:.14em;color:#4a2f3a}.nb-st b{display:block;margin-top:.15em;font:400 1.45em/1.15 var(--font-display)}
+.nb-rw{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:.85em 0 .72em;border-bottom:1px solid rgba(74,47,58,.14)}.nb-st+.nb-rw{margin-top:.5em}.nb-rw p{font:400 1.14em/1.2 var(--font-display)}.nb-rw small{display:block;margin-top:.25em;font-size:.9em;font-weight:400;color:#4a2f3a}.nb-rw>span{flex:none;text-align:right}
+.nb-ok,.nb-wt{display:inline-block;padding:.5em .95em .36em;border-radius:2em;font-size:.76em;font-weight:600;background:rgba(0,107,95,.11);color:#00544b}.nb-wt{background:#eae2d5;color:#4a2f3a}
+.nb-go{display:flex;align-items:center;justify-content:center;height:3.5em;margin-top:1.15em;border-radius:2em;background:#2b1c24;color:#fff3e6;font-size:.78em;font-weight:600;letter-spacing:.12em;padding-top:.15em}
+.nb-bar{height:.45em;margin-top:.9em;border-radius:1em;background:#eae2d5;overflow:hidden}.nb-bar i{display:block;width:75%;height:100%;background:#006b5f;border-radius:1em}
+.nb-nx{margin:1.2em 0 .45em;padding:1.15em 1.2em 1em;border-radius:1.2em;background:#0e3b36;color:#fff3e6}.nb-nx .nb-k{color:#73f2dd}.nb-nx p+p{font:400 1.45em/1.2 var(--font-display);margin-top:.2em}.nb-nx small{display:block;margin-top:.45em;font-size:.84em;opacity:.8}
+.nb-ds{display:flex;justify-content:space-between;align-items:center;gap:1em;margin-top:.5em;padding:.6em 1.1em .5em;border-radius:1em;background:#f6f3ee;box-shadow:inset 0 0 0 1px rgba(74,47,58,.1);font-size:1em;line-height:1.25}.nb-ds b{font:400 1.75em/1 var(--font-display)}.nb-k+.nb-t+.nb-ds{margin-top:1.15em}.nb-ds.q{background:none;box-shadow:inset 0 0 0 1px rgba(74,47,58,.16)}
+.nb.up .nb-bk{left:calc(-34*var(--u));top:calc(214*var(--u));font-size:calc(7.4*var(--u));transform:rotate(-7deg)}
+.nb.up .nb-ph{left:calc(136*var(--u));top:calc(262*var(--u));font-size:calc(11.2*var(--u));transform:rotate(2deg)}
+.nb-ls{position:absolute;left:calc(1176*var(--u));top:calc(214*var(--u));width:calc(226*var(--u));list-style:none;display:grid;gap:calc(30*var(--u))}
+.nb-ls li{opacity:.68;transition:opacity .35s}
+.nb-ls li.on{opacity:1}
+.nb-ls .lbl{display:flex;gap:.9em}.nb-ls .lbl span:first-child{color:#f0c36a}
+.nb-ls p+p{margin-top:calc(10*var(--u));font-size:max(1rem,calc(17*var(--u)));line-height:1.4;text-wrap:pretty}
+.nb.up .nb-ls{left:max(calc(195*var(--u) - 50vw + 24px),calc(-10*var(--u)));right:max(calc(195*var(--u) - 50vw + 24px),calc(-10*var(--u)));top:auto;bottom:calc(44*var(--u));width:auto;height:calc(92*var(--u));display:block}
+.nb.up .nb-ls li{position:absolute;left:0;right:0;top:0;text-align:center;opacity:0}
+.nb.up .nb-ls li.on{opacity:1}
+.nb.up .nb-ls .lbl{justify-content:center}.nb.up .nb-ls p+p{text-wrap:balance}
+.nb-dots{left:0;right:0;top:calc(674*var(--u) - 22px);justify-content:center}
+.nb-ph.nudge{animation:nbNudge .9s ease-in-out .9s}
+@keyframes nbNudge{35%{translate:-16px 0}70%{translate:4px 0}}
+.nb-bead{position:absolute;pointer-events:none;animation:insDrift 10s ease-in-out infinite alternate}
+.nb.up .nb-bead.a{left:calc(344*var(--u))!important;top:calc(212*var(--u))!important}.nb.up .nb-bead.b{left:calc(346*var(--u))!important;top:calc(654*var(--u))!important}.nb.up .nb-bead.c{display:none}
+@media (prefers-reduced-motion: reduce){.nb-bead,.nb-ph.nudge{animation:none}.nb-pn,.nb-ls li{transition:none}}
 
 /* ───── 03 Live: watch it fill ───── */
 .liv{position:relative;height:250vh;height:250svh;background:#1d1420;color:#fff3e6}
@@ -317,19 +377,16 @@ svg.i *{vector-effect:non-scaling-stroke}
 .fv.up .fv-copy .hl{font-size:calc(40*var(--u));margin-top:calc(10*var(--u))}
 .fv.up .fv-copy .lbl{font-size:max(.8125rem,calc(12.5*var(--u)));letter-spacing:.14em}
 .fv.up .fv-copy .cl{margin-top:calc(10*var(--u));max-width:none;font-size:max(1rem,calc(16.5*var(--u)));line-height:1.35}
-.fv.up .fv-copy .lk{position:absolute;left:0;top:calc(674*var(--u));margin:0}
-.fv.up .fv-eg{right:20px;bottom:auto;top:calc(56*var(--u));font-size:.8125rem}
-.fv-fan{position:absolute;inset:0;perspective:calc(1800*var(--u))}
+.fv.up .fv-copy .lk{position:absolute;left:50%;translate:-50% 0;top:calc(698*var(--u));margin:0}
+.fv.up .fv-eg{right:min(20px,calc(195*var(--u) - 50vw + 20px));bottom:auto;top:calc(56*var(--u));font-size:.8125rem}
+.fv-fan{position:absolute;inset:0;pointer-events:none;perspective:calc(1800*var(--u))}
 .fv-card{position:absolute;left:0;top:0;width:calc(348*var(--u));aspect-ratio:4/5;transform-style:preserve-3d;will-change:transform}
 .fv.up .fv-card{width:calc(262*var(--u))}
 .fv-ob,.fv-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .fv-ob{--k:1.5;position:absolute;max-width:none;height:auto;width:calc(var(--w)*var(--k)*var(--u));left:calc(50% - var(--l)*var(--k)*var(--u));top:calc(50% - var(--t)*var(--k)*var(--u));filter:drop-shadow(0 calc(5*var(--u)) calc(6*var(--u)) rgba(40,10,2,.45))}
 .fv.up .fv-ob{--k:1.747;filter:none} /* live shadows are slow to redraw on phones, and the photos already have one */
 .fv.up .fv-pin{touch-action:pan-y pinch-zoom}
-.fv-dots{display:none}
-.fv.up .fv-dots{position:absolute;right:20px;top:calc(734*var(--u));display:flex;gap:7px}
-.fv-dots i{width:7px;height:7px;border-radius:50%;background:#fff3e6;opacity:.35;transition:opacity .3s}
-.fv-dots i.on{opacity:1}
+.fv-dots{left:0;right:0;justify-content:center;top:calc(700*var(--u) - 22px)}
 .fv-back{position:absolute;left:0;right:0;top:50%;height:113%;transform:translateY(-50%) rotateY(180deg);font-size:calc(19*var(--u));background:#fffaf4;border-radius:1.2em;overflow:hidden;color:#24304f;text-align:center;box-shadow:0 1.8em 2.6em -1.2em rgba(20,30,60,.5)}
 .fv.up .fv-back{font-size:calc(14.3*var(--u))}
 .fv-back .hd{padding-top:1.1em;background:var(--t)}
@@ -516,7 +573,51 @@ svg.i *{vector-effect:non-scaling-stroke}
           <li class="tri-stop" id="triS2"><p class="lbl"><span>STILL SATURDAY</span></p><p class="ev">The party</p><p>Victoria Island, 2 pm. Fuchsia and gold.</p></li>
         </ol>
       </div>
-      <div class="tri-dots" aria-hidden="true"><i id="triD0"></i><i id="triD1"></i><i id="triD2"></i></div>
+      <div class="bd-dots tri-dots" id="triDots" role="group" aria-label="Choose a day"><button type="button" aria-label="Show the trad"><i></i></button><button type="button" aria-label="Show the church"><i></i></button><button type="button" aria-label="Show the party"><i></i></button></div>
+    </div>
+  </div>
+</section>
+
+<section id="host" class="nb" aria-labelledby="nbHl">
+  <div class="nb-pin" id="nbPin">
+    <div class="nb-f">
+      <div class="nb-gw" id="nbGw" aria-hidden="true">Notebook</div>
+      <div class="nb-bead ng-bead a" aria-hidden="true" style="left:calc(418*var(--u));top:calc(150*var(--u));--r:-25deg"></div>
+      <div class="nb-bead ng-bead gold b" aria-hidden="true" style="left:calc(1120*var(--u));top:calc(800*var(--u));--r:30deg;animation-delay:-4s"></div>
+      <div class="nb-bead ng-bead c" aria-hidden="true" style="left:calc(300*var(--u));top:calc(770*var(--u));--r:60deg;scale:.7;animation-delay:-7s"></div>
+      <div class="nb-copy">
+        <p class="lbl">THE HOST&rsquo;S LIST</p>
+        <h2 class="hl" id="nbHl"><span class="m"><span>CLOSE THE</span></span><span class="m"><span>EXERCISE</span></span><span class="m it"><span>book.</span></span></h2>
+        <p class="cl">Who has paid, who is eating what, who still hasn&rsquo;t said yes. bidden keeps count.</p>
+        <a class="lk" href="/features">SEE EVERY FEATURE<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
+      </div>
+      <div class="nb-bk" aria-hidden="true"><div class="nb-pg">
+        <div class="nb-w" style="top:2.4em"><span style="rotate:-1deg"><b>ASO-EBI + FOOD</b><svg viewBox="0 0 100 20" preserveAspectRatio="none"><path style="stroke:#1f2f86;stroke-width:2" d="M1 21 Q50 17 99 20"/></svg></span></div>
+        <div class="nb-w" data-g="0" style="top:7.2em"><span style="rotate:0.6deg"><b>Kunle, lace. paid??</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 12 Q30 7 55 11 T100 9"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w r" data-g="0" style="top:12em"><span style="rotate:-0.5deg"><b>Mama Tunde owes 30k</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 13 Q30 8 55 11 T100 10"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w r" data-g="1" style="top:16.9em"><span style="rotate:0.8deg"><b>CALL NGOZI AGAIN</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 11 Q30 9 55 11 T100 8"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w" data-g="1" style="top:21.7em"><span style="rotate:-0.9deg"><b>Pastor: 4? or 6</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 12 Q30 6 55 11 T100 9"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w" data-g="2" style="top:26.5em"><span style="rotate:-1deg"><b>jollof 214.. 241</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 13 Q30 7 55 11 T100 10"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w" data-g="2" style="top:31.4em"><span style="rotate:0.6deg"><b>Sade = egusi</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 11 Q30 8 55 11 T100 8"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w r" data-g="3" style="top:36.2em"><span style="rotate:-0.5deg"><b>who sent 50k ??</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 12 Q30 9 55 11 T100 9"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w" data-g="3" style="top:41em"><span style="rotate:0.8deg"><b>thank Chief O!!</b><svg class="sk" viewBox="0 0 100 20" preserveAspectRatio="none"><path d="M0 13 Q30 6 55 11 T100 10"/><path d="M2 15 Q50 9 97 13"/></svg></span></div>
+        <div class="nb-w" style="top:46.6em"><span style="rotate:-0.9deg"><b>buy new biro</b></span></div>
+      </div></div>
+      <div class="nb-ph" aria-hidden="true">
+<div class="nb-pn"><p class="nb-k">ASO-EBI</p><p class="nb-t">Mama Ronke <em><i>at 60</i></em></p><div class="nb-st"><div><small>PAID</small><b>&#8358;2,145,000</b></div><div><small>WAITING</small><b>&#8358;95,000</b></div></div>
+<div class="nb-rw"><div><p>Kunle Ade</p><small>Lace, 5 yards · &#8358;65,000</small></div><span class="nb-wt">Waiting</span></div><div class="nb-rw"><div><p>Mama Tunde</p><small>Gele × 2 · &#8358;30,000</small></div><span class="nb-wt">Waiting</span></div><div class="nb-rw"><div><p>Aunty Bisi Adeyemi</p><small>Lace, 5 yards · &#8358;65,000</small></div><span class="nb-ok">Paid</span></div><div class="nb-rw"><div><p>Chief Okonkwo</p><small>Lace, 5 yards · &#8358;65,000</small></div><span class="nb-ok">Paid</span></div><div class="nb-go">SHARE ON WHATSAPP</div></div>
+<div class="nb-pn"><p class="nb-k">REPLIES</p><p class="nb-t">450 <em><i>of 600</i></em></p><div class="nb-bar"><i></i></div><div class="nb-nx"><p class="nb-k">NEXT REMINDER</p><p>Wed 3 Mar, 10:00</p><small>Goes to 150 guests who haven&rsquo;t replied.</small></div>
+<div class="nb-rw"><div><p>Pastor Ogundipe</p><small>Coming · 4 people</small></div><span class="nb-ok">Coming</span></div><div class="nb-rw"><div><p>Sade Coker</p><small>Coming · 2 people</small></div><span class="nb-ok">Coming</span></div><div class="nb-rw"><div><p>Ngozi Eze</p><small>Opened the invitation</small></div><span class="nb-wt">No reply</span></div><div class="nb-rw" style="border:0"><div><p>Tobi Balogun</p><small>Hasn&rsquo;t opened it</small></div><span class="nb-wt">No reply</span></div></div>
+<div class="nb-pn"><p class="nb-k">FOR YOUR CATERER</p><p class="nb-t">What guests <em><i>chose</i></em></p><div class="nb-ds"><span>Jollof rice and grilled chicken</span><b>241</b></div><div class="nb-ds"><span>Pounded yam and egusi</span><b>126</b></div><div class="nb-ds"><span>Ofada rice and ayamase</span><b>58</b></div><div class="nb-ds q"><span>Still to choose</span><b>25</b></div><div class="nb-rw" style="margin-top:.5em"><div><p>Sade Coker</p><small>Table 1</small></div><span class="nb-wt">Egusi</span></div><div class="nb-rw" style="border:0"><div><p>Aunty Bisi Adeyemi</p><small>Table 2 · no pepper</small></div><span class="nb-wt">Jollof</span></div><div class="nb-go" style="margin-top:.5em">DOWNLOAD LIST</div></div>
+<div class="nb-pn"><p class="nb-k">GIFTS</p><p class="nb-t">Gifts for <em><i>Mama Ronke</i></em></p><div class="nb-st"><div><small>RECEIVED</small><b>&#8358;1,250,000</b></div><div><small>TO THANK</small><b>3</b></div></div><div class="nb-rw"><div><p>Chief &amp; Mrs Okafor</p><small>“Happy birthday Mama!”</small></div><span>&#8358;50,000</span></div><div class="nb-rw"><div><p>Hauwa Bello</p><small>Towards Trip to Jerusalem</small></div><span>&#8358;100,000</span></div><div class="nb-rw"><div><p>Dr Folasade Akinwunmi</p><small>Cash gift</small></div><span>&#8358;20,000</span></div><div class="nb-rw"><div><p>Kunle Ade</p><small>Thanked on WhatsApp</small></div><span class="nb-ok">Thanked</span></div><div class="nb-go">THANK ON WHATSAPP</div></div>
+</div>
+      <ol class="nb-ls" id="nbList">
+        <li><p class="lbl"><span>01</span><span>ASO-EBI</span></p><p>Guests order from one link. You see who has paid, and who says they have.</p></li>
+        <li><p class="lbl"><span>02</span><span>REPLIES</span></p><p>Paid plans remind the quiet ones once, so you don&rsquo;t have to call.</p></li>
+        <li><p class="lbl"><span>03</span><span>MEALS</span></p><p>Guests pick their dish. Your caterer gets the count.</p></li>
+        <li><p class="lbl"><span>04</span><span>GIFTS</span></p><p>Guests send by transfer. You get a list of who to thank.</p></li>
+      </ol>
+      <div class="bd-dots nb-dots" id="nbDots" role="group" aria-label="Choose a screen"><button type="button" aria-label="Show aso-ebi"><i></i></button><button type="button" aria-label="Show replies"><i></i></button><button type="button" aria-label="Show meals"><i></i></button><button type="button" aria-label="Show gifts"><i></i></button></div>
     </div>
   </div>
 </section>
@@ -587,7 +688,7 @@ svg.i *{vector-effect:non-scaling-stroke}
         <a class="lk hit" href="/signup">CREATE AN EVENT<svg class="i" viewBox="0 0 20 10" aria-hidden="true"><path d="M1 5h18M14.6 1.2 19 5l-4.4 3.8"/></svg></a>
       </div>
       <p class="fv-eg">Example events</p>
-      <div class="fv-dots" id="fvDots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="bd-dots fv-dots" id="fvDots" role="group" aria-label="Choose a souvenir"><button type="button" class="on" aria-label="Show Mama Ronke at 60"><i></i></button><button type="button" aria-label="Show Emeka and Folake"><i></i></button><button type="button" aria-label="Show Adaeze and Tunde"><i></i></button><button type="button" aria-label="Show Baby Adewale"><i></i></button><button type="button" aria-label="Show Kemi and David"><i></i></button><button type="button" aria-label="Show Alhaji Musa Bello"><i></i></button></div>
       <div class="fv-fan" id="fvFan">
         <div class="fv-card" id="fvC0" data-x="500" data-y="621" data-h="206"><img class="fv-ob" style="--w:207.4;--l:100.0;--t:99.9" src="/keepsake/shelf-cooler.webp" width="1157" height="1149" alt="A fuchsia party cooler with a cracked rim, labelled With love from Mama Ronke at 60" decoding="async" loading="lazy">
           <div class="fv-back" aria-hidden="true" style="--a:#a81450;--t:#f6d9e4"><div class="hd"><span class="url">bidden.live/mama-ronke-60</span><p class="eb">OWAMBE · 6 MAR</p><p class="ti">Mama Ronke at 60</p></div><div class="ph"><img src="/keepsake/ng-owambe-1.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-2.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-3.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-4.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-5.webp" alt="" width="300" height="300" decoding="async" loading="lazy"><img src="/keepsake/ng-owambe-6.webp" alt="" width="300" height="300" decoding="async" loading="lazy"></div><div class="bd"><div class="row"><span>From the guests</span><b>612 photos</b></div></div><div class="cta">Add yours</div></div>
@@ -1893,6 +1994,17 @@ window.bdSteps = (rests, rate, enter) => {
     get step() { return Math.max(0, step); },
   };
 };
+/* phones: pick a picture with a sideways swipe or a bullet, never by scrolling */
+window.bdSwipe = (pin, dots, count, go) => {
+  let x = 0, y = 0, one = false;
+  pin.addEventListener('touchstart', (e) => { one = e.touches.length === 1; x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  pin.addEventListener('touchend', (e) => {
+    if (!one) return;
+    const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.5) go((n) => Math.max(0, Math.min(count - 1, n + (dx < 0 ? 1 : -1))));
+  }, { passive: true });
+  [...dots.children].forEach((b, i) => b.addEventListener('click', () => go(() => i)));
+};
 /* decode a section's pictures one screen early, so they don't stutter in */
 window.bdDecode = (sec) => new IntersectionObserver((es, io) => {
   if (!es.some((x) => x.isIntersecting)) return;
@@ -2026,18 +2138,18 @@ const out3 = (t) => 1 - (1 - clamp(t)) ** 3;
 const mix = (a, b, t) => a + (b - a) * t;
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
-const C = [$('triC0'), $('triC1'), $('triC2')], S = [$('triS0'), $('triS1'), $('triS2')], D = [$('triD0'), $('triD1'), $('triD2')];
+const C = [$('triC0'), $('triC1'), $('triC2')], S = [$('triS0'), $('triS1'), $('triS2')], D = [...$('triDots').children];
 const lines = [...sec.querySelectorAll('.hl .m>span')];
 const BG = ['#f0c36a', '#eecb84', '#efb45c'].map(hex);
 
 /* stop centres and object spots in frame units */
 const L = {
   land: { pitch: 0, x: [630, 930, 1230], cy: 500, rot: [-3, 1.5, 3], rib: [-240, 560, 1920, 0], stopY: 690, stopX: [505, 805, 1105] },
-  port: { pitch: 390, x: [195, 585, 975], cy: 440, rot: [-3, 1.5, 3], rib: [-200, 500, 1680, 0], stopY: 656, stopX: [3, 393, 783] },
+  port: { pitch: 390, x: [195, 585, 975], cy: 440, rot: [-3, 1.5, 3], rib: [-200, 500, 1680, 0], stopY: 688, stopX: [3, 393, 783] },
 };
 
-let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0;
-const play = bdSteps([.27, .56, .78], .26, .92);
+let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0, sel = 0, seen = false;
+const play = bdSteps([.27, .56, .78], .26, .7);
 bdDecode(sec);
 function measure() {
   W = pin.clientWidth; H = pin.clientHeight;
@@ -2054,8 +2166,8 @@ const op = (e, v) => (e.style.opacity = clamp(v).toFixed(3));
 function render(P, entry) {
   const G = pt ? L.port : L.land;
   /* circle reveal into gold, the way hero slides change */
-  const rv = ease(seg(entry, .3, 1));
-  pin.style.clipPath = rv >= 1 ? 'none' : `circle(${(rv * 82).toFixed(2)}% at 50% 62%)`;
+  const rv = ease(pt ? seg(entry, .2, .8) : seg(entry, .3, 1)); // phones can rest before the section fills the screen
+  pin.style.clipPath = rv >= 1 ? 'none' : `circle(${(rv * (pt ? 100 : 82)).toFixed(2)}% at 50% 62%)`;
   lines.forEach((s, i) => { const k = out3(seg(entry, .55 + i * .08, .95 + i * .08)); s.style.transform = `translate3d(0,${((1 - k) * 110).toFixed(1)}%,0)`; });
   op($('triCopy'), seg(entry, .5, .7));
 
@@ -2070,7 +2182,7 @@ function render(P, entry) {
   $('triGw').style.transform = `translate3d(${(-P * (pt ? 120 : 80) * u).toFixed(1)}px,${((1 - entry) * 60 * u).toFixed(1)}px,0)`;
 
   /* ribbon draws from stop to stop */
-  const rp = pt ? [0, .35, .59, 1] : [.2, .53, .69, 1];
+  const rp = pt ? [0, .43, .66, 1] : [.2, .53, .69, 1];
   const rw = mix(rp[0], rp[1], ease(seg(P, .02, .3))) + (rp[2] - rp[1]) * ease(seg(P, .26, .42)) + (rp[3] - rp[2]) * ease(seg(P, .56, .74));
   const [rx, ry, rl, rr] = G.rib;
   const rib = $('triRib');
@@ -2096,7 +2208,7 @@ function render(P, entry) {
     e.style.top = (G.stopY * u).toFixed(1) + 'px';
     op(e, k);
     e.style.transform = `translate3d(0,${((1 - out3(ks[i])) * 18 * u).toFixed(1)}px,0)`;
-    D[i].classList.toggle('on', stage === i);
+    if (D[i]._on !== (stage === i)) { D[i]._on = stage === i; D[i].classList.toggle('on', stage === i); D[i].setAttribute('aria-pressed', stage === i); }
   });
 }
 function tick(now) {
@@ -2106,26 +2218,82 @@ function tick(now) {
   if (y + H < top0 - 50 || y > top0 + sec.offsetHeight + 50) return;
   let target = clamp((y - top0) / span);
   const entryT = clamp((y + H - top0) / H);
-  if (reduced) { target = target < .3 ? .3 : target < .62 ? .57 : 1; p = target; q = entryT > .3 ? 1 : 0; }
+  if (reduced) { target = pt ? [.3, .57, 1][sel] : target < .3 ? .3 : target < .62 ? .57 : 1; p = target; q = entryT > .3 ? 1 : 0; }
   else {
     const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
-    if (pt) p = play.advance(target, entryT, dt);
+    if (pt) { seen = seen || entryT >= .7; p = play.advance((sel + .5) / 3, seen ? 1 : 0, dt); }
     else { p += (target - p) * k; if (Math.abs(target - p) < 1e-4) p = target; }
   }
   render(p, q);
 }
-/* a sideways swipe moves one stop along */
-let tx = 0, ty = 0, one = false;
-pin.addEventListener('touchstart', (e) => { one = e.touches.length === 1; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
-pin.addEventListener('touchend', (e) => {
-  if (!pt || !one || reduced) return;
-  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  const n = play.step + (dx < 0 ? 1 : -1);
-  if (n < 0 || n > 2) return;
-  window.scrollTo({ top: top0 + span * (n + .5) / 3, behavior: 'smooth' });
-}, { passive: true });
+bdSwipe(pin, $('triDots'), 3, (to) => { if (pt) { sel = to(sel); seen = true; } });
 measure();
+new ResizeObserver(measure).observe(pin);
+window.addEventListener('resize', measure);
+requestAnimationFrame(tick);
+})();
+</script>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const sec = $('host'), pin = $('nbPin');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = (t) => (t = clamp(t), t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const out3 = (t) => 1 - (1 - clamp(t)) ** 3;
+const lines = [...sec.querySelectorAll('.hl .m>span')], panes = [...sec.querySelectorAll('.nb-pn')];
+const items = [...$('nbList').children], dots = [...$('nbDots').children];
+/* two scribbles go with each screen; the second is struck just after the first */
+const marks = [...sec.querySelectorAll('.nb-w[data-g]')].map((e, i) => ({ word: e.querySelector('b'), ink: e.querySelector('.sk'), at: +e.dataset.g / 4 + .05 + (i % 2) * .06, was: -1 }));
+
+let u = 1, pt = false, W = 0, H = 0, top0 = 0, span = 1, p = 0, q = 0, last = 0, stage = -1, sel = 0, seen = false;
+const play = bdSteps([.22, .47, .72, .97], .3, .7);
+function measure() {
+  W = pin.clientWidth; H = pin.clientHeight;
+  pt = W / H < 1.25;
+  u = pt ? Math.min(W / 390, H / 844) : Math.min(W / 1440, H / 900);
+  sec.classList.toggle('up', pt);
+  sec.style.setProperty('--u', u + 'px');
+  top0 = sec.getBoundingClientRect().top + window.scrollY;
+  span = Math.max(1, sec.offsetHeight - H);
+}
+function render(P, entry) {
+  lines.forEach((s, i) => { const k = out3(seg(entry, .45 + i * .1, .8 + i * .1)); s.style.transform = `translate3d(0,${((1 - k) * 110).toFixed(1)}%,0)`; });
+  $('nbGw').style.transform = `translate3d(${(-P * 70 * u).toFixed(1)}px,${((1 - entry) * 60 * u).toFixed(1)}px,0)`;
+  const n = Math.min(3, Math.floor(P * 4));
+  if (n !== stage) { stage = n; [panes, items, dots].forEach((a) => a.forEach((e, i) => e.classList.toggle('on', i === n))); dots.forEach((e, i) => e.setAttribute('aria-pressed', i === n)); }
+  marks.forEach((m) => {
+    const k = ease(seg(P, m.at, m.at + .09));
+    if (k === m.was) return;
+    m.was = k;
+    m.ink.style.clipPath = `inset(-40% ${(108 - k * 113).toFixed(1)}% -40% -5%)`;
+    m.word.style.opacity = (1 - k * .58).toFixed(3);
+  });
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  const y = window.scrollY;
+  if (y + H < top0 - 50 || y > top0 + sec.offsetHeight + 50) return;
+  const target = clamp((y - top0) / span);
+  const entryT = clamp((y + H - top0) / H);
+  if (reduced) { p = ((pt ? sel : Math.min(3, Math.floor(target * 4))) + .96) / 4; q = 1; }
+  else {
+    const k = 1 - Math.exp(-dt * 9); q += (entryT - q) * k;
+    if (pt) {
+      if (!seen && entryT >= .7) { seen = true; sec.querySelector('.nb-ph').classList.add('nudge'); }
+      p = play.advance((sel + .5) / 4, seen ? 1 : 0, dt);
+    }
+    else { p += (target - p) * k; if (Math.abs(target - p) < 1e-4) p = target; }
+  }
+  render(p, q);
+}
+bdSwipe(pin, $('nbDots'), 4, (to) => { if (pt) { sel = to(sel); seen = true; } });
+measure();
+render(0, reduced ? 1 : 0);
 new ResizeObserver(measure).observe(pin);
 window.addEventListener('resize', measure);
 requestAnimationFrame(tick);
@@ -2384,15 +2552,9 @@ function place(e, fx, fy, lift, flip, arrive, z) {
   if (e._op !== op) e.style.opacity = e._op = op;
   if (e._z !== z) e.style.zIndex = e._z = z;
 }
-/* Phones: scrolling only picks the souvenir. It then slides in and opens on its own clock,
-   so a flick always lands on an open photo page. */
-const MS = 1 / N, open = C.map(() => 0);
-let step = -1, at = 0;
-function pick(P, entry) {
-  const f = P / MS;
-  if (entry < (step < 0 ? .92 : .5)) step = -1; // the cooler opens by itself as the shelf arrives
-  else if (f < step - .06 || f > step + 1.06 || step < 0) step = Math.min(N - 1, Math.floor(f));
-}
+/* Phones: a swipe or a bullet picks the souvenir. It then slides in and opens on its own clock. */
+const open = C.map(() => 0);
+let step = -1, at = 0, sel = 0;
 function advance(dt) {
   const to = Math.max(0, step);
   let busy = 0;
@@ -2412,19 +2574,9 @@ function phone() {
     if (!off) place(e, fx, G.feet - HT[i] * G.k / 2, ease(seg(o, 0, .65)), ease(seg(o, .2, 1)), 1, o > 0 ? 20 : 1);
   });
   const d = Math.max(0, step);
-  if (dots._d !== d) { dots._d = d; [...dots.children].forEach((e, i) => e.classList.toggle('on', i === d)); }
+  if (dots._d !== d) { dots._d = d; [...dots.children].forEach((e, i) => { e.classList.toggle('on', i === d); e.setAttribute('aria-pressed', i === d); }); }
 }
-/* a sideways swipe moves one souvenir along */
-let tx = 0, ty = 0, one = false;
-pin.addEventListener('touchstart', (e) => { one = e.touches.length === 1; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
-pin.addEventListener('touchend', (e) => {
-  if (!pt || !one || reduced) return;
-  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-  if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  const n = step < 0 ? 0 : step + (dx < 0 ? 1 : -1);
-  if (n < 0 || n >= N) return;
-  window.scrollTo({ top: top0 + span * (n + .5) * MS, behavior: 'smooth' });
-}, { passive: true });
+bdSwipe(pin, dots, N, (to) => { if (pt) step = sel = to(sel); });
 /* decode the photos just before they are needed, so the first turn doesn't stutter */
 new IntersectionObserver((es, io) => {
   if (!es.some((x) => x.isIntersecting)) return;
@@ -2441,8 +2593,11 @@ function tick(now) {
   if (reduced) { p = 1; q = 1; }
   else { const k = 1 - Math.exp(-dt * 9); p += (target - p) * k; q += (entryT - q) * k; if (Math.abs(target - p) < 1e-4) p = target; }
   if (pt) {
-    if (reduced) { step = at = N - 1; open.fill(0); open[N - 1] = 1; }
-    else { pick(target, entryT); advance(dt); }
+    if (reduced) { step = at = sel; open.fill(0); open[sel] = 1; }
+    else {
+      if (step < 0 && entryT >= .7) step = sel; // the cooler opens by itself as the shelf arrives
+      advance(dt);
+    }
   }
   render(p, q);
 }

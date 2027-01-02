@@ -8,14 +8,17 @@ import { Arrow, Lines } from '@/components/bidden/Editorial';
 export const metadata = createPageMetadata({
   title: 'Features',
   description:
-    'Design your own invitation, send every guest a personal invite by link or WhatsApp, and check them in at the door with a QR code. Live attendance for the host.',
+    'Personal invites by link or WhatsApp, RSVPs with meal choices and reminders, aso-ebi orders, a gift list, and QR check-in at the door.',
   path: '/features',
 });
 
 const CHAPTERS = [
   { id: 'design', n: '01', label: 'Design' },
   { id: 'guests', n: '02', label: 'Guests' },
-  { id: 'arrival', n: '03', label: 'Arrival' },
+  { id: 'replies', n: '03', label: 'Replies' },
+  { id: 'aso-ebi', n: '04', label: 'Aso-ebi' },
+  { id: 'gifts', n: '05', label: 'Gifts' },
+  { id: 'arrival', n: '06', label: 'Arrival' },
 ] as const;
 
 const EXTRAS = [
@@ -44,6 +47,25 @@ const GUESTS = [
   { name: 'Tobi Bakare', seat: 'Table 9', tag: 'Friends', state: 'Sent' },
 ] as const;
 
+const DISHES = [
+  { name: 'Jollof rice and grilled chicken', count: 62 },
+  { name: 'Pounded yam and egusi', count: 40 },
+  { name: 'Ofada rice and ayamase', count: 14 },
+  { name: 'Still to choose', count: 4 },
+] as const;
+
+const ORDERS = [
+  { name: 'Tobi Bakare', what: 'Lace, 5 yards', price: '₦65,000', state: 'Waiting' },
+  { name: 'Hannah Lucas', what: 'Gele × 2', price: '₦30,000', state: 'Waiting' },
+  { name: 'Daniel Mensah', what: 'Fila', price: '₦8,000', state: 'Paid' },
+  { name: 'Ife Adeyemi', what: 'Lace, 5 yards', price: '₦65,000', state: 'Collected' },
+] as const;
+
+const GIFTS = [
+  { name: 'Chief & Mrs Okafor', note: '“God bless your home.”', amount: '₦100,000', thanked: false },
+  { name: 'Ife Adeyemi', note: 'Towards the honeymoon', amount: '₦50,000', thanked: false },
+  { name: 'Hannah Lucas', note: 'Cash gift', amount: '₦20,000', thanked: true },
+] as const;
 
 export default function FeaturesPage() {
   return (
@@ -66,8 +88,8 @@ export default function FeaturesPage() {
               </Lines>
             </h1>
             <p className="fx-lead">
-              Design the card, send it to every guest by name, and welcome them at the door with a
-              scan. The whole evening, kept in one place.
+              Design the card and send it to every guest by name. Then keep the replies, the meals, the
+              aso-ebi and the gifts in one place, right up to the scan at the door.
             </p>
             <div className="fx-actions">
               <Link href="/signup" className="fx-pill">
@@ -176,10 +198,159 @@ export default function FeaturesPage() {
           </figure>
         </section>
 
-        {/* ───── 03 arrival ───── */}
-        <section id="arrival" className="fx-ch" aria-labelledby="fx-arrival-h">
+        {/* ───── 03 replies: reminders and meals ───── */}
+        <section id="replies" className="fx-ch" aria-labelledby="fx-replies-h">
           <div className="fx-ch-copy">
             <p className="fx-num">03</p>
+            <p className="fx-lbl">Replies and meals</p>
+            <h2 id="fx-replies-h" className="fx-h2 fx-rv">
+              <Lines>
+                Who&rsquo;s coming,
+                <br />
+                <em>and what they&rsquo;ll eat.</em>
+              </Lines>
+            </h2>
+            <p className="fx-body">
+              Guests reply on their own invite, say how many are coming and choose from your menu. Your
+              caterer gets the count, and you don&rsquo;t have to phone anyone for it.
+            </p>
+            <ul className="fx-points">
+              <li>
+                On paid plans, one WhatsApp or SMS reminder to guests who haven&rsquo;t replied, three
+                days before. Move it or switch it off
+              </li>
+              <li>Up to 20 dishes, with one choice for each person in the party</li>
+              <li>Allergies listed by name and table</li>
+              <li>A meal list to download for your caterer</li>
+            </ul>
+          </div>
+          <figure className="fx-ch-art fx-list" aria-label="Replies for an event: 126 of 142 guests have replied, a reminder is set, and meals are counted for the caterer">
+            <div className="fx-list-hd">
+              <span>Replies</span>
+              <b>126 of 142</b>
+            </div>
+            <div className="fx-remind">
+              <small>Next reminder</small>
+              <p>3 days before, 10:00 am</p>
+              <span>Goes to the 16 guests who haven&rsquo;t replied</span>
+            </div>
+            <p className="fx-list-sub">For your caterer</p>
+            <ul className="fx-dishes">
+              {DISHES.map((d) => (
+                <li key={d.name}>
+                  <span>{d.name}</span>
+                  <b>{d.count}</b>
+                </li>
+              ))}
+            </ul>
+          </figure>
+        </section>
+
+        {/* ───── 04 aso-ebi ───── */}
+        <section id="aso-ebi" className="fx-ch fx-ch-flip fx-ch-adire" aria-labelledby="fx-aso-h">
+          <div className="fx-ch-copy">
+            <p className="fx-num">04</p>
+            <p className="fx-lbl">Aso-ebi</p>
+            <h2 id="fx-aso-h" className="fx-h2 fx-rv">
+              <Lines>
+                Every yard,
+                <br />
+                <em>accounted for.</em>
+              </Lines>
+            </h2>
+            <p className="fx-body">
+              List the lace, the gele and the fila with your prices, then share one link. Guests order
+              for themselves and pay into your own bank account.
+            </p>
+            <ul className="fx-points">
+              <li>A photo, a colour and a price for each item</li>
+              <li>Guests tell you when they&rsquo;ve sent the transfer, and you mark it paid</li>
+              <li>See who has paid and who has collected</li>
+              <li>Set a last day for orders</li>
+            </ul>
+          </div>
+          <figure className="fx-ch-art fx-list" aria-label="An aso-ebi order list with what has been paid, what is waiting and what has been collected">
+            <div className="fx-list-hd">
+              <span>Aso-ebi orders</span>
+              <b>29 orders</b>
+            </div>
+            <dl className="fx-tiles">
+              <div>
+                <dt>Paid</dt>
+                <dd>₦1,625,000</dd>
+              </div>
+              <div>
+                <dt>Waiting</dt>
+                <dd>₦95,000</dd>
+              </div>
+            </dl>
+            <ul>
+              {ORDERS.map((o) => (
+                <li key={o.name}>
+                  <span className="fx-list-name">{o.name}</span>
+                  <span className="fx-list-meta">
+                    {o.what} · {o.price}
+                  </span>
+                  <span className={`fx-chip${o.state === 'Waiting' ? '' : ' is-on'}`}>{o.state}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="fx-list-ft">
+              <span>Share on WhatsApp</span>
+              <Arrow />
+            </div>
+          </figure>
+        </section>
+
+        {/* ───── 05 gifts ───── */}
+        <section id="gifts" className="fx-ch" aria-labelledby="fx-gifts-h">
+          <div className="fx-ch-copy">
+            <p className="fx-num">05</p>
+            <p className="fx-lbl">Gifts</p>
+            <h2 id="fx-gifts-h" className="fx-h2 fx-rv">
+              <Lines>
+                Know who gave,
+                <br />
+                <em>thank them by name.</em>
+              </Lines>
+            </h2>
+            <p className="fx-body">
+              Guests send a gift to your bank account with a message, any amount or towards something
+              on your wishlist. You keep one list of what came in and who you still need to thank.
+            </p>
+            <ul className="fx-points">
+              <li>A wishlist, a plain cash gift, or both</li>
+              <li>Thank each person on WhatsApp, with the message written for you</li>
+              <li>Only you and your team see who gave what, unless you turn on the gift wall</li>
+            </ul>
+          </div>
+          <figure className="fx-ch-art fx-list" aria-label="A gift list showing what each guest gave and who has been thanked">
+            <div className="fx-list-hd">
+              <span>Gifts</span>
+              <b>2 to thank</b>
+            </div>
+            <ul>
+              {GIFTS.map((g) => (
+                <li key={g.name}>
+                  <span className="fx-list-name">{g.name}</span>
+                  <span className="fx-list-meta">
+                    {g.amount} · {g.note}
+                  </span>
+                  <span className={`fx-chip${g.thanked ? ' is-on' : ''}`}>{g.thanked ? 'Thanked' : 'To thank'}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="fx-list-ft">
+              <span>Thank on WhatsApp</span>
+              <Arrow />
+            </div>
+          </figure>
+        </section>
+
+        {/* ───── 06 arrival ───── */}
+        <section id="arrival" className="fx-ch fx-ch-flip" aria-labelledby="fx-arrival-h">
+          <div className="fx-ch-copy">
+            <p className="fx-num">06</p>
             <p className="fx-lbl">Arrival</p>
             <h2 id="fx-arrival-h" className="fx-h2 fx-rv">
               <Lines>
