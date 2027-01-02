@@ -38,7 +38,7 @@ function Fan({ C }: { C: typeof BASE }) {
       {rays.map((i) => {
         const a = Math.PI + (i / 12) * Math.PI;
         const r = i % 2 ? 84 : 104;
-        return <line key={i} x1="110" y1="108" x2={110 + Math.cos(a) * r} y2={108 + Math.sin(a) * r} stroke={C.gold} strokeWidth={i % 2 ? 0.8 : 1.4} />;
+        return <line key={i} x1="110" y1="108" x2={(110 + Math.cos(a) * r).toFixed(2)} y2={(108 + Math.sin(a) * r).toFixed(2)} stroke={C.gold} strokeWidth={i % 2 ? 0.8 : 1.4} />;
       })}
       <path d="M50 108 A60 60 0 0 1 170 108" stroke={C.gold} strokeWidth="1" fill="none" />
       <path d="M78 108 A32 32 0 0 1 142 108 Z" fill={C.gold} />
@@ -54,7 +54,7 @@ function corners(C: typeof BASE): CSSProperties {
 }
 
 export default function GalaTheme({
-  eventName, inviteeName, seatNumber, tag, eventDate, location, time, qrContent,
+  eventName, inviteeName, seatNumber, tag, eventDate, location, time, themeHeroImage, qrContent,
   presentedBy, programme, dressCode, note, colourway,
 }: ThemeProps) {
   const C = inviteColours(BASE, 'gala', colourway);
@@ -67,6 +67,14 @@ export default function GalaTheme({
     <div style={{ ...frame, background: C.black, color: C.ivory, fontFamily: FONTS.josefin }}>
       <section style={{ margin: 12, padding: '34px 22px 30px', textAlign: 'center', border: `1px solid ${C.gold}66`, ...corners(C) }}>
         <Fan C={C} />
+        {themeHeroImage && (
+          // The picture keeps its own shape, so a wide logo is never cropped, and
+          // the ivory mat keeps a dark logo with a clear background readable.
+          <div data-theme-photo="" style={{ width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box', margin: '0 auto', padding: 4, border: `1px solid ${C.gold}` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={themeHeroImage} alt="" style={{ display: 'block', maxWidth: '100%', maxHeight: 240, width: 'auto', height: 'auto', boxSizing: 'border-box', padding: 8, background: C.ivory }} />
+          </div>
+        )}
         {text(presentedBy) && (
           <div style={{ marginTop: 18, fontFamily: FONTS.newsreader, fontStyle: 'italic', fontSize: 16, lineHeight: 1.4, color: C.muted }}>
             {text(presentedBy)}

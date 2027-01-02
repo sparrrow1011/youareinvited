@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Arrow, Lines, PageHead, PageShell } from '@/components/bidden/Editorial';
-import ThemeCardPreview from '@/components/ThemeCardPreview';
+import ScaledThemePreview from '@/components/ScaledThemePreview';
 import { createPageMetadata } from '@/lib/seo';
 import { OCCASION_FILTERS, themesFor } from '@/themes';
 import { getThemeSampleData, getThemeSampleProps } from '@/themes/samples';
@@ -58,12 +58,11 @@ export default function TemplatesPage({ searchParams }: { searchParams?: { occas
             return (
               <article key={theme.id} className="fx-tpl">
                 <div className="fx-tpl-art">
-                  <ThemeCardPreview
+                  <ScaledThemePreview
                     themeId={theme.id}
-                    themeName={theme.name}
-                    accentColor={theme.accentColor}
-                    previewEventName={sample?.eventName ?? theme.name}
-                    previewThemeData={getThemeSampleData(theme.id)}
+                    eventName={sample?.eventName ?? theme.name}
+                    themeData={getThemeSampleData(theme.id)}
+                    samplePhotos
                   />
                 </div>
                 <div className="fx-tpl-body">

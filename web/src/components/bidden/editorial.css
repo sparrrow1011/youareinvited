@@ -361,7 +361,7 @@ textarea.fx-input { resize: vertical; min-height: 96px; }
 .fx-tpls { display: grid; gap: clamp(72px, 9vw, 136px); }
 .fx-tpl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(40px, 7vw, 120px); }
 .fx-tpl:nth-child(even) .fx-tpl-art { order: 2; }
-.fx-tpl-art { position: relative; justify-self: center; width: 100%; max-width: 400px; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 24px; box-shadow: 0 34px 64px -34px rgb(43 28 36 / 0.55); }
+.fx-tpl-art { position: relative; justify-self: center; width: 100%; max-width: 400px; aspect-ratio: 5 / 7; overflow: hidden; border-radius: 24px; box-shadow: 0 34px 64px -34px rgb(43 28 36 / 0.55); }
 .fx-tpl-n { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(3.4rem, 6vw, 5.5rem); line-height: 0.8; color: var(--accent); margin-bottom: 0.3em; }
 .fx-tpl-body h2 { margin-top: 0.4em; }
 .fx-tpl-body .fx-dl { margin-top: 1.6rem; max-width: 30em; }

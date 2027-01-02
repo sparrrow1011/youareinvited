@@ -4,7 +4,7 @@ import { Arrow, Lines, PageHead, PageShell } from '@/components/bidden/Editorial
 import ThemeRenderer from '@/components/ThemeRenderer';
 import { createPageMetadata } from '@/lib/seo';
 import { THEMES, getTheme } from '@/themes';
-import { getThemeSampleProps } from '@/themes/samples';
+import { getThemeSamplePhotos, getThemeSampleProps } from '@/themes/samples';
 
 export function generateStaticParams() {
   return THEMES.map((theme) => ({ id: theme.id }));
@@ -44,7 +44,7 @@ export default function TemplatePreviewPage({ params }: { params: { id: string }
           <div className="fx-phone">
             <div className="fx-phone-in">
               <div className="fx-phone-scroll">
-                <ThemeRenderer themeId={theme.id} props={sample} />
+                <ThemeRenderer themeId={theme.id} props={{ ...sample, ...getThemeSamplePhotos(theme.id) }} />
               </div>
             </div>
           </div>
