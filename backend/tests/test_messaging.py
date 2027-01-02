@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import io
 import json
+from pathlib import Path
 
 import pytest
 from django.apps import apps as django_apps
@@ -136,6 +137,21 @@ def test_csv_import_keeps_guests_with_bad_numbers(auth_client, event):
     assert 'Tolu' in response.data['warnings'][0]
     assert Invitation.objects.get(name='Ada').phone_number == '+2348060681740'
     assert Invitation.objects.get(name='Tolu').phone_number == ''
+
+
+@pytest.mark.django_db
+def test_the_sample_csv_imports_cleanly(auth_client, event):
+    # The file hosts download from the website and the guest list page.
+    template = Path(__file__).resolve().parents[2] / 'web' / 'public' / 'guest-import-template.csv'
+    upload = io.BytesIO(template.read_bytes())
+    upload.name = 'guest-import-template.csv'
+    response = auth_client.post(
+        '/api/invitations/bulk_import/', {'event': str(event.id), 'file': upload}, format='multipart',
+    )
+    assert response.status_code == 201
+    assert response.data['created'] == 4
+    assert response.data['errors'] == []
+    assert response.data['warnings'] == []
 
 
 @pytest.mark.django_db
