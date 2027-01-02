@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import './editorial.css';
 import './app.css';
+import './dialog.css';
 import './phone.css';
 
 /**

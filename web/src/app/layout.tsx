@@ -3,6 +3,8 @@ import localFont from 'next/font/local';
 import { DialogProvider } from '@/components/DialogProvider';
 import {
   defaultDescription,
+  defaultTitle,
+  ogImage,
   organizationJsonLd,
   seoKeywords,
   siteName,
@@ -54,7 +56,7 @@ const josefin = localFont({
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: {
-    default: 'bidden | Digital Invitations With QR Check-In',
+    default: defaultTitle,
     template: `%s | ${siteName}`,
   },
   description: defaultDescription,
@@ -78,25 +80,20 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'bidden | Digital Invitations With QR Check-In',
+    title: defaultTitle,
     description: defaultDescription,
     url: '/',
     siteName,
     type: 'website',
     images: [
-      {
-        url: '/img/event.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'bidden digital event invitation platform',
-      },
+      ogImage,
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'bidden | Digital Invitations With QR Check-In',
+    title: defaultTitle,
     description: defaultDescription,
-    images: ['/img/event.jpg'],
+    images: [ogImage],
   },
 };
 
