@@ -2,6 +2,7 @@
 
 import type { Invitation } from '@/lib/api';
 import './bidden/guests.css';
+import Select from '@/components/Select';
 
 export type RSVPFilter = '' | 'attending' | 'not_attending' | 'no_response';
 /** "Checked in", or "2 of 4 in" for bigger parties; flags parties over their size. */
@@ -164,31 +165,33 @@ export default function EventGuestsSection({
           />
         </label>
 
-        <label className="ba-g-select">
-          <span className="sr-only">Arrival</span>
-          <select
+        <div className="ba-g-select">
+          <Select
+            aria-label="Arrival"
             value={checkInStatusFilter}
-            onChange={(event) => onCheckInStatusFilterChange(event.target.value as CheckInStatusFilter)}
-          >
-            <option value="">Any arrival</option>
-            <option value="checked_in">Checked in</option>
-            <option value="pending">Not arrived</option>
-          </select>
-          <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
-        </label>
+            onChange={(v) => onCheckInStatusFilterChange(v as CheckInStatusFilter)}
+            options={[
+              { value: '', label: 'Any arrival' },
+              { value: 'checked_in', label: 'Checked in' },
+              { value: 'pending', label: 'Not arrived' },
+            ]}
+            className="ba-g-sel"
+          />
+        </div>
 
-        <label className="ba-g-select">
-          <span className="sr-only">Invitation opened</span>
-          <select
+        <div className="ba-g-select">
+          <Select
+            aria-label="Invitation opened"
             value={openStatusFilter}
-            onChange={(event) => onOpenStatusFilterChange(event.target.value as OpenStatusFilter)}
-          >
-            <option value="">Opened or not</option>
-            <option value="opened">Opened</option>
-            <option value="not_opened">Not opened</option>
-          </select>
-          <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
-        </label>
+            onChange={(v) => onOpenStatusFilterChange(v as OpenStatusFilter)}
+            options={[
+              { value: '', label: 'Opened or not' },
+              { value: 'opened', label: 'Opened' },
+              { value: 'not_opened', label: 'Not opened' },
+            ]}
+            className="ba-g-sel"
+          />
+        </div>
       </div>
 
       {/* Selected guests */}

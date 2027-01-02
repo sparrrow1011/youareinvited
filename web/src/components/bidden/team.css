@@ -18,7 +18,7 @@
 .ba-app .ba-tm-role.is-owner { background: rgb(0 107 95 / 0.1); color: var(--accent); }
 .ba-app .ba-tm-ctrls { display: flex; flex: none; align-items: center; gap: 6px; }
 .ba-app .ba-tm-ctrls .ba-icon-btn:disabled { opacity: 0.45; cursor: default; }
-.ba-app .ba-tm-select { width: auto; height: 38px; padding: 0 32px 0 12px; border-radius: 999px; font-size: 0.8125rem; }
+.ba-app .ba-tm-select { width: auto; height: 38px; padding: 0 10px 0 12px; border-radius: 999px; font-size: 0.8125rem; }
 .ba-app .ba-tm-empty { margin-top: 16px; }
 .ba-app .ba-tm-leave { margin-top: 20px; }
 .ba-app .ba-tm-leave:hover { color: var(--rust); box-shadow: inset 0 0 0 1px var(--rust); }

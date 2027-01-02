@@ -13,6 +13,7 @@ import {
 import './bidden/guestpage.css';
 import './bidden/sharing.css';
 import './bidden/reminders.css';
+import Select from '@/components/Select';
 
 interface EventRemindersSectionProps {
   event: Event;
@@ -277,19 +278,19 @@ export default function EventRemindersSection({ event, onUpgrade }: EventReminde
                       </div>
                       <div className="ba-rm-ctrls">
                         <label className="sr-only" htmlFor={`reminder-channel-${reminder.id}`}>Send by</label>
-                        <select
+                        <Select
                           id={`reminder-channel-${reminder.id}`}
                           value={reminder.channel}
                           disabled={locked}
-                          onChange={(e) => update(reminder, { channel: e.target.value as SendChannel })}
+                          onChange={(v) => update(reminder, { channel: v as SendChannel })}
+                          options={(Object.keys(CHANNEL_LABELS) as SendChannel[]).map((channel) => ({
+                            value: channel,
+                            label: CHANNEL_LABELS[channel],
+                            hint: data.channels[channel] ? undefined : 'Not set up',
+                            disabled: !data.channels[channel],
+                          }))}
                           className="ba-in ba-rm-select"
-                        >
-                          {(Object.keys(CHANNEL_LABELS) as SendChannel[]).map((channel) => (
-                            <option key={channel} value={channel} disabled={!data.channels[channel]}>
-                              {CHANNEL_LABELS[channel]}{data.channels[channel] ? '' : ' (not set up)'}
-                            </option>
-                          ))}
-                        </select>
+                        />
                         <button
                           type="button"
                           role="switch"

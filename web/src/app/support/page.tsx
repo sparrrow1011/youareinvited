@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Arrow, Lines, PageHead, PageShell, SectionHead } from '@/components/bidden/Editorial';
 import { FAQ_ITEMS, GUIDE_CARDS } from '@/app/support/content';
 import { supportEmail as SUPPORT_EMAIL } from '@/lib/site';
+import Select from '@/components/Select';
 
 const SUPPORT_WHATSAPP_URL = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP_URL || '';
 const CHECKLIST_STORAGE_KEY = 'yai_support_checklist_v1';
@@ -325,19 +326,18 @@ export default function SupportPage() {
               </div>
               <div className="fx-field">
                 <label htmlFor="bug-severity">How serious</label>
-                <select
+                <Select
                   id="bug-severity"
-                  name="severity"
-                  autoComplete="off"
                   value={bugForm.severity}
-                  onChange={(event) => setBugForm((prev) => ({ ...prev, severity: event.target.value }))}
+                  onChange={(v) => setBugForm((prev) => ({ ...prev, severity: v }))}
+                  options={[
+                    { value: 'low', label: 'Low' },
+                    { value: 'medium', label: 'Medium' },
+                    { value: 'high', label: 'High' },
+                    { value: 'critical', label: 'Critical' },
+                  ]}
                   className="fx-input"
-                >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
-                </select>
+                />
               </div>
               <div className="fx-field">
                 <label htmlFor="bug-steps">Steps to repeat it</label>

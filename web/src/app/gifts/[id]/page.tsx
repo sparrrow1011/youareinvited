@@ -16,6 +16,8 @@ import {
 } from '@/lib/api';
 import GiftWallCard from '@/components/GiftWallCard';
 import { greetingName } from '@/lib/greeting';
+import { usePageTitle } from '@/lib/usePageTitle';
+import Select from '@/components/Select';
 
 const errorText = (err: unknown, fallback: string): string => {
   if (isAxiosError(err)) {
@@ -168,6 +170,8 @@ export default function GiftPageHost() {
       </main>
     );
   }
+  usePageTitle(page ? 'Gifts' : null, page?.target.name);
+
   if (!page) {
     return <main className="mx-auto max-w-5xl px-4 py-16 text-on-surface-variant">Loading…</main>;
   }
@@ -426,18 +430,22 @@ export default function GiftPageHost() {
                 </label>
                 <label className="text-sm">
                   <span className={labelClass}>Received by</span>
-                  <select value={newGift.method} onChange={(e) => setNewGift({ ...newGift, method: e.target.value as 'transfer' | 'cash' })} className={inputClass}>
-                    <option value="cash">Cash</option>
-                    <option value="transfer">Transfer</option>
-                  </select>
+                  <Select
+                    value={newGift.method}
+                    onChange={(v) => setNewGift({ ...newGift, method: v as 'transfer' | 'cash' })}
+                    options={[{ value: 'cash', label: 'Cash' }, { value: 'transfer', label: 'Transfer' }]}
+                    className={`flex ${inputClass}`}
+                  />
                 </label>
                 {activeItems.length > 0 && (
                   <label className="text-sm">
                     <span className={labelClass}>Towards (optional)</span>
-                    <select value={newGift.item} onChange={(e) => setNewGift({ ...newGift, item: e.target.value })} className={inputClass}>
-                      <option value="">Cash gift</option>
-                      {activeItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
+                    <Select
+                      value={newGift.item}
+                      onChange={(v) => setNewGift({ ...newGift, item: v })}
+                      options={[{ value: '', label: 'Cash gift' }, ...activeItems.map((item) => ({ value: item.id, label: item.name }))]}
+                      className={`flex ${inputClass}`}
+                    />
                   </label>
                 )}
                 <label className={`text-sm ${activeItems.length > 0 ? 'lg:col-span-3' : 'sm:col-span-2 lg:col-span-4'}`}>
@@ -721,10 +729,12 @@ export default function GiftPageHost() {
                 <form onSubmit={savePayout} className="mt-4 grid gap-3 sm:grid-cols-[2fr_2fr_auto] sm:items-end">
                   <label className="text-sm">
                     <span className={labelClass}>Bank</span>
-                    <select value={payoutForm.bank_code} onChange={(e) => setPayoutForm({ ...payoutForm, bank_code: e.target.value })} className={inputClass}>
-                      <option value="">Choose your bank</option>
-                      {banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
-                    </select>
+                    <Select
+                      value={payoutForm.bank_code}
+                      onChange={(v) => setPayoutForm({ ...payoutForm, bank_code: v })}
+                      options={[{ value: '', label: 'Choose your bank' }, ...banks.map((bank) => ({ value: bank.code, label: bank.name }))]}
+                      className={`flex ${inputClass}`}
+                    />
                   </label>
                   <label className="text-sm">
                     <span className={labelClass}>Account number</span>

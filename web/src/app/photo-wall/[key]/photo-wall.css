@@ -46,3 +46,4 @@
   .pw-side { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
   .pw-side li:nth-child(n + 5) { display: none; }
 }
+.wall-off-h { margin: 0 0 0.4em; font: 300 clamp(28px, 4vw, 56px)/1.1 var(--font-newsreader), 'Newsreader', serif; }
