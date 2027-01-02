@@ -61,6 +61,8 @@ def _user_payload(user):
         'brand_logo_url': _brand_logo_url(profile),
         'show_event_branding': profile.show_branding_on_event_surfaces if profile else False,
         'email_verified': profile.email_verified if profile else True,
+        # The most credit one new host can earn them, or 0 when referrals are off.
+        'referral_max_kobo': settings.REFERRAL_CREDIT_MAX_KOBO if settings.REFERRAL_CREDIT_PERCENT > 0 else 0,
     }
 
 

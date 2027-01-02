@@ -119,6 +119,14 @@ def test_zero_percent_turns_earning_off(user, settings):
     assert summary(user)['on'] is False
 
 
+def test_the_app_knows_whether_to_show_the_way_to_the_link(user, settings):
+    for path in ('/api/auth/me/', '/api/auth/settings/'):
+        settings.REFERRAL_CREDIT_PERCENT = 20
+        assert client_for(user).get(path).data['referral_max_kobo'] == 500000
+        settings.REFERRAL_CREDIT_PERCENT = 0
+        assert client_for(user).get(path).data['referral_max_kobo'] == 0
+
+
 def test_the_summary_never_names_the_friend(user):
     friend = join(user)
     pay(buy(friend))
@@ -146,7 +154,7 @@ def test_earning_credit_emails_the_host_once(user, pay_for_real, settings):
     [email] = pay_for_real(first)
     assert email.to == [user.email]
     assert email.subject == "You've earned ₦5,000 of bidden credit"
-    assert 'You now have ₦5,000 of credit to use.' in email.body and 'https://bidden.test/settings' in email.body
+    assert 'You now have ₦5,000 of credit to use.' in email.body and 'https://bidden.test/settings#refer' in email.body
     assert friend.email not in email.body and friend.email not in email.subject
     assert pay_for_real(first) == []  # confirmed twice
     assert pay_for_real(buy(friend)) == []  # only their first plan earns

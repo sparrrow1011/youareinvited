@@ -135,3 +135,14 @@
 .ba-app .ba-celeb-none { padding: 12px 4px; font-size: 0.875rem; color: var(--plum); }
 .ba-app .ba-celeb-more { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink); }
 .ba-app .ba-celeb-more .material-symbols-outlined { font-size: 18px; }
+
+/* ── bring another host ── */
+.ba-app .ba-refer { display: flex; align-items: center; gap: 16px; margin-top: 44px; padding: 20px 24px; }
+.ba-app .ba-refer-copy { flex: 1; min-width: 0; }
+.ba-app .ba-refer h2 { margin: 0; font: 400 1.25rem/1.2 var(--serif); color: var(--ink); }
+.ba-app .ba-refer p { margin: 4px 0 0; font-size: 0.875rem; line-height: 1.45; color: var(--plum); }
+.ba-app .ba-refer .ba-ghost { flex: none; text-decoration: none; }
+@media (max-width: 700px) {
+  .ba-app .ba-refer { flex-wrap: wrap; padding: 20px 18px; }
+  .ba-app .ba-refer .ba-ghost { width: 100%; justify-content: center; }
+}

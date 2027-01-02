@@ -237,6 +237,8 @@ export interface AuthUser {
   brand_logo_url: string | null;
   show_event_branding: boolean;
   email_verified: boolean;
+  /** The most credit one new host can earn them, or 0 when referrals are off. */
+  referral_max_kobo: number;
 }
 
 export interface AccountSettings extends AuthUser {

@@ -1,17 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatNaira, referralService, type ReferralSummary } from '@/lib/api';
 
 const DATE = new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The host's own link for bringing other hosts, and the credit it has earned.
  *  Hidden if referrals are off or can't be loaded. */
-export default function ReferralCard({ className = '', forPlanner = false }: { className?: string; forPlanner?: boolean }) {
+export default function ReferralCard({ id, ready = true, className = '', forPlanner = false }: {
+  id?: string;
+  /** False while content above is still loading and could push the card down. */
+  ready?: boolean;
+  className?: string;
+  forPlanner?: boolean;
+}) {
   const [data, setData] = useState<ReferralSummary | null>(null);
   const [copied, setCopied] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
 
   useEffect(() => { referralService.get().then(setData).catch(() => undefined); }, []);
+  // A link straight here arrives before the card has loaded, so go to it once it has.
+  // Jump, as a long smooth scroll can be cut short while the page is still filling in.
+  useEffect(() => {
+    if (!data || !ready || !id || window.location.hash !== `#${id}`) return;
+    sectionRef.current?.scrollIntoView({ behavior: 'instant' });
+    titleRef.current?.focus({ preventScroll: true });
+  }, [data, ready, id]);
   if (!data || (!data.on && data.balance_kobo === 0)) return null;
 
   const copy = async () => {
@@ -22,8 +37,8 @@ export default function ReferralCard({ className = '', forPlanner = false }: { c
   const message = `I use bidden for invitations, RSVPs and the gate. Start your event here: ${data.link}`;
 
   return (
-    <section className={className} aria-labelledby="referral-title">
-      <h2 id="referral-title" className="font-headline text-2xl">
+    <section ref={sectionRef} id={id} className={className} aria-labelledby="referral-title">
+      <h2 ref={titleRef} tabIndex={-1} id="referral-title" className="font-headline text-2xl outline-none">
         {forPlanner ? 'Bring another planner or host' : 'Bring another host'}
       </h2>
       <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">

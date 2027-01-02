@@ -152,6 +152,11 @@ export default function AppTopBar({ user, current, events, currentEventId, searc
               <Link href="/settings" role="menuitem" className="ba-menu-item">
                 <span className="material-symbols-outlined" aria-hidden="true">settings</span>Settings
               </Link>
+              {Boolean(user?.referral_max_kobo) && (
+                <Link href="/settings#refer" role="menuitem" className="ba-menu-item" onClick={() => setMenu(null)}>
+                  <span className="material-symbols-outlined" aria-hidden="true">redeem</span>Refer a host
+                </Link>
+              )}
               <Link href="/support" role="menuitem" className="ba-menu-item">
                 <span className="material-symbols-outlined" aria-hidden="true">help</span>Support
               </Link>
