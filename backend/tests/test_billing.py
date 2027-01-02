@@ -295,6 +295,36 @@ def test_plans_endpoint_hides_inactive_tiers(auth_client, send_1000):
     ]
 
 
+@pytest.mark.django_db
+def test_anyone_can_see_what_is_on_sale(self_200, send_1000, monkeypatch):
+    from rest_framework.test import APIClient
+    from invitations import messaging
+    from invitations.models import PlannerPlan
+
+    send_1000.is_active = False
+    send_1000.save()
+    self_200.price_kobo = 9_500_00
+    self_200.save()
+    PlannerPlan.objects.filter(code='planner-yearly').update(is_active=False)
+    monkeypatch.setattr(messaging, 'whatsapp_configured', lambda: False)
+    monkeypatch.setattr(messaging, 'reminder_whatsapp_configured', lambda: False)
+    monkeypatch.setattr(messaging, 'sms_configured', lambda: False)
+
+    response = APIClient().get('/api/pricing/')
+    assert response.status_code == 200
+    prices = {t['code']: t['price_kobo'] for t in response.data['tiers']}
+    assert prices['self-200'] == 9_500_00 and 'send-1000' not in prices
+    assert [p['code'] for p in response.data['planner_plans']] == ['planner-monthly']
+    assert response.data['free_guest_limit'] == 50
+    assert response.data['sending_ready'] is False
+    assert response.data['reminders_ready'] is False
+
+    monkeypatch.setattr(messaging, 'whatsapp_configured', lambda: True)
+    monkeypatch.setattr(messaging, 'reminder_whatsapp_configured', lambda: True)
+    ready = APIClient().get('/api/pricing/').data
+    assert ready['sending_ready'] is True and ready['reminders_ready'] is True
+
+
 # ── Checkout ──────────────────────────────────────────────────
 
 

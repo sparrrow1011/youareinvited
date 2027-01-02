@@ -267,6 +267,7 @@ export default function ExperienceClient() {
             ['Features', '/features'],
             ['How it works', '/how-it-works'],
             ['Templates', '/templates'],
+            ['Pricing', '/pricing'],
             ['FAQ', '/faq'],
           ].map(([l, h]) => (
             <Link key={l} href={h} className="opacity-80 transition-opacity hover:opacity-100">
