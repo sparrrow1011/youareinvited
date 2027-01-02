@@ -566,7 +566,7 @@ export default function AsoEbiPage() {
           )}
 
           <div className="mt-4 overflow-x-auto rounded-3xl border border-white/50 bg-white/80 shadow-sm">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="ba-stack w-full text-sm md:min-w-[760px]">
               <thead>
                 <tr className="border-b border-outline-variant/10 text-left text-[11px] uppercase tracking-widest text-on-surface-variant">
                   <th scope="col" className="px-4 py-3 font-semibold">Buyer</th>
@@ -589,7 +589,7 @@ export default function AsoEbiPage() {
                   const busy = busyOrder === order.id;
                   return (
                     <tr key={order.id} className="border-b border-outline-variant/10 align-top last:border-0">
-                      <td className="px-4 py-3">
+                      <td className="is-start px-4 py-3">
                         <p className="font-semibold">{order.buyer_name}</p>
                         {order.buyer_phone && <p className="text-xs text-on-surface-variant">{order.buyer_phone}</p>}
                         {order.note && <p className="mt-1 text-xs text-on-surface-variant">“{order.note}”</p>}
@@ -600,7 +600,7 @@ export default function AsoEbiPage() {
                           <p key={item.option}>{item.quantity} × {item.name}</p>
                         ))}
                       </td>
-                      <td className="px-4 py-3 font-semibold">{formatNaira(order.subtotal_kobo)}</td>
+                      <td className="is-end px-4 py-3 font-semibold">{formatNaira(order.subtotal_kobo)}</td>
                       <td className="px-4 py-3">
                         {order.status === 'paid' && (
                           <span className="font-semibold text-brand">Paid · {METHOD_LABEL[order.payment_method] ?? ''}</span>
@@ -624,7 +624,7 @@ export default function AsoEbiPage() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className={`px-4 py-3 ${order.status === 'paid' ? '' : 'is-none'}`} data-label="Collected">
                         {order.status === 'paid' ? (
                           <label className="inline-flex items-center gap-2">
                             <input
@@ -638,7 +638,7 @@ export default function AsoEbiPage() {
                           </label>
                         ) : <span className="text-xs text-on-surface-variant">—</span>}
                       </td>
-                      <td className="px-4 py-3 text-right text-xs font-semibold">
+                      <td className="is-acts px-4 py-3 text-right text-xs font-semibold">
                         {order.status === 'cancelled' ? (
                           <button type="button" disabled={busy} onClick={() => updateOrder(order, { status: 'pending' })} className="text-brand">Restore</button>
                         ) : order.payment_method !== 'online' && (

@@ -346,7 +346,7 @@ export default function CelebrationPage() {
         {/* Header */}
         <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-tertiary">Celebration</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-tertiary">Celebration</p>
             <h1 className="mt-1 font-headline text-3xl font-light tracking-tight sm:text-4xl">{celebration.name}</h1>
             {celebration.my_role !== 'owner' && celebration.my_role && (
               <p className="mt-2 text-sm text-on-surface-variant">
@@ -361,7 +361,7 @@ export default function CelebrationPage() {
               ['Arrived', totals.arrived],
             ].map(([label, value]) => (
               <div key={label as string} className="rounded-2xl bg-white/70 px-4 py-3 border border-white/50">
-                <dt className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{label}</dt>
+                <dt className="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{label}</dt>
                 <dd className="font-headline text-2xl">{value}</dd>
               </div>
             ))}
@@ -408,7 +408,7 @@ export default function CelebrationPage() {
               const unlinked = (event.invited ?? 0) - linkedCount(event.id);
               return (
                 <article key={event.id} className="rounded-3xl border border-white/50 bg-white/80 p-5 shadow-sm">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-tertiary">{formatDate(event.date)}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-tertiary">{formatDate(event.date)}</p>
                   <h3 className="mt-1 font-headline text-xl">{event.name}</h3>
                   {event.venue_name && <p className="text-sm text-on-surface-variant">{event.venue_name}</p>}
                   <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
@@ -550,7 +550,7 @@ export default function CelebrationPage() {
                       {addingGuest ? 'Adding…' : 'Add guest'}
                     </button>
                   </div>
-                  <fieldset className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  <fieldset className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                     <legend className="sr-only">Invite to</legend>
                     <span className="text-on-surface-variant">Invite to:</span>
                     {events.map((event) => (
@@ -583,7 +583,7 @@ export default function CelebrationPage() {
                 )}
 
                 <div className="mt-5 overflow-x-auto rounded-3xl border border-white/50 bg-white/80 shadow-sm">
-                  <table className="w-full min-w-[640px] text-sm">
+                  <table className="ba-stack w-full text-sm md:min-w-[640px]">
                     <thead>
                       <tr className="border-b border-outline-variant/10 text-left text-[11px] uppercase tracking-widest text-on-surface-variant">
                         <th scope="col" className="px-4 py-3 font-semibold">Guest</th>
@@ -667,15 +667,18 @@ export default function CelebrationPage() {
                               const entry = guest.events[event.id];
                               const badge = entry?.rsvp ? RSVP_BADGE[entry.rsvp] : null;
                               return (
-                                <td key={event.id} className="px-3 py-3 text-center">
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(entry)}
-                                    disabled={busyGuest === guest.id}
-                                    onChange={() => toggleGuestEvent(guest, event.id)}
-                                    aria-label={`${guest.name} invited to ${event.name}`}
-                                    className="h-4 w-4 accent-brand"
-                                  />
+                                <td key={event.id} className="is-pick px-3 py-3 text-center">
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(entry)}
+                                      disabled={busyGuest === guest.id}
+                                      onChange={() => toggleGuestEvent(guest, event.id)}
+                                      aria-label={`${guest.name} invited to ${event.name}`}
+                                      className="h-4 w-4 accent-brand"
+                                    />
+                                    <span className="ba-stack-lbl" aria-hidden="true">{event.name}</span>
+                                  </label>
                                   {entry && entry.arrived_count > 0 ? (
                                     <p className="mt-1 text-[11px] font-semibold text-brand">Arrived</p>
                                   ) : badge ? (
@@ -684,7 +687,7 @@ export default function CelebrationPage() {
                                 </td>
                               );
                             })}
-                            <td className="px-4 py-3 text-right">
+                            <td className="is-acts px-4 py-3 text-right">
                               <div className="flex flex-col items-end gap-1 text-xs">
                                 <button
                                   type="button"

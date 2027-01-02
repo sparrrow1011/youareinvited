@@ -146,8 +146,13 @@ export default function DashboardPage() {
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this event and all its invitations?')) return;
-    await eventService.delete(id);
-    setEvents((prev) => prev.filter((e) => e.id !== id));
+    try {
+      await eventService.delete(id);
+      setEvents((prev) => prev.filter((e) => e.id !== id));
+    } catch (err: unknown) {
+      // An event with orders or gifts cannot be deleted; the server says why.
+      alert((err as { response?: { data?: { detail?: string } } })?.response?.data?.detail || 'Could not delete this event. Please try again.');
+    }
   };
 
   const displayName = user?.display_name || 'Organiser';
