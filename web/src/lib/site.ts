@@ -13,3 +13,12 @@ export const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || LEGACY_SITE_O
 export const absoluteUrl = (path = '/') => new URL(path, siteUrl).toString();
 
 export const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@bidden.live';
+
+/** bidden's own social accounts: the site footers and the search-engine data use this list. */
+export const socialLinks = [
+  { name: 'Instagram', href: 'https://www.instagram.com/bidden.live/' },
+  { name: 'Facebook', href: 'https://www.facebook.com/biddenlive/' },
+  { name: 'TikTok', href: 'https://www.tiktok.com/@bidden.live' },
+  { name: 'Pinterest', href: 'https://www.pinterest.com/biddenlive/' },
+  { name: 'X', href: 'https://x.com/biddenlive' },
+] as const;

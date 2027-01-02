@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Wordmark from '@/components/bidden/Wordmark';
+import SocialLinks from '@/components/SocialLinks';
 
 type PublicSiteFooterProps = {
   id?: string;
@@ -50,6 +51,7 @@ export default function PublicSiteFooter({ id, className = '' }: PublicSiteFoote
             <Wordmark className="bd-wm" />
           </Link>
           <p>Sealed by hand. Opened online.</p>
+          <SocialLinks />
         </div>
         {COLUMNS.map((col) => (
           <nav key={col.title} className="bd-ft-col" aria-label={col.title}>
