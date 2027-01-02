@@ -133,8 +133,8 @@ export default function BulkWhatsAppModal({
   };
 
   const title = result
-    ? 'Your invitations are going out'
-    : fromMyWhatsApp ? 'Send from your WhatsApp' : `Send to ${guestsText(selectedInvitations.length)}`;
+    ? <>Your invitations are <em>going out</em></>
+    : fromMyWhatsApp ? <>Send from your <em>WhatsApp</em></> : <>Send to <em>{guestsText(selectedInvitations.length)}</em></>;
 
   return (
     <Dialog
@@ -143,18 +143,21 @@ export default function BulkWhatsAppModal({
       labelledBy={titleId}
       initialFocusRef={closeButtonRef}
       busy={loading}
-      backdropClassName="z-50 flex items-center justify-center bg-on-lp-background/40 p-4 backdrop-blur-sm"
-      panelClassName="max-h-[90vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-surface-container-lowest p-5 shadow-2xl sm:p-7"
+      backdropClassName="ba-dlg-back"
+      panelClassName="bidden fx ba-app ba-dlg"
     >
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <h2 id={titleId} className="font-headline text-2xl font-light">{title}</h2>
+      <div className="ba-dlg-hd">
+        <div>
+          <p className="ba-kicker">Invitations</p>
+          <h2 id={titleId} className="ba-dlg-h">{title}</h2>
+        </div>
         <button
           ref={closeButtonRef}
           type="button"
           onClick={handleClose}
           disabled={loading}
           aria-label="Close"
-          className="flex h-11 w-11 shrink-0 items-center justify-center text-on-surface-variant transition-colors hover:text-on-surface disabled:opacity-50"
+          className="ba-icon-btn"
         >
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
@@ -162,18 +165,18 @@ export default function BulkWhatsAppModal({
 
       {result ? (
         <div role="status">
-          <p className="text-sm text-on-surface">
+          <p className="ba-dlg-p">
             bidden is messaging <strong>{guestsText(result.invitation_count)}</strong>{' '}
             {CHANNEL_DONE_TEXT[result.channel ?? 'whatsapp']}. Large guest lists can take a few minutes. You can close
             this window.
           </p>
           {Boolean(result.already_sent_count) && (
-            <p className="mt-2 text-sm text-on-surface-variant">
+            <p className="ba-dlg-p">
               Left out {guestsText(result.already_sent_count ?? 0)} who already got their invitation.
             </p>
           )}
           {Boolean(result.failed_count) && (
-            <p className="mt-2 text-sm text-on-surface-variant">
+            <p className="ba-dlg-p">
               Left out {guestsText(result.failed_count ?? 0)} without a valid phone number.
             </p>
           )}
@@ -181,7 +184,7 @@ export default function BulkWhatsAppModal({
             ref={doneButtonRef}
             type="button"
             onClick={handleClose}
-            className="mt-6 min-h-12 w-full rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim"
+            className="fx-pill ba-dlg-full"
           >
             Done
           </button>
@@ -193,13 +196,13 @@ export default function BulkWhatsAppModal({
             guests={selectedInvitations}
             onSent={() => { sentRef.current = true; }}
           />
-          <div className="mt-5 text-center">
+          <div>
             {automatic ? (
-              <button type="button" onClick={() => setByHand(false)} className="min-h-11 px-2 text-sm font-semibold text-brand">
+              <button type="button" onClick={() => setByHand(false)} className="ba-dlg-link is-mid">
                 Let bidden send them instead
               </button>
             ) : (
-              <button type="button" onClick={upgrade} className="min-h-11 px-2 text-sm font-semibold text-brand">
+              <button type="button" onClick={upgrade} className="ba-dlg-link is-mid">
                 Have bidden send them all for you
               </button>
             )}
@@ -207,22 +210,20 @@ export default function BulkWhatsAppModal({
         </>
       ) : (
         <>
-          <p className="text-sm text-on-surface-variant">
+          <p className="ba-dlg-p">
             bidden messages each guest once, from its own WhatsApp number.
             {invitesLeft !== null && ` Your plan has ${invitesLeft.toLocaleString()} invitation${invitesLeft === 1 ? '' : 's'} left.`}
           </p>
 
-          <fieldset className="mt-4">
-            <legend className="mb-2 text-sm font-semibold text-on-surface">Send by</legend>
-            <div className="space-y-2">
+          <fieldset>
+            <legend className="ba-dlg-lbl">Send by</legend>
+            <div className="ba-up-kinds is-one">
               {CHANNEL_OPTIONS.map((option) => {
                 const available = channels ? channels[option.value] : true;
                 return (
                   <label
                     key={option.value}
-                    className={`flex gap-3 rounded-2xl border p-3 ${
-                      !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
-                    } ${channel === option.value && available ? 'border-brand bg-brand-container/10' : 'border-outline-variant/30'}`}
+                    className={`ba-up-kind ${!available ? 'is-off' : channel === option.value ? 'is-on' : ''}`}
                   >
                     <input
                       type="radio"
@@ -231,14 +232,13 @@ export default function BulkWhatsAppModal({
                       checked={channel === option.value}
                       disabled={!available || loading}
                       onChange={() => setChannel(option.value)}
-                      className="mt-1 accent-brand"
                     />
                     <span>
-                      <span className="block text-sm font-medium text-on-surface">
+                      <b>
                         {option.label}
-                        {!available && <span className="font-normal text-on-surface-variant"> · not set up yet</span>}
-                      </span>
-                      <span className="block text-xs text-on-surface-variant">{option.description}</span>
+                        {!available && ' · not set up yet'}
+                      </b>
+                      <small>{option.description}</small>
                     </span>
                   </label>
                 );
@@ -247,17 +247,17 @@ export default function BulkWhatsAppModal({
           </fieldset>
 
           {withoutPhone > 0 && (
-            <p className="mt-3 text-sm text-on-surface-variant">
+            <p className="ba-dlg-p">
               {guestsText(withoutPhone)} without a phone number will be left out.
             </p>
           )}
           {noChannelReady && (
-            <p className="mt-3 text-sm text-tertiary" role="alert">
+            <p className="ba-dlg-err" role="alert">
               Sending for you isn&apos;t set up yet. Send from your own WhatsApp, or contact support.
             </p>
           )}
           {error && (
-            <p className="mt-3 rounded-2xl bg-secondary-container/30 p-4 text-sm text-on-secondary-container" role="alert">
+            <p className="ba-dlg-err" role="alert">
               {error}
             </p>
           )}
@@ -266,20 +266,13 @@ export default function BulkWhatsAppModal({
             type="button"
             onClick={handleConfirm}
             disabled={loading || noChannelReady || sendable === 0}
-            className="mt-5 min-h-12 w-full rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dim disabled:cursor-not-allowed disabled:opacity-50"
+            className="fx-pill ba-dlg-full"
           >
             {loading ? 'Sending…' : 'Send invitations'}
           </button>
-          <div className="mt-2 text-center">
-            <button
-              type="button"
-              onClick={() => setByHand(true)}
-              disabled={loading}
-              className="min-h-11 px-2 text-sm font-semibold text-brand disabled:opacity-50"
-            >
-              Send from my own WhatsApp
-            </button>
-          </div>
+          <button type="button" onClick={() => setByHand(true)} disabled={loading} className="ba-dlg-link is-mid">
+            Send from my own WhatsApp
+          </button>
         </>
       )}
     </Dialog>

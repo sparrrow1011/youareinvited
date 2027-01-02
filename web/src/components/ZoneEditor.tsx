@@ -21,15 +21,15 @@ type ZoneKey = keyof Zones;
 type GeometryKey = 'x_pct' | 'y_pct' | 'w_pct' | 'h_pct';
 
 const ZONE_COLORS: Record<ZoneKey, string> = {
-  qr_zone: '#e94560',
-  name_zone: '#a8dadc',
-  tag_zone: '#f0c040',
+  qr_zone: '#a8432b',
+  name_zone: '#006b5f',
+  tag_zone: '#7a4d06',
 };
 
 const ZONE_LABELS: Record<ZoneKey, string> = {
-  qr_zone: 'QR Code',
-  name_zone: 'Guest Name',
-  tag_zone: 'Tag / Category',
+  qr_zone: 'QR code',
+  name_zone: 'Guest name',
+  tag_zone: 'Tag',
 };
 
 const DEFAULT_FONT_SIZES: Partial<Record<ZoneKey, number>> = {
@@ -163,7 +163,7 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
   }));
   const zonesRef = useRef(zones);
   const [activeZone, setActiveZone] = useState<ZoneKey>('name_zone');
-  const [announcement, setAnnouncement] = useState('Guest Name zone selected.');
+  const [announcement, setAnnouncement] = useState('Guest name zone selected.');
   const drawingRef = useRef(false);
   const startPosRef = useRef({ x: 0, y: 0 });
 
@@ -201,13 +201,16 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
       const w = zone.w_pct * width;
       const h = zone.h_pct * height;
       ctx.strokeStyle = ZONE_COLORS[key];
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 4;
       ctx.strokeRect(x, y, w, h);
       ctx.fillStyle = ZONE_COLORS[key] + '33'; // 20% opacity
       ctx.fillRect(x, y, w, h);
+      // White on a solid tag, sized to stay readable when the card is shrunk to a phone.
+      ctx.font = 'bold 26px sans-serif';
       ctx.fillStyle = ZONE_COLORS[key];
-      ctx.font = 'bold 12px sans-serif';
-      ctx.fillText(ZONE_LABELS[key], x + 4, y + 14);
+      ctx.fillRect(x, y, ctx.measureText(ZONE_LABELS[key]).width + 20, 38);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(ZONE_LABELS[key], x + 10, y + 28);
     });
   }, [image, zones]);
 
@@ -338,7 +341,6 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
 
   const activeValue = zones[activeZone] ?? defaultZone(activeZone);
   const activeZoneIsSet = zones[activeZone] !== null;
-  const inputClassName = 'w-full rounded border border-[#0f3460] bg-transparent px-2 py-1 text-sm tabular-nums focus-visible:ring-2 focus-visible:ring-[#a8dadc]';
 
   const renderGeometryInput = (
     key: GeometryKey,
@@ -349,7 +351,7 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
     const inputId = `${controlsId}-${key}`;
     return (
       <div>
-        <label htmlFor={inputId} className="mb-1 block text-xs font-medium text-gray-400">
+        <label htmlFor={inputId} className="ba-gp-lbl">
           {label} (%)
         </label>
         <input
@@ -366,16 +368,16 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
             const value = e.currentTarget.valueAsNumber;
             if (Number.isFinite(value)) updateZone(activeZone, { [key]: value / 100 });
           }}
-          className={inputClassName}
+          className="ba-in"
         />
       </div>
     );
   };
 
   return (
-    <div className="space-y-4">
+    <div className="ba-zn">
       {/* Zone selector */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Select a zone to edit">
+      <div className="ba-zn-tabs" role="group" aria-label="Select a zone to edit">
         {(Object.keys(ZONE_LABELS) as ZoneKey[]).map((key) => (
           <button
             key={key}
@@ -383,26 +385,17 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
             aria-pressed={activeZone === key}
             aria-label={`${ZONE_LABELS[key]}, ${zones[key] ? 'zone set' : 'zone not set'}`}
             onClick={() => selectZone(key)}
-            className={`px-3 py-1 rounded text-sm font-medium border-2 transition-colors focus-visible:ring-2 focus-visible:ring-[#a8dadc] focus-visible:ring-offset-2 ${
-              activeZone === key
-                ? 'border-white text-white'
-                : 'border-transparent text-gray-400 hover:text-white'
-            }`}
-            style={{ borderColor: activeZone === key ? ZONE_COLORS[key] : undefined }}
           >
-            <span
-              aria-hidden="true"
-              className="inline-block w-2 h-2 rounded-full mr-1"
-              style={{ backgroundColor: ZONE_COLORS[key] }}
-            />
+            <i aria-hidden="true" style={{ backgroundColor: ZONE_COLORS[key] }} />
             {ZONE_LABELS[key]}
-            {zones[key] && <span aria-hidden="true"> ✓</span>}
+            {zones[key] && <span className="material-symbols-outlined" aria-hidden="true">check</span>}
           </button>
         ))}
       </div>
 
-      <p id={instructionsId} className="text-sm text-[#a8dadc]">
-        Editing: <strong>{ZONE_LABELS[activeZone]}</strong> — drag on the image, or focus it and use arrow keys to move. Hold Shift with an arrow key to resize. Press Delete or Backspace to clear the zone. You can also set every value with the numeric controls below.
+      <p id={instructionsId} className="ba-dlg-p">
+        Drag across the card to draw the box for the <strong>{activeZone === 'qr_zone' ? ZONE_LABELS.qr_zone : ZONE_LABELS[activeZone].toLowerCase()}</strong>.
+        <span className="ba-zn-keys"> Or click the card and use the arrow keys to move the box, Shift and an arrow to resize it, and Delete to clear it.</span>
       </p>
 
       {/* Canvas — dimensions match actual image aspect ratio to prevent zone distortion */}
@@ -414,7 +407,6 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
         aria-label={`Template zone editing canvas. Active zone: ${ZONE_LABELS[activeZone]}.`}
         aria-describedby={instructionsId}
         aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Delete Backspace"
-        className="w-full rounded border border-[#0f3460] cursor-crosshair touch-none focus-visible:ring-2 focus-visible:ring-[#a8dadc] focus-visible:ring-offset-2"
         onFocus={announceActiveGeometry}
         onKeyDown={onCanvasKeyDown}
         onMouseDown={onMouseDown}
@@ -428,23 +420,21 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
         Use the numeric controls below to set the active template zone.
       </canvas>
 
-      <fieldset className="rounded border border-[#0f3460] p-3">
-        <legend className="px-1 text-sm font-medium">
-          {ZONE_LABELS[activeZone]} Geometry
-        </legend>
+      <fieldset className="ba-zn-set">
+        <legend>{ZONE_LABELS[activeZone]}: exact place and size</legend>
         {!activeZoneIsSet && (
-          <p className="mb-3 text-xs text-gray-400">
-            No zone is set. Changing any value creates one with the values shown.
+          <p className="ba-dlg-fine">
+            No box yet. Changing any number adds one with the numbers shown.
           </p>
         )}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="ba-zn-nums">
           {renderGeometryInput('x_pct', 'X position', 0, 1 - activeValue.w_pct)}
           {renderGeometryInput('y_pct', 'Y position', 0, 1 - activeValue.h_pct)}
           {renderGeometryInput('w_pct', 'Width', MIN_ZONE_SIZE, 1 - activeValue.x_pct)}
           {renderGeometryInput('h_pct', 'Height', MIN_ZONE_SIZE, 1 - activeValue.y_pct)}
           {activeZone !== 'qr_zone' && (
             <div>
-              <label htmlFor={`${controlsId}-font-size`} className="mb-1 block text-xs font-medium text-gray-400">
+              <label htmlFor={`${controlsId}-font-size`} className="ba-gp-lbl">
                 Font size (px)
               </label>
               <input
@@ -461,7 +451,7 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
                   const value = e.currentTarget.valueAsNumber;
                   if (Number.isFinite(value)) updateZone(activeZone, { font_size: value });
                 }}
-                className={inputClassName}
+                className="ba-in"
               />
             </div>
           )}
@@ -470,9 +460,9 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
           type="button"
           onClick={() => commitZone(activeZone, null)}
           disabled={!activeZoneIsSet}
-          className="mt-3 rounded border border-[#0f3460] px-3 py-1 text-sm text-gray-400 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-[#a8dadc] disabled:cursor-not-allowed disabled:opacity-50"
+          className="ba-dlg-link"
         >
-          Clear {ZONE_LABELS[activeZone]} Zone
+          Clear this box
         </button>
       </fieldset>
 
@@ -484,9 +474,9 @@ export default function ZoneEditor({ imageUrl, initialZones = {}, onSave }: Prop
       <button
         type="button"
         onClick={() => onSave(zones)}
-        className="px-6 py-2 bg-[#e94560] text-white rounded font-semibold hover:bg-opacity-90 focus-visible:ring-2 focus-visible:ring-[#a8dadc] focus-visible:ring-offset-2"
+        className="fx-pill"
       >
-        Save Template Zones
+        Save card
       </button>
     </div>
   );

@@ -40,43 +40,42 @@ export default function SendFromMyWhatsApp({ eventId, guests, onSent }: SendFrom
 
   return (
     <div>
-      <p className="text-sm text-on-surface-variant">
+      <p className="ba-dlg-p">
         Tap a guest and WhatsApp opens with their message and link ready. Press send there, then come back for the
         next one.
       </p>
 
-      <div className="mt-4">
-        <p className="text-sm font-semibold text-on-surface" role="status">
-          {sentCount.toLocaleString()} of {guests.length.toLocaleString()} opened in WhatsApp
-        </p>
-        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-container" aria-hidden="true">
-          <div className="h-full rounded-full bg-brand" style={{ width: `${(sentCount / Math.max(guests.length, 1)) * 100}%` }} />
-        </div>
+      <p className="ba-dlg-row" role="status">
+        <b>{sentCount.toLocaleString()} of {guests.length.toLocaleString()}</b>
+        <span>opened in WhatsApp</span>
+      </p>
+      <div className="ba-bar" aria-hidden="true">
+        <i style={{ width: `${(sentCount / Math.max(guests.length, 1)) * 100}%` }} />
       </div>
 
       {next ? (
         <button
           type="button"
           onClick={() => open(next)}
-          className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dim"
+          className="fx-pill ba-dlg-full"
         >
-          <span className="material-symbols-outlined text-base" aria-hidden="true">send</span>
-          <span className="min-w-0 truncate">Next: {next.name}</span>
+          <span className="material-symbols-outlined" aria-hidden="true">send</span>
+          <span>Next: {next.name}</span>
         </button>
       ) : (
-        <p className="mt-4 rounded-2xl bg-brand-container/10 p-4 text-sm text-on-surface">
+        <p className="ba-dlg-note">
           That&apos;s everyone you chose. You can send to any guest again below.
         </p>
       )}
 
-      {error && <p className="mt-3 text-sm text-tertiary" role="alert">{error}</p>}
+      {error && <p className="ba-dlg-err" role="alert">{error}</p>}
 
-      <ul className="mt-4 max-h-60 divide-y divide-outline-variant/20 overflow-y-auto overscroll-contain rounded-2xl border border-outline-variant/30">
+      <ul className="ba-dlg-list">
         {guests.map((guest) => (
-          <li key={guest.id} className="flex items-center gap-3 px-4 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-on-surface">{guest.name}</p>
-              <p className="text-xs text-on-surface-variant">
+          <li key={guest.id}>
+            <div>
+              <p>{guest.name}</p>
+              <p>
                 {guest.phone_number || 'No number: pick the chat in WhatsApp'}
               </p>
             </div>
@@ -84,7 +83,7 @@ export default function SendFromMyWhatsApp({ eventId, guests, onSent }: SendFrom
               type="button"
               onClick={() => open(guest)}
               aria-label={isSent(guest) ? `Send to ${guest.name} again` : `Send to ${guest.name}`}
-              className="min-h-11 shrink-0 px-2 text-sm font-semibold text-brand"
+              className="ba-dlg-link"
             >
               {isSent(guest) ? 'Send again' : 'Send'}
             </button>

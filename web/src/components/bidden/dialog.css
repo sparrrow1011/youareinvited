@@ -5,12 +5,13 @@
 
 .fx.ba-app.ba-dlg { width: 100%; max-width: 460px; min-height: 0; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: hidden auto; overscroll-behavior: contain; padding: 30px; border-radius: 28px; background: var(--card); box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45); }
 .fx.ba-app.ba-dlg.is-wide { max-width: 620px; }
+.fx.ba-app.ba-dlg.is-xl { max-width: 860px; }
 .fx.ba-app.ba-dlg:focus { outline: none; }
 
 .ba-dlg .ba-dlg-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 /* long dialogs keep the title and close button in reach while they scroll */
-.ba-dlg.is-wide .ba-dlg-hd { position: sticky; top: -44px; z-index: 1; margin: -30px -30px 0; padding: 30px 30px 12px; background: var(--card); }
-.ba-dlg.is-wide .ba-dlg-hd + .ba-dlg-sub { margin-top: 0; }
+.ba-dlg .ba-dlg-hd { position: sticky; top: -44px; z-index: 1; margin: -30px -30px 0; padding: 30px 30px 12px; background: var(--card); }
+.ba-dlg .ba-dlg-hd + .ba-dlg-sub { margin-top: 0; }
 .ba-dlg .ba-dlg-hd .ba-kicker { margin: 0 0 8px; font-size: 0.6875rem; }
 .ba-dlg .ba-dlg-h { margin: 0; font: 300 2rem/1 var(--serif); text-transform: uppercase; color: var(--ink); }
 .ba-dlg .ba-dlg-h em { font-style: italic; font-size: 1.12em; text-transform: none; letter-spacing: -0.01em; }
@@ -23,7 +24,7 @@
 .ba-dlg .ba-dlg-err { background: rgb(168 67 43 / 0.08); color: #83331f; }
 
 /* ── form ── */
-.ba-dlg .ba-dlg-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; margin-top: 24px; }
+.ba-dlg .ba-dlg-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; margin-top: 12px; }
 .ba-dlg .ba-dlg-form > * { grid-column: 1 / -1; }
 .ba-dlg .ba-dlg-form > .is-half { grid-column: auto; }
 .ba-dlg .ba-dlg-form .ba-in { height: 50px; }
@@ -75,9 +76,67 @@
 .ba-dlg .ba-up-tiers .is-now { padding: 5px 12px; border-radius: 999px; background: rgb(0 107 95 / 0.1); font-weight: 600; font-size: 0.8125rem; color: #00544b; }
 .ba-dlg .ba-up-tiers .fx-pill { flex: none; height: 46px; padding: 0 20px; letter-spacing: 0.08em; }
 
+/* ── import, permission, send ── */
+.ba-dlg .ba-dlg-p { margin: 12px 0 0; font-size: 1rem; line-height: 1.5; color: var(--plum); }
+.ba-dlg .ba-dlg-p strong { font-weight: 600; color: var(--ink); }
+.ba-dlg .ba-dlg-quote { margin: 18px 0 0; padding: 18px 20px; border-radius: 18px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--card-line); font: 400 1.125rem/1.4 var(--serif); color: var(--ink); }
+.ba-dlg .ba-dlg-help { margin: 12px 0 0; padding: 16px 18px; border-radius: 18px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--card-line); font-size: 0.9375rem; line-height: 1.75; color: var(--plum); }
+.ba-dlg .ba-dlg-help code { padding: 2px 7px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-line); font-size: 0.8125rem; color: var(--ink); }
+.ba-dlg .ba-dlg-fine a { font-weight: 600; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.ba-dlg .ba-dlg-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 18px 0 0; font-size: 0.9375rem; color: var(--plum); }
+.ba-dlg .ba-dlg-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.1875rem/1.3 var(--serif); color: var(--ink); }
+.ba-dlg .ba-dlg-row span { flex: none; }
+.ba-dlg .ba-bar { margin-top: 10px; }
+.ba-dlg .ba-dlg-lbl { display: block; margin: 20px 0 10px; padding: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--plum); }
+.ba-dlg fieldset:has(> .ba-dlg-lbl) { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.ba-dlg legend.ba-dlg-lbl { margin-top: 0; }
+.ba-dlg .ba-dlg-scroll { overflow-x: auto; overscroll-behavior: contain; }
+.ba-dlg .ba-dlg-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.ba-dlg .ba-dlg-table :is(th, td) { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.ba-dlg .ba-dlg-table th { padding-top: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.ba-dlg .ba-dlg-table td:first-child { overflow-wrap: anywhere; font: 400 1.0625rem/1.3 var(--serif); color: var(--ink); }
+.ba-dlg .ba-dlg-acts.is-apart { margin-top: 24px; }
+.ba-dlg .ba-dlg-full { width: 100%; margin-top: 20px; }
+.ba-dlg .ba-dlg-full span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ba-dlg .fx-pill .material-symbols-outlined { flex: none; font-size: 18px; }
+.ba-dlg .ba-dlg-link { min-height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer; font: 600 0.9375rem/1.2 var(--sans); color: var(--accent); text-underline-offset: 4px; }
+.ba-dlg .ba-dlg-link:hover { text-decoration: underline; }
+.ba-dlg .ba-dlg-link:disabled { opacity: 0.5; cursor: default; }
+.ba-dlg .ba-dlg-link.is-mid { display: block; margin: 10px auto 0; }
+.ba-dlg .ba-dlg-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.ba-dlg .ba-up-kinds.is-one { grid-template-columns: 1fr; margin-top: 0; }
+.ba-dlg .ba-up-kind.is-off { opacity: 0.55; cursor: not-allowed; box-shadow: inset 0 0 0 1px var(--line); }
+.ba-dlg .ba-dlg-list { list-style: none; max-height: 260px; margin: 20px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.ba-dlg .ba-dlg-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.ba-dlg .ba-dlg-list li > div { flex: 1; min-width: 0; }
+.ba-dlg .ba-dlg-list p { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--plum); }
+.ba-dlg .ba-dlg-list p:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 1.0625rem/1.3 var(--serif); color: var(--ink); }
+.ba-dlg .ba-dlg-list .ba-dlg-link { flex: none; }
+
+/* ── marking an uploaded card (ZoneEditor) ── */
+.ba-dlg .ba-zn { display: grid; gap: 16px; margin-top: 12px; }
+.ba-dlg .ba-zn > * { min-width: 0; margin: 0; }
+.ba-dlg .ba-zn-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ba-dlg .ba-zn-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 14px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--card-line); cursor: pointer; font: 600 0.875rem/1.15 var(--sans); color: var(--plum); }
+.ba-dlg .ba-zn-tabs button:hover { box-shadow: inset 0 0 0 1px var(--plum); }
+.ba-dlg .ba-zn-tabs button[aria-pressed='true'] { background: var(--ink); color: var(--cream); box-shadow: none; }
+.ba-dlg .ba-zn-tabs i { flex: none; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
+.ba-dlg .ba-zn-tabs .material-symbols-outlined { flex: none; font-size: 17px; }
+.ba-dlg .ba-zn canvas { display: block; width: 100%; max-width: 560px; justify-self: center; border-radius: 14px; box-shadow: 0 0 0 1px var(--line); cursor: crosshair; touch-action: none; }
+.ba-dlg .ba-zn :is(canvas, .ba-zn-tabs button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ba-dlg .ba-zn-set { padding: 18px; border: 0; border-radius: 18px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--card-line); }
+.ba-dlg .ba-zn-set legend { float: left; width: 100%; margin-bottom: 14px; padding: 0; font: 400 1.1875rem/1.2 var(--serif); color: var(--ink); }
+.ba-dlg .ba-zn-set .ba-dlg-fine { clear: both; margin: 0 0 14px; }
+.ba-dlg .ba-zn-nums { clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 14px 10px; }
+.ba-dlg .ba-zn-nums .ba-in { background: var(--card); font-variant-numeric: tabular-nums; }
+.ba-dlg .ba-zn-set .ba-dlg-link { margin: 8px 0 -8px -8px; }
+.ba-dlg .ba-zn .fx-pill { justify-self: start; }
+@media (hover: none) { .ba-dlg .ba-zn-keys { display: none; } }
+
 @media (max-width: 560px) {
   .fx.ba-app.ba-dlg { padding: 24px 20px; border-radius: 24px; }
-  .ba-dlg.is-wide .ba-dlg-hd { top: -34px; margin: -24px -20px 0; padding: 24px 20px 12px; }
+  .ba-dlg .ba-dlg-hd { top: -34px; margin: -24px -20px 0; padding: 24px 20px 12px; }
   .ba-dlg .ba-dlg-h { font-size: 1.75rem; }
   .ba-dlg .ba-up-kinds { grid-template-columns: 1fr; }
+  .ba-dlg .ba-zn .fx-pill { justify-self: stretch; }
 }
