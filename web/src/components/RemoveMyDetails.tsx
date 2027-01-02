@@ -31,7 +31,7 @@ export default function RemoveMyDetails({ what, onRemove }: Props) {
 
   return (
     <div className="mt-4 text-center text-xs">
-      <button type="button" onClick={remove} disabled={removing} className="font-semibold text-brand hover:underline disabled:opacity-50">
+      <button type="button" onClick={remove} disabled={removing} className="min-h-[44px] px-3 font-semibold text-brand hover:underline disabled:opacity-50">
         {removing ? 'Removing…' : 'Remove my details'}
       </button>
       {error && <p role="alert" className="mt-2 text-tertiary">{error}</p>}

@@ -106,6 +106,12 @@ function tabWhen(tab: CelebrationTab): string {
   return tab.startTime ? `${day} · ${when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : day;
 }
 
+/** "13:00:00" in the guest's own clock style, like the other times on the page. */
+function clock(time: string): string {
+  const when = new Date(`2000-01-01T${time}`);
+  return Number.isNaN(when.getTime()) ? time : when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
 type GuestPageProps = {
   invitation: Invitation;
   /** Set on a celebration guest's one page (/c/…): the events show as tabs. */
@@ -999,7 +1005,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
                 <ol className="gp-tl">
                   {schedule.map((item) => (
                     <li key={`${item.time}-${item.title}`}>
-                      <time>{item.time.slice(0, 5)}</time>
+                      <time>{clock(item.time)}</time>
                       <div>
                         <b>{item.title}</b>
                         {item.description && <span>{item.description}</span>}
@@ -1117,7 +1123,7 @@ export default function GuestPage({ invitation, celebration, onChange, preview =
           <Link href={signupHref('guest_page', invitation.event)}>
             Planning an event? Create your own
           </Link>
-          {!preview && <LegalFooterLinks className="mt-3 text-[11px] font-medium" />}
+          {!preview && <LegalFooterLinks className="text-xs font-medium" />}
         </footer>
       </div>
 

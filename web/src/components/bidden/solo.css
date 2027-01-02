@@ -2,7 +2,7 @@
 
 .ba-app .ba-solo { min-height: 100vh; display: flex; flex-direction: column; padding: 24px clamp(16px, 4vw, 48px) 48px; }
 .ba-app .ba-solo-top { display: flex; align-items: center; justify-content: space-between; }
-.ba-app .ba-solo-top a { display: inline-flex; color: var(--ink); }
+.ba-app .ba-solo-top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
 .ba-app .ba-solo-main { flex: 1; display: grid; place-items: center; padding-top: 32px; }
 .ba-app .ba-solo-card { width: 100%; max-width: 460px; padding: 34px 32px 32px; }
 .ba-app .ba-solo-h { margin: 0; font: 300 clamp(2rem, 5vw, 2.6rem)/1.02 var(--serif); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }

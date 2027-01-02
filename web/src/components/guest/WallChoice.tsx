@@ -14,7 +14,7 @@ export default function WallChoice({ value, onChange, disabled = false }: {
           type="checkbox"
           checked={value.show}
           onChange={(e) => onChange({ show: e.target.checked, show_amount: e.target.checked && value.show_amount })}
-          className="mt-1 h-4 w-4 shrink-0 accent-brand"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
         />
         <span>Show my name and message on the screen at the venue, for everyone there to see.</span>
       </label>
@@ -24,7 +24,7 @@ export default function WallChoice({ value, onChange, disabled = false }: {
             type="checkbox"
             checked={value.show_amount}
             onChange={(e) => onChange({ show: true, show_amount: e.target.checked })}
-            className="mt-1 h-4 w-4 shrink-0 accent-brand"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
           />
           <span>Show the amount too.</span>
         </label>

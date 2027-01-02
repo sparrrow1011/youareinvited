@@ -12,7 +12,7 @@ export default function MadeWithBidden({ target }: { target: AsoEbiTarget }) {
           <br />
           <Link
             href={signupHref('guest_gift', target.type === 'event' ? target.id : undefined)}
-            className="mt-2 inline-block font-semibold text-brand underline underline-offset-4"
+            className="inline-flex min-h-[44px] items-center font-semibold text-brand underline underline-offset-4"
           >
             Planning an event? Create your own
           </Link>

@@ -26,7 +26,7 @@
 /* Buttons and chips */
 .gs .bg-brand { background: var(--t-btn); color: var(--t-on-btn); }
 .gs .bg-brand.rounded-full { border-radius: var(--t-btn-radius); }
-.gs button.rounded-full:not(.h-9), .gs a.rounded-full { border-radius: var(--t-btn-radius); }
+.gs button.rounded-full:not(.h-11), .gs a.rounded-full { border-radius: var(--t-btn-radius); }
 .gs .text-white { color: var(--t-on-btn); }
 .gs .bg-surface-container { background: color-mix(in srgb, var(--t-ink) 7%, var(--t-surface)); color: var(--t-ink); }
 .gs .bg-brand\/10 { background: color-mix(in srgb, var(--t-accent) 12%, transparent); color: var(--t-accent); }
