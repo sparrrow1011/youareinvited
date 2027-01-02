@@ -218,6 +218,11 @@ class Event(models.Model):
         CLASSIC = 'classic', 'Classic'
         SPOTLIGHT = 'spotlight', 'Spotlight'
 
+    class WishesMode(models.TextChoices):
+        OFF = 'off', 'Off'
+        OPEN = 'open', 'Wishes show at once'
+        REVIEW = 'review', 'Hosts check each wish first'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='events')
     name = models.CharField(max_length=200)
@@ -278,6 +283,11 @@ class Event(models.Model):
     # The host's thank-you, shown on the guest page from the day after (B5).
     # Blank = a short default message.
     thank_you_message = models.TextField(max_length=1500, blank=True, default='')
+    # The guestbook on the guest page (see wishes.py). Events made before it
+    # existed have it off (the database default filled them in); new ones have it on.
+    wishes_mode = models.CharField(
+        max_length=10, choices=WishesMode.choices, default=WishesMode.OPEN, db_default=WishesMode.OFF,
+    )
     # What kind of event (wedding, naming, remembrance…). Picks the starting
     # template and invite wording; blank for events made before it existed.
     occasion = models.CharField(max_length=20, choices=Occasion.choices, blank=True, default='')
@@ -669,6 +679,42 @@ class EventPhoto(models.Model):
 
     def __str__(self):
         return f"Photo {self.id} for {self.event.name}"
+
+
+class Wish(models.Model):
+    """A guest's message in the event's guestbook (see wishes.py)."""
+
+    class State(models.TextChoices):
+        NEW = 'new', 'New'
+        SHOWN = 'shown', 'Shown by a host'
+        HIDDEN = 'hidden', 'Hidden by a host'
+
+    MAX_LENGTH = 600
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='wishes')
+    # One each. Kept if the host later takes the guest off the list.
+    invitation = models.OneToOneField(
+        Invitation, null=True, blank=True, on_delete=models.SET_NULL, related_name='wish',
+    )
+    name = models.CharField(max_length=200)
+    message = models.TextField(max_length=MAX_LENGTH)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.NEW)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        verbose_name_plural = 'wishes'
+        indexes = [models.Index(fields=['event', '-created_at'], name='wish_event_newest')]
+
+    @property
+    def signed_by(self) -> str:
+        """The name on the invitation now, so a corrected spelling shows here too."""
+        return self.invitation.name if self.invitation else self.name
+
+    def __str__(self):
+        return f"Wish from {self.name} for {self.event.name}"
 
 
 class EventScheduleItem(models.Model):

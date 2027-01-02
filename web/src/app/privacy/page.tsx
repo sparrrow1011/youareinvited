@@ -21,6 +21,7 @@ const PRIVACY_SECTIONS = [
       'We collect organizer account details such as name, email address, login credentials, profile settings, plan information, and support communications.',
       'We also collect event and guest data supplied by organizers, including event details, invitation designs, guest names, phone numbers, seat assignments, guest tags, invitation links, check-in status, and invitation performance metrics such as views and share activity.',
       'Guests may give us their RSVP, the number of people coming, meal choices, allergies and notes for the host when they reply on their invitation page.',
+      'If the organizer keeps the guestbook on, guests can leave a message there. It is signed with their name, and other guests of that event can read it. Guests can change or delete their message at any time.',
     ],
     bullets: [
       'Account information used to authenticate users and manage subscriptions.',
@@ -61,7 +62,7 @@ const PRIVACY_SECTIONS = [
     title: 'Your Rights',
     paragraphs: [
       'Under the NDPA you can ask to see the personal data we hold about you, correct it, delete it, object to or restrict how we use it, receive a copy, and withdraw any permission you gave.',
-      'Guests can remove their phone number, meal choice and notes at any time with the “Remove my details” button on their invitation page. The organizer keeps the guest’s name so they can still check in at the gate, and the phone number cannot be added back to that invitation.',
+      'Guests can remove their phone number, meal choice, notes and guestbook message at any time with the “Remove my details” button on their invitation page. The organizer keeps the guest’s name so they can still check in at the gate, and the phone number cannot be added back to that invitation.',
       'To exercise any other right, contact the event organizer or email us at the address below. We respond within the time the law allows. If you are not satisfied, you can complain to the Nigeria Data Protection Commission.',
     ],
   },

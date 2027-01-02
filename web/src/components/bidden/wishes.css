@@ -1,0 +1,32 @@
+/* bidden Wishes tab. Builds on sharing.css (ba-sh-*) and photos.css (ba-ph-*). */
+
+.ba-app .ba-wi-list { list-style: none; margin: 0; padding: 0; }
+.ba-app .ba-wi-list li { padding: 20px 0; border-top: 1px solid var(--line); }
+.ba-app .ba-wi-list blockquote { margin: 0; max-width: 62ch; font: 400 1.1875rem/1.5 var(--serif); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.ba-app .ba-wi-list li.is-quiet blockquote { opacity: 0.6; }
+.ba-app .ba-wi-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 18px; margin-top: 8px; }
+.ba-app .ba-wi-foot p { margin: 0; min-width: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--plum); }
+.ba-app .ba-wi-foot b { display: block; font-size: 0.9375rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ba-app .ba-wi-acts { display: flex; gap: 18px; }
+.ba-app .ba-wi-acts button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: 600 0.6875rem/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--plum); }
+.ba-app .ba-wi-acts button:hover { color: var(--ink); }
+.ba-app .ba-wi-acts button.is-main { color: var(--accent); }
+.ba-app .ba-wi-acts button.is-del:hover { color: var(--rust); }
+.ba-app .ba-wi-acts button:disabled { opacity: 0.4; cursor: default; }
+.ba-app .ba-wi-more, .ba-app .ba-wi-retry { margin-top: 16px; }
+
+.ba-app .ba-wi-filter { display: flex; gap: 8px; margin-bottom: 18px; }
+.ba-app .ba-wi-filter button { height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; font: 600 0.75rem/1 var(--sans); color: var(--ink); }
+.ba-app .ba-wi-filter button[aria-pressed=true] { background: var(--ink); color: var(--cream); box-shadow: none; }
+
+.ba-app .ba-wi-modes { display: grid; gap: 4px; margin: 14px 0 10px; }
+.ba-app .ba-wi-modes label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 10px 0; cursor: pointer; }
+.ba-app .ba-wi-modes input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+.ba-app .ba-wi-modes span { font-size: 0.8125rem; line-height: 1.5; color: var(--plum); }
+.ba-app .ba-wi-modes b { display: block; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
+
+.ba-app .ba-wi-skel { display: grid; gap: 12px; }
+.ba-app .ba-wi-skel i { height: 92px; border-radius: 16px; background: var(--ground); animation: ba-ph-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ba-app .ba-wi-skel i { animation: none; } }
+/* One column: the setting comes before a list that can run to hundreds. */
+@media (max-width: 1100px) { .ba-app .ba-wi-setting { order: -1; } }
